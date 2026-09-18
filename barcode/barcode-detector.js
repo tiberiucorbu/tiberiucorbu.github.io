@@ -468,6 +468,208 @@ export class BarcodeDetectorElement extends LitElement {
         e.target.value = '';
     }
 
+    async scanFile(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        let barcodeDetector;
+        let useNative = typeof window.BarcodeDetector !== 'undefined';
+        if (useNative) {
+            const formats = await BarcodeDetector.getSupportedFormats();
+            barcodeDetector = new BarcodeDetector({formats});
+        } else {
+            barcodeDetector = new GozxingBarcodeDetector();
+            await barcodeDetector.ready;
+        }
+
+        try {
+            const { PDFDocument, rgb } = await import('/node_modules/pdf-lib/dist/pdf-lib.esm.js');
+            
+            if (file.type === 'application/pdf') {
+                const pdfjsLib = await import('/node_modules/pdfjs-dist/build/pdf.mjs');
+                pdfjsLib.GlobalWorkerOptions.workerSrc = '/node_modules/pdfjs-dist/build/pdf.worker.mjs';
+                
+                const arrayBuffer = await file.arrayBuffer();
+                const pdfDoc = await PDFDocument.load(arrayBuffer);
+                const pdfjsDoc = await pdfjsLib.getDocument({ 
+                    data: arrayBuffer,
+                    standardFontDataUrl: '/node_modules/pdfjs-dist/standard_fonts/',
+                    cMapUrl: '/node_modules/pdfjs-dist/cmaps/',
+                    cMapPacked: true
+                }).promise;
+                const numPages = pdfjsDoc.numPages;
+                
+                let foundAny = false;
+                
+                for (let i = 1; i <= numPages; i++) {
+                    const page = await pdfjsDoc.getPage(i);
+                    const viewport = page.getViewport({ scale: 2.0 });
+                    
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                    canvas.height = viewport.height;
+                    canvas.width = viewport.width;
+                    
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    
+                    await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+                    
+                    const image = await createImageBitmap(canvas);
+                    const barcodes = await barcodeDetector.detect(image);
+                    
+                    if (barcodes.length > 0) {
+                        foundAny = true;
+                        this.addResults(barcodes);
+                        
+                        const pdfPage = pdfDoc.getPage(i - 1);
+                        const { width: pdfWidth, height: pdfHeight } = pdfPage.getSize();
+                        
+                        const scaleX = pdfWidth / viewport.width;
+                        const scaleY = pdfHeight / viewport.height;
+                        
+                        barcodes.forEach(barcode => {
+                            const {x, y, width, height} = barcode.boundingBox;
+                            
+                            const pdfX = x * scaleX;
+                            const scaledHeight = height * scaleY;
+                            const pdfY = pdfHeight - (y * scaleY) - scaledHeight;
+                            const scaledWidth = width * scaleX;
+                            
+                            let url = barcode.rawValue;
+                            if (!url.startsWith('http')) {
+                                url = 'data:text/plain;charset=utf-8,' + encodeURIComponent(barcode.rawValue);
+                            }
+                            
+                            const linkAnnotation = pdfDoc.context.obj({
+                                Type: 'Annot',
+                                Subtype: 'Link',
+                                Rect: [pdfX, pdfY, pdfX + scaledWidth, pdfY + scaledHeight],
+                                Border: [0, 0, 2],
+                                C: [0, 0.5, 1],
+                                A: {
+                                    Type: 'Action',
+                                    S: 'URI',
+                                    URI: pdfDoc.context.obj(url),
+                                },
+                            });
+                            
+                            let annots = pdfPage.node.Annots();
+                            if (!annots) {
+                                annots = pdfDoc.context.obj([]);
+                                pdfPage.node.set(pdfDoc.context.obj('Annots'), annots);
+                            }
+                            annots.push(linkAnnotation);
+                            
+                            pdfPage.drawRectangle({
+                                x: pdfX, y: pdfY, width: scaledWidth, height: scaledHeight,
+                                borderColor: rgb(0, 0.5, 1),
+                                borderWidth: 2,
+                                opacity: 0.2,
+                                color: rgb(0, 0.5, 1)
+                            });
+                        });
+                    }
+                }
+                
+                if (foundAny) {
+                    const pdfBytes = await pdfDoc.save();
+                    const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+                    const blobUrl = URL.createObjectURL(blob);
+                    window.open(blobUrl, '_blank');
+                } else {
+                    alert("No barcodes found in the PDF.");
+                }
+            } else if (file.type.startsWith('image/')) {
+                const image = await createImageBitmap(file);
+                const barcodes = await barcodeDetector.detect(image);
+                
+                if (barcodes.length) {
+                    this.addResults(barcodes);
+                    
+                    const pdfDoc = await PDFDocument.create();
+                    const page = pdfDoc.addPage([image.width, image.height]);
+                    
+                    const arrayBuffer = await file.arrayBuffer();
+                    let pdfImage;
+                    if (file.type === 'image/jpeg') {
+                        pdfImage = await pdfDoc.embedJpg(arrayBuffer);
+                    } else if (file.type === 'image/png') {
+                        pdfImage = await pdfDoc.embedPng(arrayBuffer);
+                    } else {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = image.width;
+                        canvas.height = image.height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        ctx.drawImage(image, 0, 0);
+                        const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.9));
+                        pdfImage = await pdfDoc.embedJpg(await blob.arrayBuffer());
+                    }
+
+                    page.drawImage(pdfImage, {
+                        x: 0,
+                        y: 0,
+                        width: image.width,
+                        height: image.height,
+                    });
+
+                    barcodes.forEach(barcode => {
+                        const {x, y, width, height} = barcode.boundingBox;
+                        const pdfY = image.height - y - height;
+                        
+                        let url = barcode.rawValue;
+                        if (!url.startsWith('http')) {
+                            url = 'data:text/plain;charset=utf-8,' + encodeURIComponent(barcode.rawValue);
+                        }
+                        
+                        const linkAnnotation = pdfDoc.context.obj({
+                            Type: 'Annot',
+                            Subtype: 'Link',
+                            Rect: [x, pdfY, x + width, pdfY + height],
+                            Border: [0, 0, 2],
+                            C: [0, 0.5, 1],
+                            A: {
+                                Type: 'Action',
+                                S: 'URI',
+                                URI: pdfDoc.context.obj(url),
+                            },
+                        });
+                        
+                        let annots = page.node.Annots();
+                        if (!annots) {
+                            annots = pdfDoc.context.obj([]);
+                            page.node.set(pdfDoc.context.obj('Annots'), annots);
+                        }
+                        annots.push(linkAnnotation);
+                        
+                        page.drawRectangle({
+                            x, y: pdfY, width, height,
+                            borderColor: rgb(0, 0.5, 1),
+                            borderWidth: 2,
+                            opacity: 0.2,
+                            color: rgb(0, 0.5, 1)
+                        });
+                    });
+
+                    const pdfBytes = await pdfDoc.save();
+                    const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+                    const blobUrl = URL.createObjectURL(blob);
+                    window.open(blobUrl, '_blank');
+                } else {
+                    alert("No barcodes found in image.");
+                }
+            } else {
+                alert("Please open a PDF or image file.");
+            }
+        } catch (e) {
+            console.error('Detection failed:', e);
+            alert("Failed to process file: " + e.message);
+        }
+    }
+
+
     async scan() {
         this.scanning = true;
         let barcodeDetector;
