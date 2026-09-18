@@ -1,1 +1,151 @@
-🐻
+# tibi.rocks
+
+A personal collection of standalone browser-based tools and experiments. Each page is a self-contained project — no build step, no bundler, no server required. Pages are plain HTML that load ES modules through an import map. Everything runs client-side — files never leave the device.
+
+## Project structure
+
+```
+tibi.github.io/
+├── index.html              # Landing page (tibi.rocks)
+├── index.js                # …and its module entry point
+├── package.json            # Dependencies that pages import; a handful of scripts
+│
+├── components/             # Shared UI components (web components)
+│   ├── ocr-engine/         # PaddleOCR v5 wrapper (shared by expiry-scanner + doc-organizer)
+│   ├── embedding-search/   # Multilingual embedding search (e5-base via ONNX)
+│   ├── brain/              # Local LLM/ASR pipeline used by be-more-agent
+│   ├── u2net/              # Background removal (used by qrcode-sticker)
+│   ├── copy-button/        # Copy-to-clipboard button
+│   ├── save-button/        # Save/download button
+│   ├── share-button/       # Web Share API button
+│   ├── toast/              # Toast notification manager
+│   ├── fuzzysearch/        # Fuzzy text search
+│   ├── image-to-base64/    # Image conversion utility
+│   ├── motivation-quote/   # Landing page quote rotator
+│   ├── title-extractor/    # mT5 title extraction
+│   ├── wasmir/             # Toy wasm miner widget
+│   └── text-to-emoji/      # Text to emoji conversion
+│
+├── website-commons/        # Shared styles, media, and page-level utilities
+├── shared-assets/          # Models and wasm binaries shared across tools
+│
+├── expiry-scanner/         # Document expiry scanner + template matching
+├── doc-organizer/          # Document page organizer + PDF builder
+├── base64/                 # File to base64 converter
+├── barcode/                # Barcode scanner (gozxing wasm + camera)
+├── qrcode-sticker/         # QR stickers with local background removal
+├── emoji/                  # Text to emoji converter
+├── audio-pipe/             # Audio recorder with live transcription
+├── be-more-agent/          # Browser-local voice agent
+├── screen-recorder/        # Screen recorder (getUserMedia)
+├── stl-viewer/             # 3D STL file viewer (three.js)
+├── activity-tracker/       # Activity tracker with SQLite
+├── habit-tracker/          # Habit tracker
+├── meal-planner/           # Meal planner with semantic search
+├── title-extractor/        # Title extraction from text
+├── lamebook/               # People rating cards
+├── road-bingo/             # Road sign bingo card generator
+├── water-blob/             # 3D lane defender game
+├── lasers-and-atoms/       # Quantum optics puzzle (compiled Go, generated elsewhere)
+├── oripa-web/              # Origami crease pattern editor (Go maths core)
+├── schatzilein/            # P2P WebRTC chat with offline signaling
+├── 404/                    # Custom 404 page
+│
+├── gozxing-wasm-binding/   # Go/WASM barcode bindings
+└── scripts/                # Repo tooling: alignment, checks, wasm and APK builds
+```
+
+
+## How it works
+
+- Each tool is just a folder with an `index.html` and a module beside it
+- Pages are served as static HTML — no bundling or compilation needed
+- Shared imports (`lit`, `three`, etc.) are mapped via [import maps](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/script/type/importmap) in each page's `index.html`, and every page's map starts from the same core
+- The `node_modules` files pages reference are committed, so a static host can serve them
+- `components/` holds reusable web components shared across tools
+- `website-commons/` holds shared styles, media, and utilities
+- All tools are fully client-side — no backend, no data leaves the browser
+
+## Running locally
+
+```sh
+npm start
+```
+
+This starts a local HTTP server on port 80 (`http-server`).
+
+## Maintenance scripts
+
+The only things in this repo that run outside the browser. None of them is a build step —
+the site is served exactly as it sits on disk.
+
+| Command | What it does |
+|---------|--------------|
+| `npm run check` | Walks every page's module graph off disk and reports missing files or bare specifiers no import map covers |
+| `npm run align` | Rewrites the es-module-shims tag and import map in every page into the house style (`align:check` verifies instead) |
+| `npm run importmaps` | Regenerates the `.gitignore` exceptions for referenced `node_modules` files, and `licenses.html` |
+| `npm run build:wasm` | Builds every Go → WebAssembly module, each with a matching `wasm_exec.js` (`test:wasm` runs their Go tests) |
+| `npm run apk:prep` / `apk:build` | Wraps the site, or a single tool folder, as an Android APK via Capacitor |
+| `npm run start-model` | Serves a local RamaLama model on :8080 — the endpoint be-more-agent's *RamaLama (Local)* brain talks to |
+| `npm run doc-agent -- <image>` | Posts a document image at that endpoint and prints the extracted JSON |
+
+`scripts/README.md` documents each one.
+
+## Tools
+
+| Tool | Description |
+|------|-------------|
+| [Expiry Scanner](/expiry-scanner) | Scan documents, extract dates/fields via OCR, create calendar reminders. Template-based matching with embedding similarity. Custom fields, multilingual date parsing (EN/DE/FR/RO). |
+| [Doc Organizer](/doc-organizer) | Organize scanned documents: load folder via FSA, view/rotate/crop/OCR pages, reorder across PDFs, export as searchable PDF with invisible text layer. Auto-order presets for flatbed/booklet scanning. |
+| [Base64 Converter](/base64) | Convert files to base64 strings |
+| [Screen Recorder](/screen-recorder) | Record your screen using getUserMedia |
+| [Barcode Scanner](/barcode) | Scan barcodes with your camera |
+| [Text to Emoji](/emoji) | Convert text to emoji art |
+| [Activity Tracker](/activity-tracker) | Track activities with offline SQLite |
+| [Habit Tracker](/habit-tracker) | Track daily habits |
+| [Meal Planner](/meal-planner) | Plan meals with AI-powered semantic recipe search |
+| [STL Viewer](/stl-viewer) | View 3D STL models (three.js) |
+| [Road Bingo](/road-bingo) | Road sign bingo card generator |
+| [Schatzilein](/schatzilein) | Secure P2P WebRTC chat with offline signaling (QRCode/Audio). No server required for data exchange. |
+| [QR Sticker](/qrcode-sticker) | Create and edit QR stickers with local AI background removal |
+| [Audio Pipe](/audio-pipe) | Record and transcribe audio locally |
+| [Be More Agent](/be-more-agent) | Browser-local voice agent with a pluggable brain |
+| [Title Extractor](/title-extractor) | Pull a title out of any text with a local multilingual model |
+| [Lamebook](/lamebook) | Personal people rating cards and observations |
+| [Water Blob](/water-blob) | Endless 3D lane defender |
+| [Lasers and Atoms](/lasers-and-atoms) | Quantum optics puzzle compiled from Go |
+| [Oripa Web](/oripa-web) | Origami crease pattern editor with a Go maths core |
+
+## Shared components
+
+| Component | Used by | Purpose |
+|-----------|---------|---------|
+| `components/ocr-engine/` | expiry-scanner, doc-organizer | PaddleOCR v5 via ONNX runtime — word-level text detection + recognition |
+| `components/embedding-search/` | expiry-scanner, meal-planner | Multilingual-e5-base embeddings for semantic similarity search |
+| `components/toast/` | all tools | Toast notification system via BroadcastChannel |
+
+## Key dependencies
+
+| Package | License | Purpose |
+|---------|---------|---------|
+| `lit` 2.8.0 | BSD-3 | Web components framework |
+| `pdfjs-dist` | Apache-2.0 | PDF rendering and text extraction |
+| `pdf-lib` 1.17.1 | MIT | PDF creation with text layer |
+| `paddleocr` | Apache-2.0 | PaddleOCR v5 JS wrapper |
+| `onnxruntime-web` | MIT | ONNX inference (WebGPU) |
+| `@huggingface/transformers` | Apache-2.0 | Embedding model loading |
+| `three` 0.158.0 | MIT | 3D rendering for STL viewer |
+| `es-module-shims` 1.8.0 | MIT | Import map polyfill |
+
+## LLM context files
+
+`CLAUDE.md` at the root describes the page shell, the import map rules and the wasm build.
+Tools with architecture worth explaining have their own:
+- `expiry-scanner/CLAUDE.md`
+- `doc-organizer/CLAUDE.md`
+- `lasers-and-atoms/CLAUDE.md`
+- `water-blob/CLAUDE.md`
+
+## License
+
+ISC

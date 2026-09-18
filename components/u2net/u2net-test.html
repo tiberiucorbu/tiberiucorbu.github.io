@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>U2NetP Cropper Test</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #111; color: #eee; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .row { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 20px; }
+        .col { flex: 1; min-width: 300px; }
+        img, canvas { max-width: 100%; border: 1px solid #333; }
+        h3 { margin-top: 0; }
+        .btn { padding: 10px 20px; background: #00C9A7; border: none; border-radius: 5px; cursor: pointer; color: #000; font-weight: bold; }
+        .status { color: #888; margin-top: 10px; }
+        .controls { margin-top: 20px; padding: 15px; background: #222; border-radius: 8px; display: flex; align-items: center; gap: 15px; }
+        input[type="range"] { flex: 1; accent-color: #00C9A7; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>U2NetP Document Cropper</h1>
+        
+        <div class="controls">
+            <input type="file" id="fileInput" accept="image/*">
+            <label>Threshold: <span id="thresholdVal">127</span></label>
+            <input type="range" id="thresholdSlider" min="0" max="255" value="127">
+        </div>
+
+        <div id="status" class="status">Waiting for image...</div>
+        
+        <div class="row">
+            <div class="col">
+                <h3>Original</h3>
+                <img id="originalImg">
+            </div>
+            <div class="col">
+                <h3>Mask (320x320)</h3>
+                <canvas id="maskCanvas"></canvas>
+            </div>
+            <div class="col">
+                <h3>Cropped</h3>
+                <div id="croppedContainer"></div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { getMask, findQuad, applyQuadCrop } from './u2net.js';
+
+        const fileInput = document.getElementById('fileInput');
+        const thresholdSlider = document.getElementById('thresholdSlider');
+        const thresholdVal = document.getElementById('thresholdVal');
+        const status = document.getElementById('status');
+        const originalImg = document.getElementById('originalImg');
+        const maskCanvas = document.getElementById('maskCanvas');
+        const croppedContainer = document.getElementById('croppedContainer');
+
+        let currentMaskInfo = null;
+
+        thresholdSlider.oninput = () => {
+            thresholdVal.textContent = thresholdSlider.value;
+            updateCrop();
+        };
+
+        fileInput.onchange = async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const url = URL.createObjectURL(file);
+            originalImg.src = url;
+            currentMaskInfo = null; // Clear old mask
+            
+            status.textContent = 'Processing image...';
+            
+            originalImg.onload = async () => {
+                try {
+                    // 1. Get Mask (Expensive part)
+                    currentMaskInfo = await getMask(originalImg);
+                    
+                    // Display raw mask
+                    const ctx = maskCanvas.getContext('2d');
+                    maskCanvas.width = 320;
+                    maskCanvas.height = 320;
+                    const imgData = new ImageData(currentMaskInfo.data, 320, 320);
+                    ctx.putImageData(imgData, 0, 0);
+
+                    // 2. Perform crop based on mask + threshold
+                    updateCrop();
+                    
+                    status.textContent = 'Done!';
+                } catch (err) {
+                    console.error(err);
+                    status.textContent = 'Error: ' + err.message;
+                }
+            };
+        };
+
+        function updateCrop() {
+            if (!currentMaskInfo || !originalImg.complete) return;
+
+            const threshold = parseInt(thresholdSlider.value);
+            const quad = findQuad(
+                currentMaskInfo, 
+                originalImg.naturalWidth || originalImg.width, 
+                originalImg.naturalHeight || originalImg.height,
+                threshold
+            );
+
+            croppedContainer.innerHTML = '';
+            if (quad) {
+                const croppedCanvas = applyQuadCrop(originalImg, quad);
+                croppedContainer.appendChild(croppedCanvas);
+            } else {
+                const msg = document.createElement('div');
+                msg.textContent = 'No document found with this threshold.';
+                msg.style.padding = '20px';
+                msg.style.color = '#ff6b6b';
+                croppedContainer.appendChild(msg);
+            }
+        }
+    </script>
+</body>
+</html>

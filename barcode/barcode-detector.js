@@ -9,8 +9,82 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 */
 
 import {css, html, LitElement} from 'lit';
-import '/website-commons/js/share-button.js'
-import '/website-commons/js/copy-button.js'
+import '/components/share-button/share-button.js'
+import '/components/copy-button/copy-button.js'
+import '/website-commons/js/button.js'
+
+/**
+ * Wraps the gozxing WASM module to provide a BarcodeDetector-compatible interface.
+ */
+class GozxingBarcodeDetector {
+    #canvas;
+    #ctx;
+
+    constructor() {
+        this.#canvas = new OffscreenCanvas(1, 1);
+        this.#ctx = this.#canvas.getContext('2d', {willReadFrequently: true});
+        this.ready = this.#init();
+    }
+
+    async #init() {
+        if (typeof globalThis.gozxingDecode === 'function') return;
+        // Wait for wasm_exec.js to define the Go class
+        while (typeof globalThis.Go === 'undefined') {
+            await new Promise(r => setTimeout(r, 50));
+        }
+        const go = new Go();
+        const result = await WebAssembly.instantiateStreaming(
+            fetch('/shared-assets/wasm/gozxing-binding.wasm?v=2'),
+            go.importObject
+        );
+        go.run(result.instance);
+    }
+
+    async detect(source) {
+        await this.ready;
+
+        let width, height;
+        if (source instanceof ImageBitmap) {
+            width = source.width;
+            height = source.height;
+        } else if (source instanceof VideoFrame) {
+            width = source.displayWidth;
+            height = source.displayHeight;
+        } else {
+            width = source.width ?? source.videoWidth ?? source.naturalWidth;
+            height = source.height ?? source.videoHeight ?? source.naturalHeight;
+        }
+
+        this.#canvas.width = width;
+        this.#canvas.height = height;
+        this.#ctx.drawImage(source, 0, 0, width, height);
+        const imageData = this.#ctx.getImageData(0, 0, width, height);
+
+        const results = globalThis.gozxingDecode(imageData.data, width, height);
+        if (!results) return [];
+
+        return Array.from(results).map(r => ({
+            rawValue: r.rawValue,
+            format: r.format,
+            cornerPoints: r.cornerPoints ? Array.from(r.cornerPoints) : [],
+            boundingBox: this.#boundingBoxFromPoints(r.cornerPoints)
+        }));
+    }
+
+    #boundingBoxFromPoints(points) {
+        if (!points || !points.length) return {x: 0, y: 0, width: 0, height: 0};
+        const xs = Array.from(points).map(p => p.x);
+        const ys = Array.from(points).map(p => p.y);
+        const minX = Math.min(...xs);
+        const minY = Math.min(...ys);
+        return {
+            x: minX,
+            y: minY,
+            width: Math.max(...xs) - minX,
+            height: Math.max(...ys) - minY
+        };
+    }
+}
 
 export class BarcodeDetectorElement extends LitElement {
     static properties = {
@@ -37,27 +111,30 @@ export class BarcodeDetectorElement extends LitElement {
 
     static styles = css`
        :host {
-            display:block;
+            display: block;
        }
-       
+
       #wrapper {
-            display : grid;
+            display: grid;
             max-width: 960px;
             position: relative;
             margin: 0 auto;
             grid-template-rows: 420px auto auto;
             grid-template-columns: 1fr;
+            gap: 16px;
         }
 
         #buttons {
           display: flex;
-          justify-content: center;
-          padding: 16px;
+          justify-content: flex-end;
+          padding: 0;
         }
+
         #video-wrapper {
            height: 100%;
-           position: relative; /* magic sauce II */
+           position: relative;
         }
+
         #video {
               width: 100%;
               height: 100%;
@@ -67,6 +144,25 @@ export class BarcodeDetectorElement extends LitElement {
 
         #results {
             width: 100%;
+            max-width: 960px;
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        #results li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 0;
+            border-bottom: 1px solid #333;
+        }
+
+        #results li span {
+            flex: 1;
+            min-width: 0;
+            overflow-wrap: break-word;
+            word-break: break-all;
         }
 
     `;
@@ -93,7 +189,7 @@ export class BarcodeDetectorElement extends LitElement {
     }
 
     render() {
-        return ("BarcodeDetector" in window) ? html`
+        return /* ("BarcodeDetector" in window)  ? */ html`
             <div id="wrapper">
                 <div id="video-wrapper">
                     <video id="video"></video>
@@ -104,13 +200,15 @@ export class BarcodeDetectorElement extends LitElement {
                 <tc-camera-selector
                         selected-camera-id="${this.videoTrack?.getSettings()?.deviceId}"></tc-camera-selector>
                 <div id="buttons">
+                    <input type="file" id="file-input" accept="image/*,application/pdf" style="display: none;" @change="${this.scanFile}">
+                    <tc-button variant="secondary" @click="${() => this.renderRoot.querySelector('#file-input').click()}">📁 Detect from file</tc-button>
                     ${!this.scanning ? html`
-                        <button @click="${this.scan}">⏺ Start Scanning</button>` : html`
-                        <button @click="${this.stop}">⛔ Stop</button>`}
+                        <tc-button variant="primary" @click="${this.scan}">⏺ Start Scanning</tc-button>` : html`
+                        <tc-button variant="danger" @click="${this.stop}">⛔ Stop</tc-button>`}
                 </div>
                 <ul id="results">${(this.renderResults())}</ul>
             </div>
-        ` : html`😭 Your browser doesn't support the barcode api`;
+        ` /*: html`😭 Your browser doesn't support the barcode api`*/;
     }
 
     renderResults() {
@@ -120,21 +218,24 @@ export class BarcodeDetectorElement extends LitElement {
     renterResultItem(result) {
         let url = null;
         try {
-            url = new URL(result);
+            const parsed = new URL(result);
+            if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+                url = parsed;
+            }
         } catch (e) {
-            console.warn(`${result} is not an url ${e}`)
+            // not a URL
         }
 
         return html`
             <li>
-                ${url ? `<a href=${url.toString()}>result</a>` : result}
+                <span>${url ? html`<a href=${url.toString()} rel="noopener noreferrer">${result}</a>` : result}</span>
                 <tc-copy .value="${result}"
                          .toastTitle="Copied ${result} to clipboard">
-                    <button hint="Copy to clipboard">✂ Copy</button>
+                    <tc-button variant="primary" hint="Copy to clipboard">✂ Copy</tc-button>
                 </tc-copy>
                 <tc-share
                         .text=${result} .url=${url?.toString()} .title=${`Share ${result} to ... `}>
-                    <button hint="Share">⬆ Share</button>
+                    <tc-button variant="primary" hint="Share">⬆ Share</tc-button>
                 </tc-share>
             </li>
         `;
@@ -165,14 +266,219 @@ export class BarcodeDetectorElement extends LitElement {
         }
     }
 
+    async scanFile(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        let barcodeDetector;
+        let useNative = typeof window.BarcodeDetector !== 'undefined';
+        if (useNative) {
+            const formats = await BarcodeDetector.getSupportedFormats();
+            barcodeDetector = new BarcodeDetector({formats});
+        } else {
+            barcodeDetector = new GozxingBarcodeDetector();
+            await barcodeDetector.ready;
+        }
+
+        try {
+            const { PDFDocument, rgb } = await import('/node_modules/pdf-lib/dist/pdf-lib.esm.js');
+            
+            if (file.type === 'application/pdf') {
+                const pdfjsLib = await import('/node_modules/pdfjs-dist/build/pdf.mjs');
+                pdfjsLib.GlobalWorkerOptions.workerSrc = '/node_modules/pdfjs-dist/build/pdf.worker.mjs';
+                
+                const arrayBuffer = await file.arrayBuffer();
+                const pdfDoc = await PDFDocument.load(arrayBuffer);
+                const pdfjsDoc = await pdfjsLib.getDocument({ 
+                    data: arrayBuffer,
+                    standardFontDataUrl: '/node_modules/pdfjs-dist/standard_fonts/',
+                    cMapUrl: '/node_modules/pdfjs-dist/cmaps/',
+                    cMapPacked: true
+                }).promise;
+                const numPages = pdfjsDoc.numPages;
+                
+                let foundAny = false;
+                
+                for (let i = 1; i <= numPages; i++) {
+                    const page = await pdfjsDoc.getPage(i);
+                    const viewport = page.getViewport({ scale: 2.0 }); // Scale up for better detection
+                    
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                    canvas.height = viewport.height;
+                    canvas.width = viewport.width;
+                    
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    
+                    await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+                    
+                    const image = await createImageBitmap(canvas);
+                    const barcodes = await barcodeDetector.detect(image);
+                    
+                    if (barcodes.length > 0) {
+                        foundAny = true;
+                        this.addResults(barcodes);
+                        
+                        const pdfPage = pdfDoc.getPage(i - 1);
+                        const { width: pdfWidth, height: pdfHeight } = pdfPage.getSize();
+                        
+                        const scaleX = pdfWidth / viewport.width;
+                        const scaleY = pdfHeight / viewport.height;
+                        
+                        barcodes.forEach(barcode => {
+                            const {x, y, width, height} = barcode.boundingBox;
+                            
+                            const pdfX = x * scaleX;
+                            const scaledHeight = height * scaleY;
+                            const pdfY = pdfHeight - (y * scaleY) - scaledHeight;
+                            const scaledWidth = width * scaleX;
+                            
+                            let url = barcode.rawValue;
+                            if (!url.startsWith('http')) {
+                                url = 'data:text/plain;charset=utf-8,' + encodeURIComponent(barcode.rawValue);
+                            }
+                            
+                            const linkAnnotation = pdfDoc.context.obj({
+                                Type: 'Annot',
+                                Subtype: 'Link',
+                                Rect: [pdfX, pdfY, pdfX + scaledWidth, pdfY + scaledHeight],
+                                Border: [0, 0, 2],
+                                C: [0, 0.5, 1],
+                                A: {
+                                    Type: 'Action',
+                                    S: 'URI',
+                                    URI: pdfDoc.context.obj(url),
+                                },
+                            });
+                            
+                            let annots = pdfPage.node.Annots();
+                            if (!annots) {
+                                annots = pdfDoc.context.obj([]);
+                                pdfPage.node.set(pdfDoc.context.obj('Annots'), annots);
+                            }
+                            annots.push(linkAnnotation);
+                            
+                            pdfPage.drawRectangle({
+                                x: pdfX, y: pdfY, width: scaledWidth, height: scaledHeight,
+                                borderColor: rgb(0, 0.5, 1),
+                                borderWidth: 2,
+                                opacity: 0.2,
+                                color: rgb(0, 0.5, 1)
+                            });
+                        });
+                    }
+                }
+                
+                if (foundAny) {
+                    const pdfBytes = await pdfDoc.save();
+                    const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+                    const blobUrl = URL.createObjectURL(blob);
+                    window.open(blobUrl, '_blank');
+                } else {
+                    alert("No barcodes found in the PDF.");
+                }
+            } else if (file.type.startsWith('image/')) {
+                const image = await createImageBitmap(file);
+                const barcodes = await barcodeDetector.detect(image);
+                
+                if (barcodes.length) {
+                    this.addResults(barcodes);
+                    
+                    const pdfDoc = await PDFDocument.create();
+                    const page = pdfDoc.addPage([image.width, image.height]);
+                    
+                    const arrayBuffer = await file.arrayBuffer();
+                    let pdfImage;
+                    if (file.type === 'image/jpeg') {
+                        pdfImage = await pdfDoc.embedJpg(arrayBuffer);
+                    } else if (file.type === 'image/png') {
+                        pdfImage = await pdfDoc.embedPng(arrayBuffer);
+                    } else {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = image.width;
+                        canvas.height = image.height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(image, 0, 0);
+                        const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.9));
+                        pdfImage = await pdfDoc.embedJpg(await blob.arrayBuffer());
+                    }
+
+                    page.drawImage(pdfImage, {
+                        x: 0,
+                        y: 0,
+                        width: image.width,
+                        height: image.height,
+                    });
+
+                    barcodes.forEach(barcode => {
+                        const {x, y, width, height} = barcode.boundingBox;
+                        const pdfY = image.height - y - height;
+                        
+                        let url = barcode.rawValue;
+                        if (!url.startsWith('http')) {
+                            url = 'data:text/plain;charset=utf-8,' + encodeURIComponent(barcode.rawValue);
+                        }
+                        
+                        const linkAnnotation = pdfDoc.context.obj({
+                            Type: 'Annot',
+                            Subtype: 'Link',
+                            Rect: [x, pdfY, x + width, pdfY + height],
+                            Border: [0, 0, 2],
+                            C: [0, 0.5, 1],
+                            A: {
+                                Type: 'Action',
+                                S: 'URI',
+                                URI: pdfDoc.context.obj(url),
+                            },
+                        });
+                        
+                        let annots = page.node.Annots();
+                        if (!annots) {
+                            annots = pdfDoc.context.obj([]);
+                            page.node.set(pdfDoc.context.obj('Annots'), annots);
+                        }
+                        annots.push(linkAnnotation);
+                        
+                        page.drawRectangle({
+                            x, y: pdfY, width, height,
+                            borderColor: rgb(0, 0.5, 1),
+                            borderWidth: 2,
+                            opacity: 0.2,
+                            color: rgb(0, 0.5, 1)
+                        });
+                    });
+
+                    const pdfBytes = await pdfDoc.save();
+                    const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+                    const blobUrl = URL.createObjectURL(blob);
+                    window.open(blobUrl, '_blank');
+                } else {
+                    alert("No barcodes found in image.");
+                }
+            } else {
+                alert("Please upload a PDF or image file.");
+            }
+        } catch (e) {
+            console.error('Detection failed:', e);
+            alert("Failed to process file: " + e.message);
+        }
+        
+        // Reset file input
+        e.target.value = '';
+    }
+
     async scan() {
         this.scanning = true;
-        // check supported types
-        const formats = await BarcodeDetector.getSupportedFormats();
-        let barcodeDetector = new BarcodeDetector({
-            formats
-        });
-
+        let barcodeDetector;
+        let useNative = typeof window.BarcodeDetector !== 'undefined';
+        if (useNative) {
+            const formats = await BarcodeDetector.getSupportedFormats();
+            barcodeDetector = new BarcodeDetector({formats});
+        } else {
+            barcodeDetector = new GozxingBarcodeDetector();
+            await barcodeDetector.ready;
+        }
         this.stream = await navigator.mediaDevices.getUserMedia({
             video: this.getVideoQuery(),
             audio: false
@@ -203,13 +509,7 @@ export class BarcodeDetectorElement extends LitElement {
                         inputFrame.close();
                     }
                 } catch (e) {
-                    alert(`Detection failed because the following reason : ` + e.message)
-                    // reset detetector
-                    barcodeDetector = new BarcodeDetector({
-                        formats
-                    });
-                    //this.stop();
-                    //this.requestUpdate();
+                    console.warn('Detection failed:', e.message);
                 } finally {
                     controller.enqueue(outputFrame);
                 }
@@ -257,8 +557,8 @@ export class BarcodeDetectorElement extends LitElement {
     }
 
     stop() {
-        this.stream.getVideoTracks().forEach(track => track.stop());
-        this.outputStream.getVideoTracks().forEach(track => track.stop());
+        this.stream?.getVideoTracks().forEach(track => track.stop());
+        this.outputStream?.getVideoTracks().forEach(track => track.stop());
         this.scanning = false;
         this.stream = null;
         this.videoTrack = null;
@@ -271,7 +571,7 @@ export class BarcodeDetectorElement extends LitElement {
 
 }
 
-customElements.define('tc-barcode-detector', BarcodeDetectorElement);
+customElements.get('tc-barcode-detector') || customElements.define('tc-barcode-detector', BarcodeDetectorElement);
 
 export class VideoTrackSettings extends LitElement {
     static properties = {
@@ -310,7 +610,7 @@ export class VideoTrackSettings extends LitElement {
 
 }
 
-customElements.define('tc-video-track-settings', VideoTrackSettings);
+customElements.get('tc-video-track-settings') || customElements.define('tc-video-track-settings', VideoTrackSettings);
 
 export class CameraSelector extends LitElement {
     static properties = {
@@ -365,4 +665,4 @@ export class CameraSelector extends LitElement {
     }
 }
 
-customElements.define('tc-camera-selector', CameraSelector);
+customElements.get('tc-camera-selector') || customElements.define('tc-camera-selector', CameraSelector);

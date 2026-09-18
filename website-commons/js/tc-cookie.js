@@ -1,6 +1,6 @@
 import { LitElement, html, css } from 'lit';
 import {loadData} from "../load-data.js";
-
+import './button.js';
 export class Cookie extends LitElement {
     static properties = {
         text: { state: true }
@@ -35,6 +35,22 @@ export class Cookie extends LitElement {
             grid-area : footer;
         }
 
+        #miner-opt-in {
+            grid-column: 1 / -1;
+            background: #111;
+            padding: 16px;
+            border: 1px dashed #333;
+            margin-top: 16px;
+        }
+
+        hr {
+            grid-column: 1 / -1;
+            width: 100%;
+            border: 0;
+            border-top: 1px solid #333;
+            margin: 16px 0;
+        }
+
   
     `
     async firstUpdated() {
@@ -49,13 +65,34 @@ export class Cookie extends LitElement {
     render() {
         return html`
             <h2><sup>USE</sup>LESS 🍪</h2>
-            <p id="info">This website doesn't use any cookie but as I want to statisfy even the ones that love cookies the website can write a special entropic emoji cookie for you</p>
+            <p id="info">
+                This website is strictly <strong>cookie-less</strong>. We believe cookies are a 20th-century relic. 
+                Instead of tracking you, we use modern client-side tech like <strong>IndexedDB</strong> and the <strong>File System Access API</strong>.
+                <br><br>
+                In fact, we are so anti-cookie that to satisfy the DGVO, we implemented an infinite dependency: 
+                to write a cookie, you must first agree to write a cookie that depends on another cookie... it never ends.
+            </p>
             <p id="cookie">${this.text}</p>
             <div id="buttons">
-                <button @click=${this.setContinueState}> Okay, I agree </button>
-                <button @click=${this.setNotOkayState}> No, please don't write any cookies </button>
+                <tc-button @click=${this.setContinueState}> 👍, I agree (Infinite loop) </tc-button>
+                <tc-button @click=${this.setNotOkayState}> No, stay cookie-less </tc-button>
+            </div>
+            
+            <hr>
+            
+            <div id="miner-opt-in">
+                <h3>Support the project? 🚀</h3>
+                <p>Instead of ads or cookies, you can opt-in to <strong>Wasmir</strong>. 
+                It's a tiny WASM-based Bitcoin lottery miner that runs in your browser while you hang out here. 
+                No server, no tracking, just pure decentralized math.</p>
+                <tc-button @click=${this.optInMiner}> ⛏️ Start Wasmir (Opt-in) </tc-button>
             </div>
         `
+    }
+
+    optInMiner() {
+        window.dispatchEvent(new CustomEvent('wasmir-opt-in', { detail: { active: true } }));
+        this.text = html`Wasmir activated! Look for the tiny pixel at the bottom right.`
     }
 
     renderNextCookie(length) {

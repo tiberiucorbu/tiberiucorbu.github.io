@@ -4,53 +4,44 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0 maximum-scale=1.0, user-scalable=0">
-    <title>Barcode Detector</title>
+    <title>Screen Recorder</title>
     <meta name="description" content="A screen recorder utility for desktops">
-    <link rel="stylesheet" href="/website-commons/style/styles.css">
+    <script src="/website-commons/adopt-styles.js" type="module"></script>
     <link rel="icon"
           href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐻</text></svg>">
     <meta name=theme-color content=#000000>
-    <script async src=../node_modules/es-module-shims/dist/es-module-shims.js></script>
+    <script async src="/node_modules/es-module-shims/dist/es-module-shims.js"></script>
     <script type="importmap">
         {
             "imports": {
                 "lit": "/node_modules/lit/index.js",
-                "@lit/reactive-element": "/node_modules/@lit/reactive-element/reactive-element.js",
                 "lit-html": "/node_modules/lit-html/lit-html.js",
                 "lit-html/is-server.js": "/node_modules/lit-html/is-server.js",
                 "lit-element/lit-element.js": "/node_modules/lit-element/lit-element.js",
-                "website-commons": "/website-commons"
+                "@lit/reactive-element": "/node_modules/@lit/reactive-element/reactive-element.js",
+                "components/": "/components/",
+                "shared-assets/": "/shared-assets/",
+                "website-commons/": "/website-commons/"
             }
         }
-
-
     </script>
     <style>
-        body {
-            display: grid;
-            /*grid-template-areas: "t" "b" "f";*/
-            grid-template-rows: auto 1fr auto;
-        }
-
         .disclaimer {
-            background: black;
-            color: white;
+            background: var(--tc-bg-surface);
+            color: var(--tc-text-muted);
+            padding: 16px;
+            border-radius: var(--tc-radius);
         }
-
     </style>
 </head>
 <body>
 <h1>📺 ⏺ - Screen Recorder</h1>
 <tc-share></tc-share>
 <div class="disclaimer">
-    <p> ⚠ Disclaimer : The indeted purpose for this page is to help document bugs or weird behaviours of software or
-        showcase the new cool thing, it ofcourse can be used for other purposes, what is shared to the implementation
-        here doesn't leave in any way your computer, not even metadata. There is no server involved, no cookie and no
-        tracking system for the recording itself, this is a static page, ofcorse the only server used here is to share
-        the page and the scripts needed.</p>
-    <p> Please use it responsibly: Don't record passwords, don't record illegal material and don't share company private
-        information.
-    <p>
+    <h4 style="margin-top: 0; color: var(--tc-text, #eee);">⚠ Legal Disclaimer & Privacy Notice</h4>
+    <p style="margin-bottom: 8px;"><strong>1. Strictly Local Processing:</strong> This application operates entirely within your web browser (client-side). No video data, audio data, screen content, or metadata is transmitted to, stored on, or processed by any external servers. The infrastructure hosting this page is only used to deliver the static application files.</p>
+    <p style="margin-bottom: 8px;"><strong>2. User Responsibility:</strong> You are solely responsible for the content you record. Do not record or distribute sensitive information (e.g., passwords, personally identifiable information, or confidential company data) or any material that violates applicable laws, workplace policies, or third-party intellectual property rights.</p>
+    <p style="margin-bottom: 0;"><strong>3. No Warranty & Limitation of Liability:</strong> This tool is provided "as is" without warranties of any kind, express or implied. The author(s) shall not be liable for any data loss, privacy breaches, or direct, indirect, or consequential damages arising from the use of this software.</p>
 </div>
 <script src=/website-commons/website-commons.js type=module></script>
 <script src=./share.js type=module></script>
