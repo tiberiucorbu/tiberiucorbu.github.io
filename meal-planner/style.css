@@ -1,0 +1,78 @@
+/* General Styles */
+body {
+  font-family: Arial, sans-serif;
+  margin: 0;
+  padding: 0;
+  background-color: black;
+}
+
+header {
+  background-color: #007BFF;
+  color: white;
+  padding: 16px;
+  text-align: center;
+}
+
+nav {
+  display: flex;
+  justify-content: center;
+  background-color: #f4f4f4;
+  padding: 10px 0;
+}
+
+button.tab-btn {
+  background: none;
+  border: none;
+  padding: 10px 20px;
+  margin: 0 5px;
+  cursor: pointer;
+  font-size: 16px;
+  border-bottom: 2px solid transparent;
+}
+
+button.tab-btn.active {
+  border-bottom: 2px solid #007BFF;
+  color: #007BFF;
+  font-weight: bold;
+}
+
+main {
+  padding: 16px;
+}
+
+/* Tab Content Styling */
+.tab-content {
+  display: none; /* Hidden by default */
+}
+
+.tab-content.active {
+  display: block; /* Shown when active */
+}
+
+form input, form textarea, button {
+  padding: 8px;
+  margin: 4px 0;
+}
+
+button {
+  background-color: #007BFF;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+button:hover {
+  background-color: #0056b3;
+}
+
+ul {
+  list-style-type: none;
+  padding: 0;
+}
+
+li {
+  background: #f9f9f9;
+  margin: 4px 0;
+  padding: 8px;
+  border: 1px solid #e0e0e0;
+}

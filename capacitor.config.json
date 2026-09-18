@@ -1,0 +1,12 @@
+{
+  "appId": "com.tibi.rocks",
+  "appName": "Tibi Rocks",
+  "webDir": ".",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  },
+  "android": {
+    "webContentsDebuggingEnabled": true
+  }
+}

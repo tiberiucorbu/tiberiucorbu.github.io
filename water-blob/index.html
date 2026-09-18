@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en" class="game">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0, viewport-fit=cover">
+    <meta http-equiv="ScreenOrientation" content="autoRotate:disabled">
+    <title>Water Blob</title>
+    <meta name="description" content="A little water blob holds the line against an endless wall of fire - a 3D browser game, fully client-side.">
+    <script src="/website-commons/adopt-styles.js" type="module"></script>
+    <link rel="icon"
+          href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💧</text></svg>">
+    <meta name=theme-color content=#151515>
+
+    <script async src="/node_modules/es-module-shims/dist/es-module-shims.js"></script>
+    <script type="importmap">
+        {
+            "imports": {
+                "lit": "/node_modules/lit/index.js",
+                "lit-html": "/node_modules/lit-html/lit-html.js",
+                "lit-html/is-server.js": "/node_modules/lit-html/is-server.js",
+                "lit-element/lit-element.js": "/node_modules/lit-element/lit-element.js",
+                "@lit/reactive-element": "/node_modules/@lit/reactive-element/reactive-element.js",
+                "three": "/node_modules/three/build/three.module.js",
+                "three/examples/jsm/environments/RoomEnvironment": "/node_modules/three/examples/jsm/environments/RoomEnvironment.js",
+                "components/": "/components/",
+                "shared-assets/": "/shared-assets/",
+                "website-commons/": "/website-commons/"
+            }
+        }
+    </script>
+
+    <style>
+        /* The shared sheet is adopted after page styles, so anything that fights
+           its `body { display: grid }` layout is scoped to .game to outrank it. */
+        @font-face {
+            font-family: 'Orbitron-Regular';
+            font-style: normal;
+            font-weight: 400;
+            src: local('Orbitron-Regular'),
+                 url('/website-commons/fonts/Orbitron-Regular.woff2') format('woff2');
+            font-display: swap;
+        }
+
+        :root {
+            --wb-water: var(--tc-accent-secondary, #00ffef);
+            --wb-fire: #ff7a2f;
+            --wb-hud: 'Orbitron-Regular', var(--tc-font-mono, monospace);
+        }
+
+        html.game, html.game body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            min-height: 0;
+            overflow: hidden;
+            background-color: var(--tc-bg, #151515);
+            color: var(--tc-text, #e0e0e0);
+            overscroll-behavior: none;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        html.game body {
+            display: block;
+            gap: 0;
+        }
+
+        #stage { position: fixed; inset: 0; }
+        #stage canvas { display: block; width: 100%; height: 100%; }
+
+        /* ── HUD ─────────────────────────────────────────────── */
+        #hud {
+            position: fixed;
+            inset: 0;
+            padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+            pointer-events: none;
+            display: grid;
+            grid-template-columns: 1fr auto;
+            grid-template-rows: auto 1fr auto;
+            gap: var(--tc-space-md, 0.75rem);
+        }
+
+        .panel {
+            background: rgba(30, 30, 30, .78);
+            background: color-mix(in srgb, var(--tc-bg-surface, #1e1e1e) 78%, transparent);
+            border: 1px solid var(--tc-border, #333);
+            border-radius: var(--tc-radius, 8px);
+            padding: var(--tc-space-sm, 0.5rem) var(--tc-space-md, 0.75rem);
+            backdrop-filter: blur(6px);
+        }
+
+        #score-panel { justify-self: start; align-self: start; line-height: 1.4; }
+        #score {
+            font-family: var(--wb-hud);
+            font-size: clamp(20px, 5vw, 30px);
+            color: #fff;
+            letter-spacing: .04em;
+            text-shadow: var(--tc-neon-glow-sm);
+        }
+        #level {
+            font-size: var(--tc-fsize-xs, 0.75rem);
+            color: var(--tc-text-muted, #999);
+            letter-spacing: .18em;
+            text-transform: uppercase;
+        }
+
+        #meters { justify-self: end; align-self: start; width: clamp(132px, 34vw, 190px); }
+        .meter-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: var(--tc-fsize-xs, 0.75rem);
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: var(--tc-text-muted, #999);
+            margin-bottom: 4px;
+        }
+        .meter-label b { font-family: var(--wb-hud); font-weight: 400; color: var(--tc-text, #e0e0e0); }
+        .bar {
+            height: 9px;
+            border-radius: var(--tc-radius, 8px);
+            background: #0d0d0d;
+            border: 1px solid var(--tc-border, #333);
+            overflow: hidden;
+        }
+        .bar > i {
+            display: block;
+            height: 100%;
+            width: 100%;
+            transform-origin: left center;
+            transition: transform .12s linear, background .2s;
+        }
+        #water-fill { background: linear-gradient(90deg, #0a6f7a, var(--wb-water)); }
+        #water-fill.dry { background: linear-gradient(90deg, #7a2033, var(--tc-danger, #ff4d6a)); }
+        #hp-row { margin-top: var(--tc-space-sm, 0.5rem); }
+        #hp-fill { background: linear-gradient(90deg, #5d2b80, var(--tc-accent, #cc52ff)); }
+        #hp-fill.low { background: linear-gradient(90deg, #7a2033, var(--tc-danger, #ff4d6a)); }
+
+        #combo {
+            grid-column: 1 / -1;
+            justify-self: center;
+            align-self: start;
+            margin-top: 6px;
+            font-family: var(--wb-hud);
+            font-size: clamp(13px, 3.2vw, 18px);
+            letter-spacing: .06em;
+            color: var(--tc-warning, #ffc107);
+            opacity: 0;
+            transition: opacity .25s;
+        }
+        #combo.show { opacity: 1; }
+
+        #hint {
+            grid-column: 1 / -1;
+            justify-self: center;
+            align-self: end;
+            font-size: var(--tc-fsize-xs, 0.75rem);
+            letter-spacing: .14em;
+            color: var(--tc-text-muted, #999);
+            text-transform: uppercase;
+        }
+
+        /* ── Overlays ────────────────────────────────────────── */
+        #overlay {
+            position: fixed;
+            inset: 0;
+            display: grid;
+            place-content: center;
+            justify-items: center;
+            gap: var(--tc-space-lg, 1.25rem);
+            padding: var(--tc-space-xl, 2rem);
+            text-align: center;
+            background: radial-gradient(circle at 50% 45%, rgba(21, 21, 21, .82), rgba(8, 8, 8, .96));
+            backdrop-filter: blur(3px);
+            z-index: 5;
+        }
+        #overlay[hidden] { display: none; }
+
+        #overlay h1 {
+            font-family: var(--tc-font-display, monospace);
+            font-size: clamp(2rem, 9vw, 4rem);
+            color: #fff;
+            margin: 0;
+            text-shadow: var(--tc-neon-glow-md);
+        }
+        #overlay h1 .flame {
+            color: var(--wb-fire);
+            text-shadow: 0 0 3px rgba(255, 255, 255, .9), 0 0 12px var(--wb-fire);
+        }
+        #overlay p { margin: 0; max-width: 42ch; }
+        #overlay .keys { color: var(--tc-text, #e0e0e0); font-size: var(--tc-fsize-sm, 0.875rem); }
+        #overlay .final {
+            font-family: var(--wb-hud);
+            font-size: clamp(1.1rem, 5vw, 1.6rem);
+            color: var(--tc-warning, #ffc107);
+        }
+
+        #overlay button {
+            pointer-events: auto;
+            height: auto;
+            padding: var(--tc-space-md, 0.75rem) var(--tc-space-xl, 2rem);
+            font-size: var(--tc-fsize-lg, 1rem);
+            letter-spacing: .14em;
+            text-transform: uppercase;
+        }
+
+        .back-link { pointer-events: auto; }
+
+        /* ── Touch controls ──────────────────────────────────── */
+        #touch {
+            position: fixed;
+            inset: auto 0 0 0;
+            display: none;
+            justify-content: space-between;
+            padding: 0 max(16px, env(safe-area-inset-left)) max(22px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-right));
+            z-index: 4;
+        }
+        body.touch #touch { display: flex; }
+        .pad {
+            pointer-events: auto;
+            width: 72px;
+            height: 72px;
+            padding: 0;
+            border-radius: 50%;
+            font-size: 28px;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .pad.fire { border-color: color-mix(in srgb, var(--wb-fire) 45%, transparent); }
+
+        #damage {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0;
+            background: radial-gradient(circle at 50% 70%, rgba(255, 77, 106, 0) 35%, rgba(255, 77, 106, .5) 100%);
+            z-index: 3;
+        }
+
+        #mute {
+            pointer-events: auto;
+            position: fixed;
+            top: max(14px, env(safe-area-inset-top));
+            left: 50%;
+            transform: translateX(-50%);
+            width: var(--tc-button-height, 2.25rem);
+            padding: 0;
+            font-size: 16px;
+            z-index: 6;
+        }
+    </style>
+</head>
+
+<body>
+<div id="stage"></div>
+<div id="damage"></div>
+
+<div id="hud">
+    <div id="score-panel" class="panel">
+        <div id="score">0</div>
+        <div id="level">Wave 1</div>
+    </div>
+
+    <div id="meters" class="panel">
+        <div class="meter-label"><span>Water</span><b id="water-count">20</b></div>
+        <div class="bar"><i id="water-fill"></i></div>
+        <div id="hp-row">
+            <div class="meter-label"><span>Body</span><b id="hp-count">100%</b></div>
+            <div class="bar"><i id="hp-fill"></i></div>
+        </div>
+    </div>
+
+    <div id="combo"></div>
+    <div id="hint">← → move · space spray · droplets = ammo + body</div>
+</div>
+
+<div id="touch">
+    <div style="display:flex; gap:14px">
+        <button class="pad" data-hold="left">◀</button>
+        <button class="pad" data-hold="right">▶</button>
+    </div>
+    <button class="pad fire" data-hold="fire">💦</button>
+</div>
+
+<button id="mute" title="Sound on/off">🔊</button>
+
+<div id="overlay">
+    <h1>Water <span class="flame">Blob</span></h1>
+    <p>An endless wall of <b>fire</b> rolls in. You are a drop of water.<br>
+        Catch droplets on the flanks — they are your ammo <i>and</i> your body.<br>
+        Spraying on empty burns you down, and every dash spills a little.</p>
+    <p class="keys">← → / A D — move &nbsp;·&nbsp; Space — spray<br>touch: drag to move, hold to spray</p>
+    <button id="play">Start</button>
+    <a class="back-link" href="/">← back to tools</a>
+</div>
+
+<script type="module" src="./water-blob.js"></script>
+</body>
+</html>

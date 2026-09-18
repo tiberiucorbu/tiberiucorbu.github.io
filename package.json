@@ -1,11 +1,19 @@
 {
   "name": "tibi.github.io",
   "version": "1.0.0",
-  "description": "🦄",
-  "main": "index.js",
+  "description": "🐻",
   "scripts": {
     "start": "npx http-server . -p 80",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "check": "python scripts/check-modules.py",
+    "align": "python scripts/align-pages.py",
+    "align:check": "python scripts/align-pages.py --check",
+    "importmaps": "python scripts/scan-importmaps.py",
+    "build:wasm": "bash scripts/build-wasm.sh",
+    "test:wasm": "bash scripts/build-wasm.sh --test",
+    "apk:prep": "bash scripts/build-apk-prep.sh",
+    "apk:build": "bash scripts/spit-apk.sh",
+    "start-model": "bash scripts/bootstrap-ramalama.sh",
+    "doc-agent": "python scripts/doc-agent.py"
   },
   "repository": {
     "type": "git",
@@ -18,10 +26,22 @@
   },
   "homepage": "https://github.com/tiberiucorbu/tibi.github.io#readme",
   "dependencies": {
+    "@huggingface/transformers": "^4.0.0",
     "es-module-shims": "1.8.0",
     "fuzzysort": "2.0.4",
     "lit": "2.8.0",
-    "ml5": "0.12.2",
-    "three": "0.158.0"
+    "monaco-editor": "^0.44.0",
+    "onnxruntime-web": "^1.25.0-dev.20260327-722743c0e2",
+    "paddleocr": "^1.1.1",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^5.6.205",
+    "qrcode-generator": "^2.0.4",
+    "three": "0.158.0",
+    "vscode-textmate": "9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
   }
 }

@@ -2,67 +2,73 @@
 <html lang="en">
 
 <head>
-    <title>Tibi Rocks</title>
+  <title>Tibi Rocks</title>
 
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0 maximum-scale=1.0, user-scalable=0">
-    <meta http-equiv="ScreenOrientation" content="autoRotate:disabled">
-    <meta name="description" content="Just some random page, with bad scripts and worse css :)">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0 maximum-scale=1.0, user-scalable=0">
+  <meta http-equiv="ScreenOrientation" content="autoRotate:disabled">
+  <meta name="description" content="Just some random page, with bad scripts and worse css :)">
 
-    <!--  Essential META Tags -->
-    <meta property="og:title" content="Tibi Rocks">
-    <meta property="og:type" content="article"/>
-    <meta property="og:image" content="/website-commons/media/thumbnail.png">
-    <meta property="og:url" content=/">
-    <meta name="twitter:card" content="summary_large_image">
+  <!--  Essential META Tags -->
+  <meta property="og:title" content="Tibi Rocks">
+  <meta property="og:type" content="article"/>
+  <meta property="og:image" content="/website-commons/media/thumbnail.png">
+  <meta property="og:url" content="https://tibi.rocks/">
+  <meta name="twitter:card" content="summary_large_image">
 
-    <!--  Non-Essential, But Recommended -->
-    <meta property="og:description" content="Just some random page, with bad scripts and worse css :)">
-    <meta property="og:site_name" content="Tibi Rocks">
-    <meta name="twitter:image:alt" content="A Bear">
+  <!--  Non-Essential, But Recommended -->
+  <meta property="og:description" content="Just some random page, with bad scripts and worse css :)">
+  <meta property="og:site_name" content="Tibi Rocks">
+  <meta name="twitter:image:alt" content="A Bear">
 
-    <link rel="manifest" href="/manifest.json">
+  <link rel="manifest" href="/manifest.json">
 
-    <link rel="stylesheet" href="/website-commons/style/styles.css">
-    <link rel="icon"
-          href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐻</text></svg>">
-    <meta name=theme-color content=#000000>
-    <script async src=node_modules/es-module-shims/dist/es-module-shims.js></script>
-    <script type="importmap">
-        {
-            "imports": {
-                "lit": "/node_modules/lit/index.js",
-                "@lit/reactive-element": "/node_modules/@lit/reactive-element/reactive-element.js",
-                "lit-html": "/node_modules/lit-html/lit-html.js",
-                "lit-html/is-server.js": "/node_modules/lit-html/is-server.js",
-                "lit-element/lit-element.js": "/node_modules/lit-element/lit-element.js",
-                "website-commons": "/website-commons"
-            }
-        }
-
-
-    </script>
+  <link rel="stylesheet" href="/website-commons/style/styles.css">
+  <link rel="icon"
+        href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐻</text></svg>">
+  <meta name=theme-color content=#000000>
+  <script async src="/node_modules/es-module-shims/dist/es-module-shims.js"></script>
+  <script type="importmap">
+      {
+          "imports": {
+              "lit": "/node_modules/lit/index.js",
+              "lit-html": "/node_modules/lit-html/lit-html.js",
+              "lit-html/is-server.js": "/node_modules/lit-html/is-server.js",
+              "lit-element/lit-element.js": "/node_modules/lit-element/lit-element.js",
+              "@lit/reactive-element": "/node_modules/@lit/reactive-element/reactive-element.js",
+              "qrcode-generator": "/node_modules/qrcode-generator/dist/qrcode.mjs",
+              "three": "/node_modules/three/build/three.module.js",
+              "three/examples/jsm/loaders/STLLoader": "/node_modules/three/examples/jsm/loaders/STLLoader.js",
+              "three/examples/jsm/libs/stats": "/node_modules/three/examples/jsm/libs/stats.module.js",
+              "three/examples/jsm/controls/OrbitControls": "/node_modules/three/examples/jsm/controls/OrbitControls.js",
+              "fflate": "/node_modules/fflate/esm/browser.js",
+              "components/": "/components/",
+              "shared-assets/": "/shared-assets/",
+              "website-commons/": "/website-commons/"
+          }
+      }
+  </script>
 
 </head>
 
 <body>
 <div id=snowflakes style="pointer-events: none; position: absolute; inset: 0; overflow: hidden"></div>
-<section id="main-section">
-    <!-- <div class="background"></div> -->
-    <header id="header">
-        <h1>TIBI.ROCKS</h1>
-    </header>
-    <div id="subheader">
-        <p>... the only page you'll <a href="https://www.twitch.tv/bobross" target="_blank">ever</a> need</p>
-    </div>
-    <div id="glyph"></div>
-    <div id="ricky" class="rick hidden">
-        <img id="rickyImg" width="498" height="373" src="website-commons/media/rick.gif"
-             alt="popular animated meme image"
-             loading="lazy">
-    </div>
-    <tc-motivation id="motivation"></tc-motivation>
-</section>
+<tc-3d-scene id="main-section" role="section">
+  <header id="header">
+    <h1>TIBI.ROCKS</h1>
+  </header>
+  <div id="subheader">
+    <p>... the only page you'll <a href="https://www.twitch.tv/bobross" target="_blank">ever</a> need</p>
+  </div>
+  <div id="glyph"></div>
+  <div id="ricky" class="rick hidden">
+    <img id="rickyImg" width="498" height="373" src="website-commons/media/rick.gif"
+         alt="popular animated meme image"
+         loading="lazy">
+  </div>
+  <tc-motivation id="motivation"></tc-motivation>
+
+</tc-3d-scene>
 <section id="tools-section" style="
 
   /* ... */
@@ -70,44 +76,204 @@
     linear-gradient(to right, #e6e5ff, transparent),  url(/website-commons/media/noise.svg);
     padding: 16px;
         ">
-    <h2>Tools and Projects</h2>
-    <tc-grid column-width="200px">
-        <tc-tool-item title="File to base64 converter" color="#cc52ff"
-                      badges='[ {"keyword": "serverless", "info": "Client side only"},  {"keyword": "unstyled", "info": "Unskinned, Ugly but functional"}]' action="/base64"></tc-tool-item>
-        <tc-tool-item title="Screen Recorder" color="#0ff"
-                      badges='[{"keyword": "experimental", "info": "Uses getUserMedia api - Works just on desktops "}, {"keyword": "serverless", "info": "Client side only"},  {"keyword": "unstyled", "info": "Unskinned, Ugly but functional"}]'
-                      action="/screen-recorder" image="/barcode/base64.svg"></tc-tool-item>
-        <tc-tool-item title="Barcode Scanner" color="#72006a"
-                      badges='[{"keyword": "experimental", "info": "Uses BarcodeDetector and MediaStreamTrackProcessor apis "}, {"keyword": "serverless", "info": "Client side only"}, {"keyword": "unstyled", "info": "Ugly but functional"}]'
-                      action="/barcode" image="/barcode/icon.svg"></tc-tool-item>
-        <tc-tool-item title="Text to Emoji" color="#E6E5FF"
-                      badges='[ {"keyword": "serverless", "info": "Client side only"} ,  {"keyword": "unstyled", "info": "Unskinned, Ugly but functional"}]' action="/emoji"
-                      image="/emoji/icon.svg"></tc-tool-item>
-        <tc-tool-item title="Habit Tracker" color="#ff69b4"
-                      badges='[ {"keyword": "serverless", "info": "Client side only"},  {"keyword": "coming-soon", "info": "In development"},  {"keyword": "unstyled", "info": "Unskinned, Ugly but functional"}]' action="/habit-tracker">
-        </tc-tool-item>
-        <tc-tool-item title="Rabbit hole remover extension" color="red"  image="/website-commons/media/g1231-128.png"
-                      badges='[ {"keyword": "serverless", "info": "Client side only"},  {"keyword": "coming-soon", "info": "In development"},  {"keyword": "unstyled"}]' action="https://github.com/tiberiucorbu/rabbit-hole-remover-extension"></tc-tool-item>
-        <tc-tool-item title="STL Viewer" color="#568203"
-                      badges='[ {"keyword": "serverless", "info": "Client side only"}, {"keyword": "unstyled"}]' action="/stl-viewer"></tc-tool-item>
-    </tc-grid>
-</section>
+  <h2>Tools and Projects</h2>
+  <tc-grid column-width="200px">
+    <tc-tool-item title="Base64 Converter" color="#cc52ff"
+                  summary="Convert files to base64 strings instantly."
+                  rating="3"
+                  badges='[{"keyword": "serverless"}, {"keyword": "unstyled"}]'
+                  action="/base64"></tc-tool-item>
+                  
+    <tc-tool-item title="Screen Recorder" color="#0ff"
+                  summary="Record your screen with system and mic audio."
+                  rating="4"
+                  badges='[{"keyword": "alpha"}, {"keyword": "experimental"}, {"keyword": "serverless"}]'
+                  action="/screen-recorder" image="/screen-recorder/icon.svg"></tc-tool-item>
+                  
+    <tc-tool-item title="Barcode Scanner" color="#72006a"
+                  summary="Scan any barcode or QR code using your webcam."
+                  rating="3"
+                  badges='[{"keyword": "alpha"}, {"keyword": "experimental"}, {"keyword": "serverless"}]'
+                  action="/barcode" image="/barcode/icon.svg"></tc-tool-item>
+    
+    <tc-tool-item title="Rabbit Hole Remover" color="red" image="/website-commons/media/g1231-128.png"
+                  summary="Browser extension to stop procrastinating."
+                  rating="4"
+                  badges='[{"keyword": "alpha"}, {"keyword": "serverless"}]'
+                  action="https://github.com/tiberiucorbu/rabbit-hole-remover-extension"></tc-tool-item>
+                  
+    <tc-tool-item title="STL Viewer" color="#568203"
+                  summary="Quickly view 3D models (STL) in your browser."
+                  rating="3"
+                  badges='[{"keyword": "unstyled"}, {"keyword": "serverless"}]'
+                  action="/stl-viewer"></tc-tool-item>
+                  
+    <tc-tool-item title="Meal Planner" color="#FF6B35"
+                  summary="Semantic recipe search and meal organization."
+                  rating="5"
+                  badges='[{"keyword": "AI"}, {"keyword": "serverless"}]'
+                  action="/meal-planner"></tc-tool-item>
+                  
+    <tc-tool-item title="Expiry Scanner" color="#00C9A7"
+                  summary="Scan food items to track expiration dates."
+                  rating="4"
+                  badges='[{"keyword": "experimental"}, {"keyword": "serverless"}]'
+                  action="/expiry-scanner"></tc-tool-item>
+                  
+    <tc-tool-item title="Doc Organizer" color="#6C63FF"
+                  summary="Organize scanned documents with ease."
+                  rating="4"
+                  badges='[{"keyword": "experimental"}, {"keyword": "serverless"}]'
+                  action="/doc-organizer"></tc-tool-item>
+                  
+    <tc-tool-item title="Be More Agent" color="#1a1a2e"
+                  summary="Your personal voice agent with a pluggable brain."
+                  rating="5"
+                  badges='[{"keyword": "AI"}, {"keyword": "experimental"}, {"keyword": "serverless"}]'
+                  action="/be-more-agent"></tc-tool-item>
+                  
+    <tc-tool-item title="QR Sticker" color="#cc52ff"
+                  summary="Create and edit stickers with AI background removal."
+                  rating="5"
+                  badges='[{"keyword": "new"}, {"keyword": "AI"}, {"keyword": "serverless"}]'
+                  action="/qrcode-sticker" image="/barcode/icon.svg"></tc-tool-item>
+                  
+    <tc-tool-item title="Audio Pipe" color="#FFD700"
+                  summary="Record and transcribe audio locally with AI."
+                  rating="5"
+                  badges='[{"keyword": "new"}, {"keyword": "AI"}, {"keyword": "serverless"}]'
+                  action="/audio-pipe"></tc-tool-item>
+                  
+    <tc-tool-item title="Lamebook" color="#ff4b2b"
+                  summary="Personal people rating cards and observations."
+                  rating="5"
+                  badges='[{"keyword": "new"}, {"keyword": "brain-fart"}, {"keyword": "serverless"}]'
+                  action="/lamebook"></tc-tool-item>
 
-<section id="music-section" style="background: #ffc107">
-    <h3 class="vibration">VIBES</h3>
-    <marquee>
-        <div style="display: flex; flex-flow: row nowrap; gap: 16px; padding: 0 16px;">
-            <tc-tool-item title="Radio Paradise" color="#cc52ff" action="https://radioparadise.com/player/slideshow"
-                          image="/website-commons/media/radioparadise.png"></tc-tool-item>
-            <tc-tool-item title="nicecream.fm" color="#0ff" action="https://nicecream.fm"
-                          image="/website-commons/media/nicecream-fm.png"></tc-tool-item>
+    <tc-tool-item title="Water Blob" color="#00ffef"
+                  summary="Endless 3D game: spray droplets at incoming fire."
+                  rating="4"
+                  badges='[{"keyword": "new"}, {"keyword": "game"}, {"keyword": "serverless"}]'
+                  action="/water-blob"></tc-tool-item>
+
+    <tc-tool-item title="Lasers and Atoms" color="#5ad1ff"
+                  summary="Quantum optics puzzle: route beams through atoms to ignite fusion."
+                  rating="4"
+                  badges='[{"keyword": "new"}, {"keyword": "game"}, {"keyword": "experimental"}, {"keyword": "serverless"}]'
+                  action="/lasers-and-atoms"></tc-tool-item>
+  </tc-grid>
+
+  <style>
+    .legend {
+      margin-top: 32px;
+      padding: 24px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 24px;
+      font-size: 0.85em;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .legend-group h4 {
+        margin: 0 0 12px 0;
+        color: var(--tc-accent, #ff4b2b);
+        text-transform: uppercase;
+        font-size: 0.8em;
+        letter-spacing: 1px;
+    }
+    .legend-items {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .legend-icon {
+      background: rgba(0,0,0,0.3);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-weight: bold;
+      min-width: 24px;
+      text-align: center;
+    }
+    .legend-risk {
+        font-size: 0.8em;
+        color: #666;
+        font-style: italic;
+    }
+  </style>
+
+  <div class="legend">
+    <div class="legend-group">
+        <h4>Status Awards</h4>
+        <div class="legend-items">
+            <div class="legend-item"><span class="legend-icon">🏆</span> Masterpiece of Chaos</div>
+            <div class="legend-item"><span class="legend-icon">💎</span> Actually Useful</div>
+            <div class="legend-item"><span class="legend-icon">🛠️</span> Get Shit Done</div>
+            <div class="legend-item"><span class="legend-icon">🚿</span> Shower Thinking</div>
+            <div class="legend-item"><span class="legend-icon">💩</span> Brain Diarrhea</div>
         </div>
-    </marquee>
+    </div>
+    <div class="legend-group">
+        <h4>Technical Specs</h4>
+        <div class="legend-items">
+            <div class="legend-item"><span class="legend-icon">🔥</span> New</div>
+            <div class="legend-item"><span class="legend-icon">α</span> Alpha</div>
+            <div class="legend-item"><span class="legend-icon">🧪</span> Experimental</div>
+            <div class="legend-item"><span class="legend-icon">🔌</span> Serverless</div>
+            <div class="legend-item"><span class="legend-icon">💾</span> Offline / Local</div>
+            <div class="legend-item"><span class="legend-icon">🤖</span> AI Enhanced</div>
+        </div>
+    </div>
+    <div class="legend-group">
+        <h4>Risk Assessment</h4>
+        <p class="legend-risk">"What could possibly go wrong?" - Each tool has its own risk level. Hover over an award icon on a tool card to see the full assessment. Use at your own peril.</p>
+    </div>
+  </div>
+</section>
+<section id="models-section" style="
+
+  /* ... */
+  background:
+    linear-gradient(to right, #e6e5ff, transparent),  url(/website-commons/media/noise.svg);
+    padding: 16px;
+        ">
+  <h2>Raw Models</h2>
+  <tc-grid column-width="200px">
+    <tc-scad-model title="Drone Frame" src="/scad-models/parametric_drone_frame.scad" color="#1a1a2e"></tc-scad-model>
+    <tc-scad-model title="Fan Servo Holder" src="/scad-models/fan_servo_holder.scad" color="#72006a"></tc-scad-model>
+    <tc-scad-model title="Battery Holder" src="/scad-models/2x1330_battery_holder.scad" color="#568203"></tc-scad-model>
+    <tc-scad-model title="Charge Dock" src="/scad-models/suunto-9-pro-charge-dock.scad" color="#FF6B35"></tc-scad-model>
+    <tc-scad-model title="Tumbler Bracket" src="/scad-models/thumbler_bracket.scad" color="#00C9A7"></tc-scad-model>
+  </tc-grid>
+</section>
+<section id="music-section" style="background: #ffc107">
+  <h3 class="vibration">VIBES</h3>
+  <tc-vibe-picker></tc-vibe-picker>
+  <marquee>
+    <div style="display: flex; flex-flow: row nowrap; gap: 16px; padding: 0 16px;">
+      <tc-tool-item title="Radio Paradise" color="#cc52ff" action="https://radioparadise.com/player/slideshow"></tc-tool-item>
+      <tc-tool-item title="nicecream.fm" color="#0ff" action="https://nicecream.fm"
+                    image="/website-commons/media/nicecream-fm.png"></tc-tool-item>
+      <tc-tool-item title="FluxFM" color="#f0f" action="https://www.fluxfm.de/"></tc-tool-item>
+    </div>
+  </marquee>
 </section>
 <footer id="cookie-section">
-    <tc-cookie></tc-cookie>
-    <center>💻 🧔🤸‍♂️🚵‍♀️🏂</center>
+  <tc-cookie></tc-cookie>
+  <center>💻 🧔🤸‍♂️🚵‍♀️🏂</center>
+  <center style="margin-top: 8px; font-size: 12px;"><a href="/PRIVACY.md" target="_blank" style="color: #666; text-decoration: none;">Privacy Policy</a></center>
 </footer>
-<script src=/main/script.js type=module></script>
+<script src="/index.js" type="module"></script>
+
+<tc-options-dialog></tc-options-dialog>
+<tc-wasmir></tc-wasmir>
+
+
+  <tc-hammer-time></tc-hammer-time>
 </body>
 </html>
