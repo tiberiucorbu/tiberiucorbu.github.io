@@ -41,7 +41,7 @@ function isSupported(name) { return isImage(name) || isPdf(name) || isDoc(name);
 
 /** Every form field, as `yaml_key` → organize property. Custom fields go in as `x_<name>`. */
 const MD_FIELDS = [
-    ['category', 'category'], ['subcategory', 'subCategory'], ['thirdlevel', 'thirdLevel'],
+    ['category', 'category'], ['subcategory', 'subCategory'], ['thirdlevel', 'thirdLevel'], ['fourthlevel', 'fourthLevel'],
     ['title', 'title'], ['date', 'date'], ['time', 'time'],
     ['what', 'what'], ['who', 'who'], ['to_whom', 'toWhom'],
     ['amount', 'amount'], ['ids', 'ids'], ['expiry_date', 'expiryDate'],
@@ -1284,6 +1284,7 @@ export class DocOrganizer extends LitElement {
         this._lastUsedCategory = '';
         this._lastUsedSubCategory = '';
         this._lastUsedThirdLevel = '';
+        this._lastUsedFourthLevel = '';
         this._status = '';
         this._processing = false;
         this._progress = 0;
@@ -1909,6 +1910,7 @@ export class DocOrganizer extends LitElement {
                 category: existing?.category || series.category || this._lastUsedCategory || this._categories[0],
                 subCategory: existing?.subCategory || series.subCategory || (existing?.category || this._lastUsedCategory || this._categories[0] === this._lastUsedCategory ? this._lastUsedSubCategory : ''),
                 thirdLevel: existing?.thirdLevel || series.thirdLevel || (existing?.category || this._lastUsedCategory || this._categories[0] === this._lastUsedCategory ? this._lastUsedThirdLevel : ''),
+            fourthLevel: existing?.fourthLevel || series.fourthLevel || (existing?.category || this._lastUsedCategory || this._categories[0] === this._lastUsedCategory ? this._lastUsedFourthLevel : ''),
                 metadata: existing?.metadata || [{field: '', value: ''}]
             });
             return;
@@ -1944,6 +1946,7 @@ export class DocOrganizer extends LitElement {
             category: existing?.category || series.category || this._lastUsedCategory || this._categories[0],
             subCategory: existing?.subCategory || series.subCategory || (existing?.category || this._lastUsedCategory || this._categories[0] === this._lastUsedCategory ? this._lastUsedSubCategory : ''),
             thirdLevel: existing?.thirdLevel || series.thirdLevel || (existing?.category || this._lastUsedCategory || this._categories[0] === this._lastUsedCategory ? this._lastUsedThirdLevel : ''),
+            fourthLevel: existing?.fourthLevel || series.fourthLevel || (existing?.category || this._lastUsedCategory || this._categories[0] === this._lastUsedCategory ? this._lastUsedFourthLevel : ''),
             metadata: existing?.metadata || [{field: '', value: ''}],
             time: existing?.time || timeMatch || ''
         });
@@ -3088,6 +3091,7 @@ export class DocOrganizer extends LitElement {
                         this._updateOrganize(groupKey, {
                             subCategory: parsedSubCat,
                             thirdLevel: p.thirdLevel || '',
+                            fourthLevel: p.fourthLevel || '',
                             what: p.what || '',
                             who: p.who || '',
                             toWhom: p.to_whom || '',
@@ -3157,6 +3161,7 @@ export class DocOrganizer extends LitElement {
                         this._updateOrganize(groupKey, {
                             subCategory: parsedSubCat,
                             thirdLevel: p.thirdLevel || '',
+                            fourthLevel: p.fourthLevel || '',
                             what: p.what || '',
                             who: p.who || '',
                             toWhom: p.to_whom || '',
@@ -3257,7 +3262,7 @@ export class DocOrganizer extends LitElement {
 
     /** Folder path (no filename) this document will be filed into. */
     _destPathFor(o) {
-        return [o.category, o.subCategory, o.thirdLevel].filter(Boolean).join('/');
+        return [o.category, o.subCategory, o.thirdLevel, o.fourthLevel].filter(Boolean).join('/');
     }
 
     _scheduleConflictCheck(srcName) {
@@ -3280,7 +3285,7 @@ export class DocOrganizer extends LitElement {
         const path = this._destPathFor(o);
         let dir = destRoot;
         try {
-            for (const part of [o.category, o.subCategory, o.thirdLevel].filter(Boolean)) {
+            for (const part of [o.category, o.subCategory, o.thirdLevel, o.fourthLevel].filter(Boolean)) {
                 dir = await dir.getDirectoryHandle(part);   // no create: a missing folder can't clash
             }
         } catch {
@@ -3450,10 +3455,14 @@ export class DocOrganizer extends LitElement {
         if (o.thirdLevel) {
             finalDir = await finalDir.getDirectoryHandle(o.thirdLevel, {create: true});
         }
+        if (o.fourthLevel) {
+            finalDir = await finalDir.getDirectoryHandle(o.thirdLevel, {create: true});
+        }
         
         let finalDestPath = o.category ? `${o.category}/` : '';
         if (o.subCategory) finalDestPath += `${o.subCategory}/`;
         if (o.thirdLevel) finalDestPath += `${o.thirdLevel}/`;
+        if (o.fourthLevel) finalDestPath += `${o.fourthLevel}/`;
         finalDestPath += baseNewName;
 
         // Track updates to apply at the end
@@ -3711,6 +3720,7 @@ export class DocOrganizer extends LitElement {
             this._lastUsedCategory = o.category || '';
             this._lastUsedSubCategory = o.subCategory || '';
             this._lastUsedThirdLevel = o.thirdLevel || '';
+            this._lastUsedFourthLevel = o.fourthLevel || '';
         }
         this._processing = true;
         try {
@@ -4297,27 +4307,39 @@ export class DocOrganizer extends LitElement {
                 <div class="folder-rows">
                     <label class="folder-row">
                         ${fieldLabel('📁', 'Category', true)}
-                        <select @change=${e => this._updateOrganize(src.name, {category: e.target.value, subCategory: '', thirdLevel: ''})}>
+                        <select @change=${e => this._updateOrganize(src.name, {category: e.target.value, subCategory: '', thirdLevel: '', fourthLevel: ''})}>
                             ${folderOptions(this._categories, o.category)}
                         </select>
                         ${this._renderPull(src.name, 'category', series)}
                     </label>
                     <label class="folder-row">
                         ${fieldLabel('📂', 'Subcategory', true)}
-                        <select @change=${e => this._updateOrganize(src.name, {subCategory: e.target.value, thirdLevel: ''})}>
+                        <select @change=${e => this._updateOrganize(src.name, {subCategory: e.target.value, thirdLevel: '', fourthLevel: ''})}>
                             ${folderOptions(this._subCategories[o.category || ''], o.subCategory)}
                         </select>
+                        <tc-button variant="icon" class="pull-btn" title="Type a new Subcategory"
+                                   @click=${() => this._promptSubCategory(src.name, o)}>✎</tc-button>
                         ${this._renderPull(src.name, 'subCategory', series)}
                     </label>
                     <label class="folder-row">
                         ${fieldLabel('🗂', '3rd Folder', true)}
-                        <select @change=${e => this._updateOrganize(src.name, {thirdLevel: e.target.value})}>
+                        <select @change=${e => this._updateOrganize(src.name, {thirdLevel: e.target.value, fourthLevel: ''})}>
                             ${folderOptions(this._thirdLevelsFor(o), o.thirdLevel)}
                         </select>
                         <tc-button variant="icon" class="pull-btn" title="Type a new 3rd folder name"
                                    @click=${() => this._promptThirdLevel(src.name, o)}>✎</tc-button>
                         ${this._renderPull(src.name, 'thirdLevel', series)}
                     </label>
+                    ${o.thirdLevel ? html`
+                    <label class="folder-row">
+                        ${fieldLabel('📁', '4th Folder', true)}
+                        <select @change=${e => this._updateOrganize(src.name, {fourthLevel: e.target.value})}>
+                            ${folderOptions(this._fourthLevelsFor(o), o.fourthLevel)}
+                        </select>
+                        <tc-button variant="icon" class="pull-btn" title="Type a new 4th folder name"
+                                   @click=${() => this._promptFourthLevel(src.name, o)}>✎</tc-button>
+                        ${this._renderPull(src.name, 'fourthLevel', series)}
+                    </label>` : nothing}
                 </div>
                 <div class="field-grid">
                     ${this._renderDateField(src.name, o, 'date', '📅', 'Date', series)}
@@ -4351,6 +4373,31 @@ export class DocOrganizer extends LitElement {
     /* ─────────── series history ─────────── */
 
     /** Best previously-filed series for this document, memoised per render key. */
+
+    _applySeriesByLabel(srcName, label) {
+        const entry = this._seriesHistory.find(e => seriesLabel(e) === label);
+        if (entry) {
+            // Save state for revert
+            if (!this._preSeriesState) this._preSeriesState = {};
+            this._preSeriesState[srcName] = {...this._organize[srcName]};
+            this._applySeries(srcName, entry.key);
+            this._seriesSearchTerm = '';
+            this.requestUpdate();
+        }
+    }
+
+    _hasAppliedSeries(srcName) {
+        return this._preSeriesState && this._preSeriesState[srcName];
+    }
+
+    _revertSeries(srcName) {
+        if (this._hasAppliedSeries(srcName)) {
+            this._updateOrganize(srcName, this._preSeriesState[srcName]);
+            delete this._preSeriesState[srcName];
+            this.requestUpdate();
+        }
+    }
+
     _seriesSuggestion(src, o) {
         if (!this._seriesHistory.length) return null;
         this._suggestCache ??= new Map();
@@ -4436,7 +4483,7 @@ export class DocOrganizer extends LitElement {
         const e = match.entry;
         const extra = {};
         for (const f of ['what', 'who', 'toWhom', 'ids', 'additional']) if (e[f]) extra[f] = e[f];
-        return {category: e.category || '', subCategory: e.subCategory || '', thirdLevel: e.thirdLevel || '', extra};
+        return {category: e.category || '', subCategory: e.subCategory || '', thirdLevel: e.thirdLevel || '', fourthLevel: e.fourthLevel || '', extra};
     }
 
     _renderSeriesRow(src, o) {
@@ -4447,6 +4494,19 @@ export class DocOrganizer extends LitElement {
         return html`
             <div class="series-row" @click=${e => e.stopPropagation()}>
                 <span class="series-title" title="Reuse the form of a document you already filed">🔁 Series</span>
+
+                <span class="series-title" title="Search past filings">🔍 Search past filings:</span>
+                <input type="text" list="past-series-list" placeholder="Search by name, path..."
+                       @change=${e => this._applySeriesByLabel(src.name, e.target.value)}
+                       @input=${e => this._seriesSearchTerm = e.target.value}
+                       .value=${this._seriesSearchTerm || ''} />
+                <datalist id="past-series-list">
+                    ${this._seriesHistory.map(e => html`<option value="${seriesLabel(e)}"></option>`)}
+                </datalist>
+                ${this._hasAppliedSeries(src.name) ? html`
+                    <tc-button variant="secondary" title="Revert prefill" @click=${() => this._revertSeries(src.name)}>Revert</tc-button>
+                ` : nothing}
+
                 ${history.length ? html`
                     <select @change=${e => { this._seriesPick = {...this._seriesPick, [src.name]: e.target.value}; }}>
                         <option value="" .selected=${!picked}>— previous document —</option>
@@ -4467,15 +4527,37 @@ export class DocOrganizer extends LitElement {
     }
 
     /** Known 3rd-level folders for a document's category/subcategory pair. */
-    _thirdLevelsFor(o) {
-        return this._subSubCategories[`${o?.category || ''}/${o?.subCategory || ''}`] || [];
+
+    _promptSubCategory(srcName, o) {
+        const next = window.prompt('Subcategory name (leave empty for none):', o?.subCategory || '');
+        if (next !== null) {
+            this._updateOrganize(srcName, {subCategory: next.trim(), thirdLevel: '', fourthLevel: ''});
+        }
     }
 
-    /** The 3rd folder is a select, so typing a brand-new name needs a way in. */
+    _thirdLevelsFor(o) {
+        const k = `${o?.category || ''}/${o?.subCategory || ''}`;
+        return this._subSubCategories[k] || [];
+    }
+
     _promptThirdLevel(srcName, o) {
         const next = window.prompt('3rd folder name (leave empty for none):', o?.thirdLevel || '');
-        if (next === null) return;
-        this._updateOrganize(srcName, {thirdLevel: next.trim()});
+        if (next !== null) {
+            this._updateOrganize(srcName, {thirdLevel: next.trim(), fourthLevel: ''});
+        }
+    }
+    
+    _fourthLevelsFor(o) {
+        // As a simple approach, we can just return an empty array if we don't have deeper scanning yet,
+        // so it only shows the currently typed value or 'None'
+        return [];
+    }
+
+    _promptFourthLevel(srcName, o) {
+        const next = window.prompt('4th folder name (leave empty for none):', o?.fourthLevel || '');
+        if (next !== null) {
+            this._updateOrganize(srcName, {fourthLevel: next.trim()});
+        }
     }
 
     /** The ↺ that pulls one field out of the selected series. */
@@ -4898,6 +4980,7 @@ export class DocOrganizer extends LitElement {
         let previewPath = category ? `${category}/` : '';
         if (o?.subCategory) previewPath += `${o.subCategory}/`;
         if (o?.thirdLevel) previewPath += `${o.thirdLevel}/`;
+        if (o?.fourthLevel) previewPath += `${o.fourthLevel}/`;
         previewPath += `${date || '????-??-??'}_${title ? slugifyTitle(title) : '???'}${ext}`;
         
         const availableDates = src ? [...this._collectedDatesFromSource(src)].map(toIsoDate).filter(Boolean) : [];
@@ -4964,20 +5047,20 @@ export class DocOrganizer extends LitElement {
                 </label>
                 <label class="row-field">
                     ${fieldLabel('📁', 'Category folder')}
-                    <select @change=${e => update({category: e.target.value, subCategory: '', thirdLevel: ''})}>
+                    <select @change=${e => update({category: e.target.value, subCategory: '', thirdLevel: '', fourthLevel: ''})}>
                         ${folderOptions(this._categories, category, 'None / Root')}
                     </select>
                 </label>
                 <label class="row-field">
                     ${fieldLabel('📂', 'Subcategory')}
-                    <select @change=${e => update({subCategory: e.target.value, thirdLevel: ''})}>
+                    <select @change=${e => update({subCategory: e.target.value, thirdLevel: '', fourthLevel: ''})}>
                         ${folderOptions(this._subCategories[category || ''], o?.subCategory, 'None / Root')}
                     </select>
                 </label>
                 <label class="row-field">
                     ${fieldLabel('🗂', '3rd Folder')}
                     <div class="date-input-row">
-                        <select @change=${e => update({thirdLevel: e.target.value})}>
+                        <select @change=${e => update({thirdLevel: e.target.value, fourthLevel: ''})}>
                             ${folderOptions(this._thirdLevelsFor({category, subCategory: o?.subCategory}), o?.thirdLevel, 'None / Root')}
                         </select>
                         <tc-button variant="icon" title="Type a new 3rd folder name"

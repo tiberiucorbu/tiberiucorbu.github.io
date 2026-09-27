@@ -54,7 +54,8 @@ let _workerId = 0;
 
 function _getWorker() {
   if (!_worker) {
-    _worker = new Worker(new URL('./brain-worker.js', import.meta.url), {type: 'module'});
+    _worker = new Worker(new URL('./brain-worker.js?v=' + Date.now(), import.meta.url), {type: 'module'});
+    _worker.onerror = (err) => console.error('Worker spawn error:', err.message);
     _worker.onmessage = (e) => {
       if (e.data.type === 'status') {
         _status(e.data.msg, e.data.progress);
@@ -75,6 +76,7 @@ function _callWorker(type, payload) {
   return new Promise((resolve, reject) => {
     const id = _workerId++;
     _workerCallbacks.set(id, {resolve, reject});
+    console.log('Sending message to worker:', type, id);
     _getWorker().postMessage({type, id, payload});
   });
 }
@@ -201,9 +203,11 @@ async function _brainRemote(textOrImage, modelId, options) {
 }
 
 export async function downloadModel(modelId, options = {}) {
-  const rootHandle = await _getRootHandle();
+  const rootHandle = await _acquireRootHandle();
   if (!rootHandle) throw new Error('No folder selected');
+  console.log('Calling worker download...');
   await _callWorker('download', { modelId, rootHandle, options });
+  console.log('Worker download done');
 }
 
 export async function hasLocalModel(modelId) {
@@ -226,9 +230,21 @@ export async function pickRootDirectory() {
 }
 
 async function _acquireRootHandle() {
+  console.log('Acquiring root handle...');
   let h = await _getRootHandle();
-  if (h && await h.queryPermission({mode:'readwrite'}) === 'granted') return h;
-  h = await window.showDirectoryPicker({mode: 'readwrite'});
+  console.log('Got from IDB:', h);
+  if (h) {
+    console.log('Querying permission...');
+    let perm = await h.queryPermission({mode: 'readwrite'});
+    console.log('Permission:', perm);
+    if (perm === 'prompt') {
+      try { perm = await h.requestPermission({mode: 'readwrite'}); } catch(e) { console.error(e); }
+    }
+    if (perm === 'granted') return h;
+  }
+  console.log('Falling back to OPFS...');
+  h = await navigator.storage.getDirectory();
+  console.log('Got OPFS handle');
   await _idbPut('root-dir', h);
   return h;
 }
@@ -236,7 +252,12 @@ async function _acquireRootHandle() {
 export function getGpuPreference() { return localStorage.getItem('brain-use-gpu') === 'true'; }
 export function saveGpuPreference(useGpu) { localStorage.setItem('brain-use-gpu', useGpu ? 'true' : 'false'); }
 
-export function resetBrain() { _callWorker('reset'); _activeModelId = null; _loading = false; }
+export function resetBrain() { 
+  if (_worker) { _worker.terminate(); _worker = null; }
+  _workerCallbacks.clear();
+  _activeModelId = null; 
+  _loading = false; 
+}
 export async function clearBrainCache() { resetBrain(); await caches.delete('tjs-models'); _status('Cache cleared'); }
 export async function getSavedModelId() { return (await _idbGet('selected-model')) || MODEL_PRESETS['deepseek-r1'].id; }
 export async function saveSelectedModelId(id) { await _idbPut('selected-model', id); }

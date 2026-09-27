@@ -57,6 +57,27 @@ class BeMoreAgent extends LitElement {
     onBrainStatus((msg, progress) => {
       this._status = msg;
       this._loadProgress = typeof progress === 'number' ? progress : -1;
+      
+      if (!this._log) this._log = [];
+      const lastMsg = this._log[this._log.length - 1];
+      const text = msg + (progress >= 0 ? ` [${progress}%]` : '');
+      
+      if (lastMsg && lastMsg.role === 'system' && lastMsg.isProgress) {
+        lastMsg.text = text;
+        this._log = [...this._log];
+      } else {
+        this._log = [...this._log, {role: 'system', text, isProgress: true, ts: Date.now()}];
+      }
+      
+      if (progress === 100 || msg.includes('ok') || msg.includes('play now') || msg.includes('failed')) {
+        const lm = this._log[this._log.length - 1];
+        if (lm) lm.isProgress = false;
+      }
+      
+      setTimeout(() => {
+        const logEl = this.renderRoot?.querySelector('.chat-log');
+        if (logEl) logEl.scrollTop = logEl.scrollHeight;
+      }, 10);
     });
   }
 
@@ -367,7 +388,9 @@ class BeMoreAgent extends LitElement {
         <tc-brain-selector
           ?disabled="${this._busy}"
           @model-change="${this._onModelChange}"
-          @load-model="${this._onLoadModel}"></tc-brain-selector>
+          @load-model="${this._onLoadModel}"
+          @download-start="${() => this._setState(State.LOADING, 'Downloading model...')}"
+          @download-end="${() => this._setState(State.IDLE, 'Download finished')}"></tc-brain-selector>
 
         <!-- controls -->
         <div class="controls">
@@ -394,14 +417,20 @@ class BeMoreAgent extends LitElement {
         </form>
 
         <!-- status -->
-        <div class="status">${this._status}</div>
+        <div class="status">
+          ${this._status}
+          ${this._loadProgress >= 0 ? html`<div class="progress-bar" style="height:4px; background:#444; border-radius:2px; margin-top:4px; overflow:hidden;"><div style="height:100%; background:#00ffef; width:${this._loadProgress}%"></div></div>` : ''}
+        </div>
 
         <!-- chat log -->
         <div class="chat-log">
+          <div style="flex: 1;"></div>
           ${this._log.map(m => html`
             <div class="msg ${m.role}">
-              <span class="role">${m.role === 'user' ? 'YOU' : 'BOT'}:</span>
-              <span class="text">${m.text}</span>
+              ${m.role === 'system' ? html`<span class="text" style="color: #00ffef; font-family: monospace;">${m.text}</span>` : html`
+                <span class="role">${m.role === 'user' ? 'YOU' : 'BOT'}:</span>
+                <span class="text">${m.text}</span>
+              `}
             </div>`)}
         </div>
       </div>`;
@@ -504,7 +533,7 @@ class BeMoreAgent extends LitElement {
 
     /* ── chat log ── */
     .chat-log {
-      max-height: 300px;
+      height: 300px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;

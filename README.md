@@ -5,7 +5,7 @@ A personal collection of standalone browser-based tools and experiments. Each pa
 ## Project structure
 
 ```
-tibi.github.io/
+tiberiucorbu.github.io/
 ├── index.html              # Landing page (tibi.rocks)
 ├── index.js                # …and its module entry point
 ├── package.json            # Dependencies that pages import; a handful of scripts

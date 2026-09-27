@@ -3,36 +3,204 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Privacy Policy</title>
+    <title>Privacy Policy / Datenschutzerklärung</title>
     <link rel="stylesheet" href="/website-commons/style/styles.css">
     <style>
         body { max-width: 800px; margin: 0 auto; padding: 2rem; font-family: sans-serif; line-height: 1.6; }
-        h1, h2 { color: var(--tc-color, #eee); }
+        h1, h2, h3 { color: var(--tc-color, #eee); }
+        .lang-switch { margin-bottom: 2rem; font-size: 14px; }
+        .lang-switch a { margin-right: 1rem; color: var(--tc-color, #eee); text-decoration: underline; }
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; margin-bottom: 2rem; }
+        th, td { text-align: left; padding: 8px; border-bottom: 1px solid #444; }
+        th { background-color: rgba(255, 255, 255, 0.05); }
     </style>
 </head>
 <body>
-    <h1>Privacy Policy</h1>
+    <div class="lang-switch">
+        <a href="#de">Deutsch</a> | <a href="#en">English</a>
+    </div>
 
-    <p><strong>Tibi Rocks</strong> is a fully static, serverless collection of tools. There is no backend, no database, and no data collection by the developer.</p>
+    <div id="de">
+        <h1>Datenschutzerklärung</h1>
 
-    <h2>Local Processing</h2>
-    <p>For most tools (e.g., Activity Tracker, Habit Tracker, Audio Pipe, offline AI models), your data is stored exclusively in your browser (IndexedDB, LocalStorage, or the File System API). Your data never leaves your device.</p>
+        <h2>Verantwortlicher</h2>
+        <p>
+            Imre-Tiberiu CORBU<br>
+            Hubert-Beckers-Str. 12<br>
+            80997 München<br>
+            E-Mail: tiberiu.corbu@gmail.com
+        </p>
 
-    <h2>AI Cloud Providers (BYOK)</h2>
-    <p>If you configure an external AI cloud provider (such as Gemini or Claude) via the "Brain Selector" and provide your own API key:</p>
-    <ul>
-        <li>Your prompts, files, or data sent to the AI are transmitted <strong>directly from your browser</strong> to that provider's servers.</li>
-        <li>The developer of this site does not intercept, log, or have access to this data or your API key.</li>
-        <li>You are subject to the privacy policies of the provider you choose.</li>
-    </ul>
+        <h2>Lokale Speicherung (Cookies, LocalStorage, IndexedDB)</h2>
+        <p>Diese Website verwendet nur essentielle lokale Speichertechnologien (LocalStorage, SessionStorage, IndexedDB), die für die grundlegenden Funktionen der Offline-Tools erforderlich sind. Es werden keine Tracking- oder Analyse-Cookies verwendet.</p>
+        
+        <table>
+            <tr>
+                <th>Name / Bereich</th>
+                <th>Zweck</th>
+                <th>Gültigkeit</th>
+            </tr>
+            <tr>
+                <td>Tool-Daten (z.B. Activity/Habit Tracker)</td>
+                <td>Speichert die vom Nutzer eingegebenen Daten lokal im Browser (IndexedDB / File System), damit sie geräteübergreifend nicht übertragen werden müssen.</td>
+                <td>Dauerhaft (bis zur manuellen Löschung)</td>
+            </tr>
+            <tr>
+                <td>Einstellungen (Theme, AI Keys)</td>
+                <td>Speichert Präferenzen (Hell-/Dunkelmodus) sowie vom Nutzer bereitgestellte BYOK (Bring-Your-Own-Key) API-Schlüssel für externe Dienste lokal ab.</td>
+                <td>Dauerhaft (bis zur manuellen Löschung)</td>
+            </tr>
+        </table>
 
-    <h2>GitHub Pages</h2>
-    <p>This site is hosted on GitHub Pages. When you visit the site, GitHub may collect your IP address and standard web log information for security and operational purposes (such as DDoS protection). Please refer to the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement" target="_blank">GitHub Privacy Statement</a> for details.</p>
+        <h2>Externe KI-Dienste (BYOK)</h2>
+        <p>Wenn Sie einen externen KI-Cloud-Anbieter (wie Gemini oder Claude) über den "Brain Selector" konfigurieren und Ihren eigenen API-Schlüssel angeben:</p>
+        <ul>
+            <li>Ihre Prompts, Dateien oder Daten werden <strong>direkt von Ihrem Browser</strong> an die Server dieses Anbieters übertragen.</li>
+            <li>Der Entwickler dieser Website fängt diese Daten oder Ihren API-Schlüssel nicht ab, protokolliert sie nicht und hat keinen Zugriff darauf.</li>
+            <li>Es gelten die Datenschutzrichtlinien des von Ihnen gewählten Anbieters.</li>
+        </ul>
 
-    <h2>Cookies</h2>
-    <p>We do not use tracking cookies.</p>
+        <h2>Hosting</h2>
+        <p>Unser Hoster erhebt in sog. Logfiles folgende Daten, die Ihr Browser übermittelt:</p>
+        <ul>
+            <li>IP-Adresse</li>
+            <li>die Adresse der vorher besuchten Website (Referer Anfrage-Header)</li>
+            <li>Datum und Uhrzeit der Anfrage</li>
+            <li>Zeitzonendifferenz zur Greenwich Mean Time</li>
+            <li>Inhalt der Anforderung</li>
+            <li>HTTP-Statuscode</li>
+            <li>übertragene Datenmenge</li>
+            <li>Website, von der die Anforderung kommt</li>
+            <li>Informationen zu Browser und Betriebssystem</li>
+        </ul>
+        <p>Das ist erforderlich, um unsere Website anzuzeigen und die Stabilität und Sicherheit zu gewährleisten.<br>
+        Dies entspricht unserem berechtigten Interesse im Sinne des Art. 6 Abs. 1 S. 1 lit. f DSGVO.<br>
+        Es erfolgt kein Tracking und wir haben auf diese Daten keinen direkten Zugriff.</p>
+
+        <p>Wir setzen folgenden Hoster ein:</p>
+        <p>
+            <strong>GitHub Inc.</strong><br>
+            88 Colin P Kelly Jr St<br>
+            San Francisco, CA 94107<br>
+            United States
+        </p>
+        <p>Dieser ist Empfänger Ihrer personenbezogenen Daten.<br>
+        Dies entspricht unserem berechtigten Interesse im Sinne des Art. 6 Abs. 1 S. 1 lit. f DSGVO.<br>
+        Serverstandort ist USA.</p>
+
+        <p>Weitere Informationen: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement" target="_blank">GitHub Privacy Statement</a></p>
+
+        <p>Sie haben das Recht der Verarbeitung zu widersprechen. Ob der Widerspruch erfolgreich ist, ist im Rahmen einer Interessenabwägung zu ermitteln.</p>
+        <p>Die Daten werden gelöscht, sobald der Zweck der Verarbeitung entfällt.</p>
+        <p>Die Verarbeitung der unter diesem Abschnitt angegebenen Daten ist weder gesetzlich noch vertraglich vorgeschrieben. Die Funktionsfähigkeit der Website ist ohne die Verarbeitung nicht gewährleistet.</p>
+
+        <p>GitHub hat Compliance-Maßnahmen für internationale Datenübermittlungen umgesetzt. Diese gelten für alle weltweiten Aktivitäten, bei denen GitHub personenbezogene Daten von natürlichen Personen in der EU verarbeitet. Diese Maßnahmen basieren auf den EU-Standardvertragsklauseln (SCCs).</p>
+        <p>Weitere Informationen: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-data-protection-addendum" target="_blank">GitHub Data Protection Addendum</a></p>
+
+        <h3>Rechtliche Hinweise</h3>
+        <p>Grundsätzlich ist ein Auftragsverarbeitungsvertrag mit dem Hoster abzuschließen.</p>
+        <p>Das bayerische Landesamt für Datenschutzaufsicht hat für das Hosting rein statischer Websites eine Ausnahme gemacht. Für den Fall, dass die Webseite der Selbstdarstellung dient, z. B. von Vereinen oder Kleinunternehmen, keine personenbezogenen Daten an den Betreiber fließen und kein Tracking stattfindet, liegt keine Auftragsverarbeitung vor.</p>
+        <p>Weiter heißt es:<br>
+        <em>„Die Tatsache, dass auch beim Hosting von statischen Webseiten zwangsläufig IP-Adressen, d. h. personenbezogene Daten, verarbeitet werden müssen, führt nicht zur Annahme einer Auftragsverarbeitung. Das wäre nicht sachgerecht. Die (kurzfristige) IP-Adressenspeicherung ist vielmehr noch der TK-Zugangsvermittlung des Website-Hosters nach dem TKG zuzurechnen und dient in erster Linie Sicherheitszwecken des Hosters.“</em><br>
+        (Quelle: LDA Bayern)</p>
+
+        <p>Stand: September 2026</p>
+        <hr style="margin: 2rem 0; border: 1px solid #444;">
+    </div>
+
+    <div id="en">
+        <h1>Privacy Policy</h1>
+
+        <h2>Controller</h2>
+        <p>
+            Imre-Tiberiu CORBU<br>
+            Hubert-Beckers-Str. 12<br>
+            80997 München<br>
+            Email: tiberiu.corbu@gmail.com
+        </p>
+
+        <h2>Local Storage Information (Cookies, LocalStorage, IndexedDB)</h2>
+        <p>This website uses only essential local storage technologies (LocalStorage, SessionStorage, IndexedDB) that are required for basic functionality of the offline tools. No tracking or analytics cookies are used.</p>
+        
+        <table>
+            <tr>
+                <th>Name / Scope</th>
+                <th>Purpose</th>
+                <th>Validity</th>
+            </tr>
+            <tr>
+                <td>Tool Data (e.g., Activity/Habit Tracker)</td>
+                <td>Saves the data entered by the user locally in the browser (IndexedDB / File System) so that it does not have to be transmitted across devices.</td>
+                <td>Permanent (until manually deleted)</td>
+            </tr>
+            <tr>
+                <td>Settings (Theme, AI Keys)</td>
+                <td>Saves user preferences (light/dark mode) as well as BYOK (Bring-Your-Own-Key) API keys provided by the user for external services.</td>
+                <td>Permanent (until manually deleted)</td>
+            </tr>
+        </table>
+
+        <h2>AI Cloud Providers (BYOK)</h2>
+        <p>If you configure an external AI cloud provider (such as Gemini or Claude) via the "Brain Selector" and provide your own API key:</p>
+        <ul>
+            <li>Your prompts, files, or data sent to the AI are transmitted <strong>directly from your browser</strong> to that provider's servers.</li>
+            <li>The developer of this site does not intercept, log, or have access to this data or your API key.</li>
+            <li>You are subject to the privacy policies of the provider you choose.</li>
+        </ul>
+
+        <h2>Hosting</h2>
+        <p>Our hosting provider collects the following data in so-called log files, which your browser transmits:</p>
+        <ul>
+            <li>IP address</li>
+            <li>address of the previously visited website (referrer request header)</li>
+            <li>date and time of the request</li>
+            <li>time zone difference to GMT</li>
+            <li>content of the request</li>
+            <li>HTTP status code</li>
+            <li>amount of data transferred</li>
+            <li>website from which the request originates</li>
+            <li>browser and operating system information</li>
+        </ul>
+        <p>This is necessary to display our website and ensure stability and security.<br>
+        This is in our legitimate interest according to Art. 6(1)(f) GDPR.<br>
+        No tracking is performed and we do not have direct access to this data.</p>
+
+        <p>We use the following hoster for our website:</p>
+        <p>
+            <strong>GitHub Inc.</strong><br>
+            88 Colin P Kelly Jr St<br>
+            San Francisco, CA 94107<br>
+            United States
+        </p>
+        <p>This provider is the recipient of your personal data.<br>
+        This corresponds to our legitimate interest under Art. 6(1)(f) GDPR.<br>
+        Server location: USA.</p>
+
+        <p>For more information: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement" target="_blank">GitHub Privacy Statement</a></p>
+
+        <p>You have the right to object to the processing. Whether the objection is successful must be determined through a balancing of interests.</p>
+        <p>The data will be deleted as soon as the purpose for processing ceases.</p>
+        <p>The processing of the data mentioned in this section is neither legally nor contractually required. The functionality of the website cannot be guaranteed without this processing.</p>
+
+        <p>GitHub has implemented compliance measures for international data transfers. These apply to all global activities where GitHub processes personal data of individuals in the EU. These measures are based on the EU Standard Contractual Clauses (SCCs).</p>
+        <p>For more information: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-data-protection-addendum" target="_blank">GitHub Data Protection Addendum</a></p>
+
+        <h3>Legal Notes</h3>
+        <p>As a rule, a data processing agreement must be concluded with the hosting provider.</p>
+        <p>The Bavarian State Office for Data Protection Supervision has made an exception for the hosting of purely static websites. If the website is used for self-representation (e.g., by associations or small businesses), no personal data is transferred to the operator, and no tracking occurs, then no data processing agreement is required.</p>
+        <p>Furthermore, it states:<br>
+        <em>"The fact that IP addresses — i.e., personal data — must also be processed when hosting static websites does not lead to the assumption of commissioned data processing. That would not be appropriate. The (short-term) storage of IP addresses is instead attributable to the telecommunications access provision by the hosting provider under the Telecommunications Act and primarily serves the provider’s security purposes."</em><br>
+        (Source: LDA Bayern)</p>
+
+        <p>Last updated: September 2026</p>
+    </div>
     
     <br>
     <a href="/">⬅ Back to Home</a>
+
+<div style="position: fixed; bottom: 8px; right: 8px; font-size: 12px; gap: 16px; display: flex; z-index: 9999; background: rgba(255,255,255,0.8); padding: 4px 8px; border-radius: 4px;">
+  <a href="/privacy.html" style="color: #666; text-decoration: none;">Privacy Policy</a>
+  <a href="/impressum.html" style="color: #666; text-decoration: none;">Impressum</a>
+</div>
 </body>
 </html>

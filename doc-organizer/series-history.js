@@ -18,7 +18,7 @@ const MAX_ENTRIES = 60;
  * which always belongs to the document in front of you, never to the series.
  */
 export const SERIES_FIELDS = [
-    'category', 'subCategory', 'thirdLevel', 'title', 'what', 'who', 'toWhom',
+    'category', 'subCategory', 'thirdLevel', 'fourthLevel', 'title', 'what', 'who', 'toWhom',
     'amount', 'ids', 'expiryDate', 'dueDate', 'time', 'additional',
 ];
 
@@ -30,13 +30,13 @@ const tokenize = (s) => norm(s).split(/[^\p{L}\p{N}]+/u).filter(t => t.length > 
 
 /** Identity of a series: where it is filed, from whom, and what it is. */
 export function seriesKey(o = {}) {
-    return [o.category, o.subCategory, o.thirdLevel, o.who, o.what].map(norm).join('|');
+    return [o.category, o.subCategory, o.thirdLevel, o.fourthLevel, o.who, o.what].map(norm).join('|');
 }
 
 /** Short human label for the dropdown. */
 export function seriesLabel(entry) {
     const head = [entry.who, entry.what].filter(Boolean).join(' · ') || entry.sourceName || 'untitled';
-    const path = [entry.category, entry.subCategory, entry.thirdLevel].filter(Boolean).join('/');
+    const path = [entry.category, entry.subCategory, entry.thirdLevel, entry.fourthLevel].filter(Boolean).join('/');
     return path ? `${head} — ${path}` : head;
 }
 
