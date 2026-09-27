@@ -1,5 +1,5 @@
 {
-  "name": "tibi.github.io",
+  "name": "tiberiucorbu.github.io",
   "version": "1.0.0",
   "description": "🐻",
   "scripts": {
@@ -13,23 +13,29 @@
     "apk:prep": "bash scripts/build-apk-prep.sh",
     "apk:build": "bash scripts/spit-apk.sh",
     "start-model": "bash scripts/bootstrap-ramalama.sh",
-    "doc-agent": "python scripts/doc-agent.py"
+    "doc-agent": "python scripts/doc-agent.py",
+    "serve": "python scripts/serve.py",
+    "serve:https": "bash serve-https.sh"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tiberiucorbu/tibi.github.io.git"
+    "url": "git+https://github.com/tiberiucorbu/tiberiucorbu.github.io.git"
   },
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "bugs": {
-    "url": "https://github.com/tiberiucorbu/tibi.github.io/issues"
+    "url": "https://github.com/tiberiucorbu/tiberiucorbu.github.io/issues"
   },
-  "homepage": "https://github.com/tiberiucorbu/tibi.github.io#readme",
+  "homepage": "https://github.com/tiberiucorbu/tiberiucorbu.github.io#readme",
   "dependencies": {
     "@huggingface/transformers": "^4.0.0",
+    "@popperjs/core": "^2.11.8",
+    "@tensorflow/tfjs": "^4.22.0",
+    "docx-preview": "^0.4.0",
     "es-module-shims": "1.8.0",
     "fuzzysort": "2.0.4",
     "lit": "2.8.0",
+    "markdown-it": "^15.0.2",
     "monaco-editor": "^0.44.0",
     "onnxruntime-web": "^1.25.0-dev.20260327-722743c0e2",
     "paddleocr": "^1.1.1",
@@ -37,7 +43,9 @@
     "pdfjs-dist": "^5.6.205",
     "qrcode-generator": "^2.0.4",
     "three": "0.158.0",
-    "vscode-textmate": "9.0.0"
+    "tippy.js": "^6.3.7",
+    "vscode-textmate": "9.0.0",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@capacitor/android": "^6.0.0",

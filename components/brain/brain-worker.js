@@ -3,33 +3,34 @@
  * Brain Worker — handles heavy model loading and inference.
  */
 
-// Defensive import for ES modules in worker
-let transformers;
-try {
-  // Same build every other page loads. Workers get no import map, so this
-  // is the one place a node_modules URL is written out in full.
-  transformers = await import('/node_modules/@huggingface/transformers/dist/transformers.web.js');
-} catch (e) {
-  console.error('[Worker] Failed to import transformers:', e);
-}
-
-const { pipeline, env, RawImage } = transformers || {};
-
-// Configure environment at top level
-if (env) {
-  env.allowLocalModels = true;
-  env.localModelPath = '/models-dummy-path/';
-  env.allowRemoteModels = false;
-  env.useBrowserCache = false; // Disable Cache API since we use local FS
-  env.useCustomCache = false;
-  env.useWasmCache = false;
-  env.backends.onnx.wasm.wasmPaths = '/node_modules/onnxruntime-web/dist/';
-}
-
+let transformers, pipeline, env, RawImage;
 let _pipeline = null;
 let _activeModelId = null;
-
 const TJS_CACHE_NAME = 'transformers-cache';
+
+
+
+async function _initTransformers() {
+  if (transformers) return;
+  _status('Loading AI Engine...', 0);
+  try {
+    transformers = await import('/node_modules/@huggingface/transformers/dist/transformers.web.js');
+    pipeline = transformers.pipeline;
+    env = transformers.env;
+    RawImage = transformers.RawImage;
+    
+    env.allowLocalModels = true;
+    env.localModelPath = '/models-dummy-path/';
+    env.allowRemoteModels = false;
+    env.useBrowserCache = false;
+    env.useCustomCache = false;
+    env.useWasmCache = false;
+    env.backends.onnx.wasm.wasmPaths = '/node_modules/onnxruntime-web/dist/';
+  } catch (e) {
+    console.error('[Worker] Failed to import transformers:', e);
+    throw new Error('Transformers.js failed to load in worker: ' + e.message);
+  }
+}
 
 self.onmessage = async (e) => {
   if (!e.data) return;
@@ -37,7 +38,7 @@ self.onmessage = async (e) => {
   console.log(`[Worker] Received: ${type}`, id);
 
   try {
-    if (!transformers) throw new Error('Transformers.js failed to load in worker');
+    await _initTransformers();
 
     switch (type) {
       case 'load':
@@ -85,11 +86,26 @@ async function _brain(textOrImage, modelId, rootHandle, options = {}) {
   
   if (textOrImage instanceof Blob || (textOrImage && textOrImage.buffer)) {
      input = await RawImage.read(textOrImage);
+  } else if (typeof textOrImage === 'string') {
+     // Wrap in chat template format so instruct models know when to stop!
+     input = [{ role: 'user', content: textOrImage }];
   }
   
-  const result = await pipe(input, {max_new_tokens: 128, temperature: 0.7, top_k: 40, do_sample: true, ...options});
-  _status('Ready');
-  return result[0]?.generated_text ?? result[0]?.summary_text ?? '';
+  try {
+    const result = await pipe(input, {max_new_tokens: 128, temperature: 0.7, top_k: 40, do_sample: true, ...options});
+    _status('Ready');
+    // If we passed chat messages, the output is generated_text which might be an array of messages or a string.
+    let text = result[0]?.generated_text ?? result[0]?.summary_text ?? '';
+    if (Array.isArray(text) && text.length > 0) {
+      text = text[text.length - 1]?.content || '';
+    }
+    return text;
+  } catch (err) {
+    if (err.message && err.message.includes('unmapped before mapping was resolved')) {
+       throw new Error("WebGPU crashed during generation (VRAM limit exceeded). Please disable the GPU checkbox to use CPU instead.");
+    }
+    throw err;
+  }
 }
 
 async function _embed(textOrTexts, modelId, rootHandle) {
@@ -158,45 +174,11 @@ async function _ensurePipeline(modelId, rootHandle, workerOptions = {}) {
             return new Response(null, { headers });
           }
           
-          // Stream the file in chunks to prevent blocking and memory spikes
-          const stream = new ReadableStream({
-            start(controller) {
-              const fileReader = new FileReader();
-              let offset = 0;
-              const chunkSize = 1024 * 1024 * 16; // 16MB chunks
-              let lastReportTime = 0;
-              
-              function readNext() {
-                if (offset >= file.size) {
-                  _status(`Loaded from disk: ${file.name}`, 100);
-                  controller.close();
-                  return;
-                }
-                
-                const now = Date.now();
-                if (now - lastReportTime > 250) {
-                  _status(`Reading local disk: ${file.name}`, Math.round((offset / file.size) * 100));
-                  lastReportTime = now;
-                }
-
-                const slice = file.slice(offset, offset + chunkSize);
-                fileReader.onload = (e) => {
-                  controller.enqueue(new Uint8Array(e.target.result));
-                  offset += chunkSize;
-                  // Use setTimeout to avoid stack overflows and allow GC
-                  setTimeout(readNext, 0);
-                };
-                fileReader.onerror = (e) => {
-                  console.error('File stream error', e);
-                  controller.error(e);
-                };
-                fileReader.readAsArrayBuffer(slice);
-              }
-              readNext();
-            }
-          });
-          
-          return new Response(stream, { headers });
+          // Pass the File directly to Response.
+          // The browser natively maps the Blob to an ArrayBuffer when Transformers.js calls arrayBuffer(),
+          // bypassing JavaScript memory allocations and preventing OOM crashes during model load.
+          _status(`Reading from disk: ${file.name}`, 100);
+          return new Response(file, { headers });
         } catch (e) {
           console.error('Worker local fetch failed for', urlStr, e);
           return new Response(null, { status: 404, statusText: 'Not Found' });
@@ -207,21 +189,45 @@ async function _ensurePipeline(modelId, rootHandle, workerOptions = {}) {
   }
 
   let lastProgressTime = 0;
-  _pipeline = await pipeline(task, modelId, {
+  
+  const pipelineOptions = {
     dtype,
     device: useGpu ? 'webgpu' : 'wasm',
     progress_callback: (p) => { 
       if (p.status === 'progress') {
         const now = Date.now();
         if (now - lastProgressTime > 100 || p.loaded === p.total) {
-          _status(`Loading: ${p.file}`, Math.round((p.loaded/p.total)*100)); 
+          const loadedMB = (p.loaded / 1048576).toFixed(1);
+          const totalMB = (p.total / 1048576).toFixed(1);
+          _status(`Loading ${p.file} (${loadedMB}MB / ${totalMB}MB)`, Math.round((p.loaded/p.total)*100)); 
           lastProgressTime = now;
         }
-      } else if (p.status === 'ready' || p.status === 'download') {
-         _status(`Loading: ${p.file}`, 0);
+      } else if (p.status === 'downloading' || p.status === 'init' || p.status === 'done' || p.status === 'ready' || p.status === 'download') {
+          _status(p.status === 'done' || p.status === 'ready' ? `Ready: ${p.file}` : `${p.status}: ${p.file || ''}`);
       }
     }
-  });
+  };
+
+  try {
+    _pipeline = await pipeline(task, modelId, pipelineOptions);
+  } catch (err) {
+    if (err.message && err.message.includes('bad_alloc')) {
+      if (useGpu) {
+        console.warn('WebGPU out of memory! Falling back to CPU (WASM)...');
+        _status('GPU OOM! Falling back to CPU...', 0);
+        pipelineOptions.device = 'wasm';
+        try {
+          _pipeline = await pipeline(task, modelId, pipelineOptions);
+        } catch(cpuErr) {
+          throw new Error("Out of Memory on both GPU and CPU! This model is too large for your device's limits. Please try a smaller model like Qwen-0.5B.");
+        }
+      } else {
+         throw new Error("CPU (WASM) Out of Memory! This model is too large for your browser's WebAssembly memory limit. Please try a smaller model like Qwen-0.5B.");
+      }
+    } else {
+      throw err;
+    }
+  }
 
   _status('Model ready');
   return _pipeline;
@@ -234,25 +240,55 @@ function _resetBrain() {
 }
 
 async function _downloadModel(modelId, rootHandle, {hfToken} = {}) {
+  console.log('[Worker] Starting download for model:', modelId);
   if (!rootHandle) throw new Error('No root handle provided for download');
   
   const files = _getModelFiles(modelId);
+  console.log('[Worker] Files to download:', files);
   const modelDir = await _getOrCreateSubdir(rootHandle, modelId);
+  console.log('[Worker] Model directory acquired');
   const headers = {'User-Agent': 'huggingface-web-downloader'};
   if (hfToken) headers['Authorization'] = `Bearer ${hfToken}`;
 
+  _status('Calling Hugging Face...', 0);
   for (let i = 0; i < files.length; i++) {
-    const pct = Math.round((i / files.length) * 100);
-    _status(`Downloading ${files[i]}...`, pct);
+    const isModel = files[i].includes('onnx') || files[i].includes('model');
+    _status(isModel ? `Downloading model files (${files[i]})...` : `Fetching ${files[i]}...`, 0);
     const resp = await fetch(`https://huggingface.co/${modelId}/resolve/main/${files[i]}`, { headers });
-    if (resp.ok) {
-       const arrayBuffer = await resp.arrayBuffer();
-       await _writeFile(modelDir, files[i], arrayBuffer);
-    } else {
-       throw new Error(`Failed to download ${files[i]}: ${resp.statusText}`);
+    if (!resp.ok) throw new Error(`Failed to download ${files[i]}: ${resp.statusText}`);
+    
+    const contentLength = +(resp.headers.get('Content-Length') || resp.headers.get('X-Linked-Size')) || 0;
+    const parts = files[i].split('/'); 
+    let d = modelDir;
+    for (let j=0; j<parts.length-1; j++) d = await d.getDirectoryHandle(parts[j], {create:true});
+    const fh = await d.getFileHandle(parts.at(-1), {create:true});
+    const w = await fh.createWritable();
+    
+    const reader = resp.body.getReader();
+    let loaded = 0;
+    let lastReport = 0;
+    while(true) {
+       const {done, value} = await reader.read();
+       if (done) break;
+       await w.write(value);
+       loaded += value.length;
+       const now = Date.now();
+       if (now - lastReport > 250) {
+          const loadedMB = (loaded / 1048576).toFixed(1);
+          if (contentLength > 0) {
+             const totalMB = (contentLength / 1048576).toFixed(1);
+             const pct = Math.round((loaded/contentLength)*100);
+             _status(isModel ? `Downloading model files (${loadedMB}MB / ${totalMB}MB)` : `Downloading ${files[i]} (${loadedMB}MB)`, pct);
+          } else {
+             _status(isModel ? `Downloading model files (${loadedMB}MB)` : `Downloading ${files[i]} (${loadedMB}MB)`, 0);
+          }
+          lastReport = now;
+       }
     }
+    await w.close();
+    _status(`Got ${files[i]} -> ok`, 100);
   }
-  _status('Download complete', 100);
+  _status('Loaded, you can play now', 100);
 }
 
 // Helpers

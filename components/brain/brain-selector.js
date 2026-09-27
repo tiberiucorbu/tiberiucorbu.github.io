@@ -22,6 +22,7 @@ export class BrainSelector extends LitElement {
     _geminiKey: {state: true},
     _geminiModel: {state: true},
     _useGpu: {state: true},
+    _gpuMemory: {state: true},
     disabled: {type: Boolean},
     compact: {type: Boolean},
   };
@@ -35,6 +36,8 @@ export class BrainSelector extends LitElement {
     this._status = '';
     this._progress = -1;
     this._busy = false;
+    this._gpuMemory = 'Unknown GPU Limits';
+    this._detectGpu();
 
     // 1. Helper for migration and loading
     const getStored = (newKey, oldKey) => {
@@ -117,6 +120,19 @@ export class BrainSelector extends LitElement {
     this._emitChange();
   }
 
+  async _detectGpu() {
+    if (!navigator.gpu) { this._gpuMemory = 'WebGPU not supported'; return; }
+    try {
+      const adapter = await navigator.gpu.requestAdapter();
+      if (!adapter) { this._gpuMemory = 'No GPU found'; return; }
+      const maxBuffer = adapter.limits.maxBufferSize || 0;
+      this._gpuMemory = maxBuffer > 0 ? `GPU Buffer Limit: ${(maxBuffer / 1024 / 1024).toFixed(0)} MB` : 'Unknown GPU limits';
+      this.requestUpdate();
+    } catch (e) {
+      this._gpuMemory = 'GPU access denied';
+    }
+  }
+
   async _load() {
     this._busy = true;
     try {
@@ -126,13 +142,17 @@ export class BrainSelector extends LitElement {
 
   async _download() {
     this._busy = true;
+    this.dispatchEvent(new CustomEvent('download-start', { bubbles: true, composed: true }));
     try {
       await downloadModel(this._modelId, {hfToken: this._hfToken});
       this._hasLocal = true;
       this._emitChange();
     } catch (err) {
       this._status = `Download failed: ${err.message}`;
-    } finally { this._busy = false; }
+    } finally { 
+      this._busy = false; 
+      this.dispatchEvent(new CustomEvent('download-end', { bubbles: true, composed: true }));
+    }
   }
 
   async _pickRoot() {
@@ -234,8 +254,9 @@ export class BrainSelector extends LitElement {
         ${!isRemote ? html`
           <input type="password" placeholder="HF Token" .value=${this._hfToken} @input=${this._onTokenChange} ?disabled=${locked} class="token-input">
           
-          <label class="gpu-label" ?disabled=${locked}>
+          <label class="gpu-label" ?disabled=${locked} title=${this._gpuMemory}>
             <input type="checkbox" .checked=${this._useGpu} @change=${this._onGpuToggle} ?disabled=${locked}> GPU
+            <span style="opacity: 0.6; font-size: 10px; margin-left: 2px;">(${this._gpuMemory})</span>
           </label>
 
           ${this._hasLocal ? html`

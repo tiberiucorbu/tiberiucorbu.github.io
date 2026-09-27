@@ -6,36 +6,41 @@
     {
       "src": "/website-commons/media/icon.svg",
       "type": "image/svg+xml",
-      "sizes": "512x512"
+      "sizes": "any",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/website-commons/media/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "/website-commons/media/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
     }
   ],
   "id": "/",
-  "start_url": "/?source=pwa",
+  "start_url": "/",
   "background_color": "#3367D6",
   "display": "standalone",
   "scope": "/",
   "theme_color": "#3367D6",
+  "description": "Playground Website & Offline Web Tools",
   "shortcuts": [
     {
       "name": "Barcode Scanner",
-      "short_name": "Barcode Scanner",
+      "short_name": "Barcode",
       "description": "Scan a barcode",
-      "url": "/barcode?source=pwa"
+      "url": "/barcode"
     },
     {
-      "name": "Text to Emoji",
-      "short_name": "Text2Emoji",
-      "description": "convert english words in a sentence with emojis",
-      "url": "/emoji?source=pwa"
-    }
-  ],
-  "description": "Playground Website",
-  "screenshots": [
-    {
-      "src": "/website-commons/media/screenshot.png",
-      "type": "image/png",
-      "sizes": "1920X927",
-      "form_factor": "wide"
+      "name": "Doc Organizer",
+      "short_name": "DocOrganizer",
+      "description": "Organize scanned documents",
+      "url": "/doc-organizer/"
     }
   ]
 }

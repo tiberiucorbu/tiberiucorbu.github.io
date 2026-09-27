@@ -25,13 +25,12 @@ export class FileToBase64Blob extends LitElement {
           :host {
             display: block;
             margin: 2em auto;
-            font-family: Arial, sans-serif;
-            max-width: 600px;
+            max-width: 800px;
           }
 
           p {
             font-size: 1.2em;
-            color: #333;
+            color: var(--tc-color, #eee);
             margin-bottom: 1em;
             text-align: center;
           }
@@ -41,10 +40,11 @@ export class FileToBase64Blob extends LitElement {
             margin: 0 auto 1.5em auto;
             padding: 0.5em;
             font-size: 1em;
-            border: 1px solid #ccc;
+            border: 1px solid #444;
             border-radius: 4px;
             width: 100%;
             max-width: 300px;
+            color: var(--tc-color, #eee);
           }
 
           .item {
@@ -54,23 +54,23 @@ export class FileToBase64Blob extends LitElement {
             align-items: center;
             margin-bottom: 1em;
             padding: 1em;
-            border: 1px solid #ddd;
+            border: 1px solid #444;
             border-radius: 8px;
-            background-color: #f9f9f9;
+            background-color: rgba(255, 255, 255, 0.05);
           }
 
           .item span {
             font-size: 0.9em;
-            color: #555;
+            color: var(--tc-color, #eee);
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
-            }
+          }
 
-            .item div {
-
+          .item div {
             display: flex;
             gap: 8px;
+            flex-wrap: wrap;
           }
 
           @media (min-width: 768px) {
@@ -137,22 +137,28 @@ export class FileToBase64Blob extends LitElement {
             <p>Select a local file or simply paste from the clipboard</p>
             <input type=file @change=${this.computeBase64}>
             ${this.results.map(item => {
-                let file = new File(
-                        [new Blob([item.result])],
+                const base64Data = item.result.split(',')[1] || item.result;
+                const file = new File(
+                        [new Blob([base64Data])],
                         `base64.txt`,
                         {type: 'text/plain'});
                 return html`
                 <div class="item">
                     <span>${item.file.name}</span>
-                    <span>${item.result.slice(0, 30)}…</span>
+                    <span>${base64Data.slice(0, 30)}…</span>
                     <div>
-                        <tc-copy .value="${item.result}"
-                                 .toastTitle="Copied ${item.file.name} as base64 text to clipboard">
-                            <tc-button variant="primary" hint="Copy to clipboard">✂ Copy</tc-button>
+                        <tc-copy .value="${base64Data}"
+                                 .toastTitle="Copied ${item.file.name} base64 string to clipboard">
+                            <tc-button variant="primary" hint="Copy Base64 string">✂ Copy Base64</tc-button>
                         </tc-copy>
+                        ${item.result.length <= 2000000 ? html`
+                        <tc-copy .value="${item.result}"
+                                 .toastTitle="Copied Data URL to clipboard">
+                            <tc-button variant="primary" hint="Copy Data URL to view directly in browser">🔗 Copy Data URL</tc-button>
+                        </tc-copy>` : ''}
                         <tc-save
-                                .file="${file}"}>
-                            <tc-button variant="primary" hint="Download File">👇 Save File</tc-button>
+                                .file="${file}">
+                            <tc-button variant="primary" hint="Download Base64 File">👇 Save File</tc-button>
                         </tc-save>
                     </div>
                 </div>

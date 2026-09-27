@@ -8,26 +8,66 @@
     <style>
         body { max-width: 800px; margin: 0 auto; padding: 2rem; font-family: sans-serif; line-height: 1.6; }
         h1, h2 { color: var(--tc-color, #eee); }
+        .lang-switch { margin-bottom: 2rem; font-size: 14px; }
+        .lang-switch a { margin-right: 1rem; color: var(--tc-color, #eee); text-decoration: underline; }
     </style>
 </head>
 <body>
-    <h1>Impressum</h1>
-    <h2>Information in accordance with &sect; 5 TMG:</h2>
-    <p>
-        Tiberiu Corbu<br>
-        (Address to be added by owner)<br>
-        Germany
-    </p>
-    <h2>Contact:</h2>
-    <p>
-        Email: tibi@tibi.github.io<br>
-        Website: <a href="https://tibi.github.io">tibi.github.io</a>
-    </p>
-    <h2>Disclaimer:</h2>
-    <p>
-        <strong>Liability for content</strong><br>
-        As a service provider, we are responsible for our own content on these pages in accordance with general laws pursuant to &sect; 7 paragraph 1 TMG. However, according to &sect;&sect; 8 to 10 TMG, we as a service provider are not obliged to monitor transmitted or stored external information or to investigate circumstances that indicate illegal activity.
-    </p>
+    <div class="lang-switch">
+        <a href="#en">English</a> | <a href="#de">Deutsch</a>
+    </div>
+
+    <div id="de">
+        <h1>Impressum</h1>
+        <h2>Angaben gemäß § 5 DDG:</h2>
+        <p>
+            Imre-Tiberiu CORBU<br>
+            Hubert-Beckers-Str. 12<br>
+            80997 München<br>
+            Deutschland
+        </p>
+        <h2>Kontakt:</h2>
+        <p>
+            E-Mail: tiberiu.corbu@gmail.com<br>
+            Website: <a href="https://tiberiucorbu.github.io">tiberiucorbu.github.io</a><br>
+            Repository: <a href="https://github.com/tiberiucorbu/tiberiucorbu.github.io">github.com/tiberiucorbu/tiberiucorbu.github.io</a>
+        </p>
+        <h2>Haftungsausschluss:</h2>
+        <p>
+            <strong>Haftung für Inhalte</strong><br>
+            Als Diensteanbieter sind wir gemäß § 7 Abs.1 DDG für eigene Inhalte auf diesen Seiten nach den allgemeinen Gesetzen verantwortlich. Nach §§ 8 bis 10 DDG sind wir als Diensteanbieter jedoch nicht verpflichtet, übermittelte oder gespeicherte fremde Informationen zu überwachen oder nach Umständen zu forschen, die auf eine rechtswidrige Tätigkeit hinweisen.
+        </p>
+        <hr style="margin: 2rem 0; border: 1px solid #444;">
+    </div>
+
+    <div id="en">
+        <h1>Impressum / Legal Notice</h1>
+        <h2>Information in accordance with &sect; 5 DDG:</h2>
+        <p>
+            Imre-Tiberiu CORBU<br>
+            Hubert-Beckers-Str. 12<br>
+            80997 München<br>
+            Germany
+        </p>
+        <h2>Contact:</h2>
+        <p>
+            Email: tiberiu.corbu@gmail.com<br>
+            Website: <a href="https://tiberiucorbu.github.io">tiberiucorbu.github.io</a><br>
+            Repository: <a href="https://github.com/tiberiucorbu/tiberiucorbu.github.io">github.com/tiberiucorbu/tiberiucorbu.github.io</a>
+        </p>
+        <h2>Disclaimer:</h2>
+        <p>
+            <strong>Liability for content</strong><br>
+            As a service provider, we are responsible for our own content on these pages in accordance with general laws pursuant to &sect; 7 paragraph 1 DDG. However, according to &sect;&sect; 8 to 10 DDG, we as a service provider are not obliged to monitor transmitted or stored external information or to investigate circumstances that indicate illegal activity.
+        </p>
+    </div>
+
+    <br>
     <a href="/">⬅ Back to Home</a>
+
+<div style="position: fixed; bottom: 8px; right: 8px; font-size: 12px; gap: 16px; display: flex; z-index: 9999; background: rgba(255,255,255,0.8); padding: 4px 8px; border-radius: 4px;">
+  <a href="/privacy.html" style="color: #666; text-decoration: none;">Privacy Policy</a>
+  <a href="/impressum.html" style="color: #666; text-decoration: none;">Impressum</a>
+</div>
 </body>
 </html>

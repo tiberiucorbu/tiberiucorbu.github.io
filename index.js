@@ -13,4 +13,4 @@ import '/website-commons/js/scad-model.js'
 import '/website-commons/js/vibe-picker.js'
 import '/website-commons/js/options-dialog.js'
 import '/components/image-to-base64/image-to-base64.js'
-import '/components/wasmir/wasmir.js'
+
