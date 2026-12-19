@@ -1,9 +1,9 @@
 /**
- * Botley sound: tiny WebAudio bip-boops, no samples. The context is created
+ * ROBO sound: tiny WebAudio bip-boops, no samples. The context is created
  * lazily on the first call because browsers only allow it after a user gesture.
  */
 
-const MUTE_KEY = 'botley:mute';
+const MUTE_KEY = 'robo:mute';
 let ctx = null;
 let muted = false;
 try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch { /* storage blocked: sound stays on */ }

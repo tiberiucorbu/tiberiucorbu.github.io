@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Sfx } from './audio.js';
 
 /**
- * Botley 2.0 — program a two-wheeled robot like a toy remote.
+ * ROBO — program a two-wheeled robot like a toy remote.
  * Top-down board, real 3D robot and blocks. The robot has fixed arms on its
  * front, so it cannot grab anything: driving forward shoves a block one cell.
  * Each remote press queues one command; SEND replays the whole program from

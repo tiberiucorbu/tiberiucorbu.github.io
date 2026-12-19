@@ -48,7 +48,6 @@ tiberiucorbu.github.io/
 ├── water-blob/             # 3D lane defender game
 ├── lasers-and-atoms/       # Quantum optics puzzle (compiled Go, generated elsewhere)
 ├── oripa-web/              # Origami crease pattern editor (Go maths core)
-├── schatzilein/            # P2P WebRTC chat with offline signaling
 ├── 404/                    # Custom 404 page
 │
 ├── gozxing-wasm-binding/   # Go/WASM barcode bindings
@@ -106,7 +105,6 @@ the site is served exactly as it sits on disk.
 | [Meal Planner](/meal-planner) | Plan meals with AI-powered semantic recipe search |
 | [STL Viewer](/stl-viewer) | View 3D STL models (three.js) |
 | [Road Bingo](/road-bingo) | Road sign bingo card generator |
-| [Schatzilein](/schatzilein) | Secure P2P WebRTC chat with offline signaling (QRCode/Audio). No server required for data exchange. |
 | [QR Sticker](/qrcode-sticker) | Create and edit QR stickers with local AI background removal |
 | [Audio Pipe](/audio-pipe) | Record and transcribe audio locally |
 | [Be More Agent](/be-more-agent) | Browser-local voice agent with a pluggable brain |

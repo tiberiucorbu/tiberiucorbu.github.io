@@ -16,11 +16,10 @@ https://tibi.rocks/meal-planner
 https://tibi.rocks/oripa-web
 https://tibi.rocks/qrcode-sticker
 https://tibi.rocks/road-bingo
-https://tibi.rocks/schatzilein
 https://tibi.rocks/screen-recorder
 https://tibi.rocks/stl-viewer
 https://tibi.rocks/title-extractor
-https://tibi.rocks/botley
+https://tibi.rocks/robo
 https://tibi.rocks/water-blob
 https://tibi.rocks/preschool-games
 https://tibi.rocks/preschool-games/balloons
