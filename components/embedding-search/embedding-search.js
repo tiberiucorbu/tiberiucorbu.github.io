@@ -19,7 +19,7 @@ async function ensureModel() {
     const {pipeline, env} = await import('@huggingface/transformers');
 
     env.allowLocalModels = true;
-    env.allowRemoteModels = true; // fallback to HuggingFace CDN if local files missing
+    env.allowRemoteModels = false; // strictly local self-hosted model (no silent Hugging Face fallback)
     env.localModelPath = '/shared-assets/models/';
     env.backends.onnx.wasm.wasmPaths = '/node_modules/onnxruntime-web/dist/';
 
@@ -68,7 +68,7 @@ async function ensureModel() {
 
     const {pipeline, env} = await importShim('@huggingface/transformers');
     env.allowLocalModels = true;
-    env.allowRemoteModels = true;
+    env.allowRemoteModels = false;
     env.localModelPath = self._origin + '/shared-assets/models/';
     env.backends.onnx.wasm.wasmPaths = self._origin + '/node_modules/onnxruntime-web/dist/';
 

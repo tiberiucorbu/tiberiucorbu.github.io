@@ -3,6 +3,8 @@
  * Import this module to apply the base styles via document.adoptedStyleSheets.
  */
 
+import './theme.js';
+
 const rebootSheet = new CSSStyleSheet();
 const baseSheet = new CSSStyleSheet();
 
@@ -31,17 +33,6 @@ baseSheet.replaceSync(/* css */`
 
   /* ── Base ── */
   :root {
-    --tc-bg: #151515;
-    --tc-bg-surface: #1e1e1e;
-    --tc-bg-elevated: #2a2a2a;
-    --tc-text: #e0e0e0;
-    --tc-text-muted: #999;
-    --tc-accent: #cc52ff;
-    --tc-accent-secondary: #00ffef;
-    --tc-danger: #ff4d6a;
-    --tc-success: #4caf50;
-    --tc-warning: #ffc107;
-    --tc-border: #333;
     --tc-radius: 8px;
     --tc-font-display: 'Monoton-Regular', monospace;
     --tc-font-body: 'Inter', system-ui, -apple-system, sans-serif;
@@ -64,16 +55,19 @@ baseSheet.replaceSync(/* css */`
     --tc-button-height: 2.25rem; /* ~36px */
 
     /* Neon & Blitz effects (discrete & sharp) */
-    --tc-neon-color: var(--tc-accent);
-    --tc-neon-glow-sm: 0 0 2px rgba(255, 255, 255, 0.8), 0 0 8px var(--tc-neon-color);
-    --tc-neon-glow-md: 0 0 3px rgba(255, 255, 255, 0.9), 0 0 12px var(--tc-neon-color);
     --tc-bliz-filter: url(#displacementFilter);
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
   }
 
   html, body {
     margin: 0;
     padding: 0;
     min-height: 100vh;
+    max-width: 100vw;
+    overflow-x: hidden;
     background-color: var(--tc-bg);
     color: var(--tc-text);
     font-family: var(--tc-font-body);
@@ -88,11 +82,66 @@ baseSheet.replaceSync(/* css */`
     padding: var(--tc-space-md);
   }
 
+  /* ── Fullscreen & Game Pages Layout Reset ── */
+  html.game, html.game body,
+  html.fullscreen, html.fullscreen body,
+  body.game, body.fullscreen,
+  body:has(> [fullscreen]),
+  body:has(> tc-dino3d),
+  body:has(> tc-buchstaben-spiel),
+  body:has(> tc-uni-clicker),
+  body:has(> tc-preschool-games),
+  body:has(> tc-preschool-balloons),
+  body:has(> tc-preschool-shapes),
+  body:has(> tc-preschool-animals),
+  body:has(> tc-preschool-words),
+  body:has(> tc-preschool-music),
+  body:has(> tc-preschool-paint),
+  body:has(> tc-vorschule),
+  body:has(> tc-vorschule-dccs),
+  body:has(> tc-vorschule-stroop),
+  body:has(> tc-vorschule-sentence),
+  body:has(> tc-vorschule-story),
+  body:has(> tc-vorschule-timer) {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+  }
+
+  html.game body, html.fullscreen body,
+  body.game, body.fullscreen,
+  body:has(> [fullscreen]),
+  body:has(> tc-dino3d),
+  body:has(> tc-buchstaben-spiel),
+  body:has(> tc-uni-clicker),
+  body:has(> tc-preschool-games),
+  body:has(> tc-preschool-balloons),
+  body:has(> tc-preschool-shapes),
+  body:has(> tc-preschool-animals),
+  body:has(> tc-preschool-words),
+  body:has(> tc-preschool-music),
+  body:has(> tc-preschool-paint),
+  body:has(> tc-vorschule),
+  body:has(> tc-vorschule-dccs),
+  body:has(> tc-vorschule-stroop),
+  body:has(> tc-vorschule-sentence),
+  body:has(> tc-vorschule-story),
+  body:has(> tc-vorschule-timer) {
+    display: block !important;
+    gap: 0 !important;
+  }
+
   /* ── Typography ── */
   h1 {
     font-family: var(--tc-font-display);
     font-size: clamp(1.5rem, 5vw, 3rem);
-    color: white;
+    color: var(--tc-text-strong);
     text-align: center;
     margin: var(--tc-space-md) auto;
     text-shadow: var(--tc-neon-glow-md);
@@ -116,7 +165,7 @@ baseSheet.replaceSync(/* css */`
   }
 
   a {
-    color: var(--tc-accent-secondary);
+    color: var(--tc-link);
     text-decoration: none;
     transition: color 0.2s, text-shadow 0.2s;
   }
@@ -154,7 +203,7 @@ baseSheet.replaceSync(/* css */`
 
   button:active, .btn:active {
     background: var(--tc-accent);
-    color: white;
+    color: #fff;
     transform: translateY(0);
   }
 
@@ -187,7 +236,7 @@ baseSheet.replaceSync(/* css */`
   input:focus, textarea:focus, select:focus {
     outline: none;
     border-color: var(--tc-accent);
-    box-shadow: 0 0 0 2px rgba(204, 82, 255, 0.2), var(--tc-neon-glow-sm);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--tc-accent) 25%, transparent), var(--tc-neon-glow-sm);
   }
 
   /* ── Dialog ── */
@@ -202,7 +251,7 @@ baseSheet.replaceSync(/* css */`
   }
 
   dialog::backdrop {
-    background: rgba(0, 0, 0, 0.85);
+    background: var(--tc-overlay);
     backdrop-filter: blur(4px);
   }
 
@@ -276,12 +325,12 @@ baseSheet.replaceSync(/* css */`
   }
 
   .back-link:hover {
-    color: var(--tc-accent-secondary);
+    color: var(--tc-link);
   }
 
   /* ── Responsive ── */
   @media (max-width: 600px) {
-    body {
+    body:not(.game):not(.fullscreen) {
       padding: var(--tc-space-sm);
     }
     

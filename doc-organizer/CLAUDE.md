@@ -174,8 +174,105 @@ keeps the document out of `ready`, so it cannot be filed under a nonsense filena
   without blurring, then load a series whose value equals what Lit last committed, and
   the typed text stays on screen. Text inputs use **`live()`** (`lit/directives/live.js`,
   in the importmap) so the DOM is compared instead of the cache.
-- The 3rd folder is a `<select>` now, not an input with a `datalist` — a datalist is only
-  a suggestion list, it never shows the current value as chosen. `✎` prompts for a new name.
+- **Folder combos**: Category, Subcategory, 3rd, and 4th folder fields use an editable combo
+  (`_renderFolderCombo`) combining an input with a companion dropdown picker. Typing directly
+  enforces existing matches (exact, case-insensitive, or substring). For 1st level (Category),
+  typing just a number (e.g. `1` or `01`) matches existing categories by number prefix regardless
+  (e.g. `1` matches `01_finance`). Unmatched entries are accepted as new values and registered in
+  the tree. Loading documents (`_scanFolder`) automatically updates and refreshes the tree.
+- **Folder Setup & Status Indicators**:
+  - All folder pickers are categorized under the Settings drawer (`.tools-drawer`):
+    - 📂 **Scan Inbox Folder** (incoming scans, images, PDFs, rescan, grant access, file chooser fallback)
+    - 📁 **Master Documents Archive** (destination archive tree, rescan structure, grant access)
+    - 📦 **Shared Hoard Store** (optional physical/digital binder & #ID tracker store)
+  - **Auto-collapse**: If both Scan and Master documents folders are allowed (handles granted), the
+    Settings drawer automatically collapses to keep the workspace clean; if either is unselected or needs
+    permission, it stays open.
+  - **Top Bar Status Indicators**: The compact toolbar displays live status pills with emojis and dots:
+    `📂 Scans` (🟢/🔴/🟡), `📁 Master` (🟢/🔴/🟡), and `🧠 Brain` (🟢/🔴). Clicking any status pill
+    smoothly opens the Settings drawer directly to that category.
+
+## Mobile and non-FSA fallbacks
+
+- **File Input Fallback**: On browsers lacking the File System Access API (`showDirectoryPicker`),
+  users can load documents via standard multi-file picker (`<input type="file" multiple>`).
+- **Demo Mode**: `_loadDemoMode()` synthesizes realistic documents directly on HTML5 canvases
+  (Telekom Internet invoice, Finanzamt income tax assessment, Techniker Krankenkasse membership certificate)
+  complete with embedded OCR text and pre-staged fields. Users can test the complete archiving workflow
+  without needing to select or upload any files.
+- **Filing without FSA**: If filed without a directory handle (in Demo Mode or file input fallback),
+  documents are built with metadata/OCR layers and downloaded directly (`triggerDownload`) rather
+  than failing.
+- **Mobile View & Split Proportions**:
+  - **Exact 100vh Layout & Dynamic 40/60 Flex Ratio**: Mobile view uses pure flexbox (`display: contents` on wrapper panels) to strictly dock the 46px action bar at the viewport bottom without overflow (`offscreenBy: 0px`). The top toolbar/banners occupy their natural height, and the remaining space is divided strictly 4:6 (40% for PDF `.split-left`, 60% for fields `.organize-scroll-body`).
+  - **Visible Legal Links (Privacy & Impressum)**: Integrated directly into `.actions-left` alongside `🗑️ Trash` and in the Settings panel header, eliminating floating fixed-overlay z-index conflicts and ensuring they are always visible and clickable without blocking bottom action buttons.
+  - **Sticky Action Bar**: Action buttons (`[🗑️ Trash]`, `[◀ 1/N ▶]`, `[🧠 Brain it]`, `[✓ File it]`) stay permanently visible in the docked 46px bottom action bar.
+  - **Independent Scrollable Edit Pane**: Form fields scroll inside `.organize-scroll-body` without shifting the action buttons offscreen.
+  - **Zoom Combobox & 2x Zoom**: Zoom percentage is a dropdown combobox (`<select class="zoom-select">`) with preselected `↔ Width` (fit width), `100% (1x)`, `150% (1.5x)`, `200% (2x)`, and `300% (3x)`, accompanied by `−` and `＋` stepper buttons.
+  - **Page Zoom Removed on Mobile**: Microscopic "📄 Page" fit zoom is completely removed on mobile where full-page A4 scaling was illegibly small; double-tap on mobile toggles between `↔ Width` and `200% (2x)`.
+  - **Zoom Bar & Page Navigation**: Small `[◀] p.1/2 [▶]` page controls are embedded in `.split-zoom-bar`. The redundant fullscreen `Expand` button is removed so document preview and edit fields remain visible side-by-side / stacked.
+  - **Strictly Single-Line Toolbar**: Top toolbar (`📂 Scans`, `📁 Master`, `🧠 Brain`, `✨ Demo`, `⚙️ Settings`, `🗂 Split/Grid`) stays on a single horizontal row (`flex-wrap: nowrap`, horizontal scroll); non-functional top search input removed.
+  - Mobile layout (`@media (max-width: 650px)`): Folder rows stay on **a single compact line** with
+    `<tc-folder-picker>`, inputs and companion buttons (`.pull-btn`, `.revert-btn`) share a standardized
+    **32px height**, and field grid collapses to single column without horizontal overflow.
+  - Single top toolbar with status dots (`📂 Scans`, `📁 Master`, `🧠 Brain`, `✨ Demo`, `⚙️ Settings ▴/▾`),
+    eliminating redundant summary bars. Settings panel automatically collapses once folders are connected.
+  - Smart folder picker component (`<tc-folder-picker>`): 32px input with integrated arrow toggle, auto-matches
+    number prefixes (e.g. "1" -> "01_Finanzamt_Tax") for Category level, supports typing custom new folders
+    (`✨ Create new: ...` with `[new]` badge), and clears to `(None / Root)`.
+  - **Mobile Touch-Scroll & Popout**: On screens `<= 650px`, the picker renders as a full-width bottom-sheet modal
+    with dark backdrop, header, and search filter to prevent offscreen clipping. Touch scrolling uses `@click` instead
+    of `@pointerdown`, preventing dragging from accidentally selecting what was first tapped.
+  - **Smart Party Pickers & `doc-organizer.json`**:
+    - `who` (Sender) and `toWhom` (Recipient) use `<tc-folder-picker>` populated with known parties (`_knownWho`, `_knownToWhom`).
+    - Settings, series history, and parties are saved to `doc-organizer.json` directly inside the documents folder (`_destFolderHandle` or `_folderHandle`) and automatically loaded on folder connection.
+  - **OCR Text Tab**:
+    - The split preview area features dedicated tabs: `[📄 Document]` and `[📝 OCR Text]`.
+    - Clicking `[📝 OCR Text]` displays full-size, legible monospace OCR text with a `📋 Copy Text` button, replacing cramped text previews.
+
+### Card Mode vs Grid Mode & On-Demand Loading
+- **Card / Split Mode (`_viewMode === 'split'`)**:
+  - Dedicated single-document focus view with 40% preview, 50% form fields, 10% bottom action bar.
+  - Loads **one document at a time on demand** (`_ensureEntryLoaded(idx)`); avoids background queue freezes or pre-rendering thumbnails for hundreds of unviewed files.
+  - Bottom action bar squeeze navigation `[◀] (idx + 1) / total [▶]` steps sequentially through documents via `_goToNextDocument()` and `_goToPrevDocument()`.
+  - "Load More" button is never shown in Card / Split Mode.
+- **Grid Mode (`_viewMode === 'grid'`)**:
+  - Multi-card overview showing document cards in a responsive grid.
+  - Paginated in batches of 10 items (`_loadMoreEntries(10)`).
+  - "Load More" button appears exclusively at the bottom of the grid view when additional items remain.
+- **Worker Safety & Queue Resilience**:
+  - Web workers in `_workerPool` have explicit `worker.onerror` handlers and 6-second watchdog timeouts to prevent infinite stalls on corrupted files or failed initialization.
+
+## Card / Split Mode & Mobile Experience
+
+- **Split Mode Layout**:
+  - Compact top toolbar (~34px) with status indicators (dots for Scans, Master, Hoard, Brain) and quick toggles.
+  - Automatically collapses the settings drawer once folders are configured or files/demo are loaded. Opening settings displays an overlay modal rather than shifting page content.
+  - Proportions: ~40% Document Preview, ~50% Sticky Edit Pane, ~10% Bottom Actions Bar.
+- **Controls & Toolbars**:
+  - `✂️ Adjust` and `⤾ 90°` rotate buttons live directly inside the document preview zoom header.
+  - Zoom pan and drag: `.split-iframe-container` uses `justify-content: flex-start` with image `margin: auto` to prevent flexbox negative coordinate cutoff (scroll data loss). Zooming centers `scrollLeft`, allowing smooth bi-directional dragging (left-to-right and right-to-left) via touch or mouse pointer panning (`cursor: grab/grabbing`).
+  - Consolidated PDF view action: on mobile, provides a single `↗ Open PDF` link opening the blob URL in a new tab; on desktop, defaults to embedded PDF viewer iframe with an image/iframe toggle.
+  - Streamlined organize pane: top `.status-row` removed to maximize form height; pane starts directly with Series and Folder fields.
+  - Bottom action bar cleanly reordered: `[🗑️ Trash]` in the left corner, document pagination (`[◀] 1/N [▶]`) in the center, and `[🧠 Brain it]` + primary action `[File it]` / `[✓ Refile]` in the right corner. Clicking `File it` automatically advances to the next document (`p. 1/N`) in split view.
+  - Legal links (Privacy / Impressum): on mobile (`_isMobileContext`), rendered at the top replacing the redundant "Listing files..." status line, keeping the bottom action bar ultra-compact with zero overflow; on desktop, rendered at the bottom in `.actions-left` and the status line remains on top.
+- **Required Fields & Deactivation Guidance**:
+  - Required fields (`Date *`, `Category *`, `What *`, `Who *`) are marked with an asterisk.
+  - Inputs listen to `@input` and `@change` for immediate reactivity and unblocking.
+  - `File it` button dynamically switches variant and label: `✓ File it` / `✓ Refile` with primary accent when ready, or secondary with missing fields hint when incomplete.
+  - Background thumbnail generation (`isStillLoading`) never blocks filing once mandatory fields are present.
+- **Hoard Integration & Auto-Minting**:
+  - Hoard configuration and auto-minting toggle ("Automatically mint & assign Hoard #ID when filing") live in the Settings drawer under `#settings-hoard`.
+  - When enabled and a Hoard store is connected, Hoard #IDs are minted during `File it` execution (`_writeOne`).
+- **Form Enhancements**:
+  - **All Fields One-Liner**: Every field row (Category, Subcategory, 3rd, 4th, Date, Amount, Expiry, Due, What, Who, To Whom, Importance, IDs, Extra) is a compact 32px horizontal one-liner.
+  - **Shortnames & Fixed 68px Label Width**: Labels are fixed to 68px width with shortnames (`📁 Cat *`, `📂 Sub`, `🗂 3rd`, `📁 4th`, `📅 Date *`, `💶 Amt`, `⌛ Exp`, `⏰ Due`, `📝 What *`, `🙋 Who *`, `📨 To`, `⭐ Imp`, `🔢 IDs`, `➕ Extra`, `🔁 Series`, `📦 Hoard`) to prevent label wrapping or two-line jumps.
+  - **Date Field Tinting (No Square Emoji)**: Replaced the preceding square indicator with direct border and background tinting on the `<input>` element (`.date-input.ok` subtle green, `.date-input.bad` subtle amber, `.date-input.empty` neutral).
+  - **Shared Combobox & Modal Picker (`<tc-combo>` in `/components/combo/combo.js`)**: Extracted as a shared web component (`<tc-combo>` with backwards-compatible alias `<tc-folder-picker>`). Prefills search input with the current scanned/bot value and autoselects it on open so the user can immediately type to overwrite. If changed, a `↺ Restore` button appears next to the search box to recover the initial scanned value in case of a typo. Uses `visualViewport` tracking to stay cleanly positioned above the mobile on-screen keyboard, integrated `Fuzzysort` for real-time fuzzy search, and dynamic `✨ Create new: "..."` when no exact match exists.
+  - **Single-line Series Row with Trash**: Compact single line with `<tc-combo>`, a dedicated `🗑️` delete button to the left of the `✓ Save` autosave checkbox for forgetting the active series, plus individual `🗑️` delete buttons inside the picker list.
+  - **Importance Field**: Dropdown with 4 tiers (`⭐ Ultimate (Signed / Legal)`, `⚡ High (Contracts / Taxes)`, `📄 Normal (Bills / Invoices)`, `📋 Low (Receipts / Info)`), persisted in Markdown front matter and series history.
+  - **Single-line Hoard**: Reduced to a single row showing `#ID` badge (or `+ Mint #ID`) and quick link to VibeCheck Hoard.
+
 
 ## SVG gotcha
 

@@ -19,7 +19,7 @@ const MAX_ENTRIES = 60;
  */
 export const SERIES_FIELDS = [
     'category', 'subCategory', 'thirdLevel', 'fourthLevel', 'title', 'what', 'who', 'toWhom',
-    'amount', 'ids', 'expiryDate', 'dueDate', 'time', 'additional',
+    'amount', 'ids', 'expiryDate', 'dueDate', 'time', 'additional', 'importance', 'tags',
 ];
 
 /** Stored so you can see when the series was last used, never loaded back. */
@@ -35,6 +35,7 @@ export function seriesKey(o = {}) {
 
 /** Short human label for the dropdown. */
 export function seriesLabel(entry) {
+    if (!entry) return '';
     const head = [entry.who, entry.what].filter(Boolean).join(' · ') || entry.sourceName || 'untitled';
     const path = [entry.category, entry.subCategory, entry.thirdLevel, entry.fourthLevel].filter(Boolean).join('/');
     return path ? `${head} — ${path}` : head;
@@ -53,7 +54,12 @@ export async function recordSeries(o, sourceName) {
 
     const entry = {key, sourceName: sourceName || '', ts: Date.now(), count: 1};
     for (const f of [...SERIES_FIELDS, ...KEPT_NOT_LOADED]) {
-        if (o[f]) entry[f] = o[f];
+        const v = o[f];
+        if (Array.isArray(v)) {
+            if (v.length) entry[f] = [...v];
+        } else if (v) {
+            entry[f] = v;
+        }
     }
     entry.metadata = (o.metadata || [])
         .filter(m => (m.field || '').trim())
@@ -70,6 +76,60 @@ export async function recordSeries(o, sourceName) {
     const capped = list.slice(0, MAX_ENTRIES);
     await setConfig(KEY, capped);
     return capped;
+}
+
+/**
+ * Merge a batch of series entries (e.g. imported from doc-organizer.json) in a
+ * single IndexedDB read+write instead of N sequential transactions.
+ */
+export async function mergeSeriesBatch(entries) {
+    const list = await loadHistory();
+    if (!Array.isArray(entries) || !entries.length) return list;
+
+    const byKey = new Map(list.map(e => [e.key, e]));
+    let changed = false;
+
+    for (const o of entries) {
+        if (!o || typeof o !== 'object') continue;
+        const key = seriesKey(o);
+        if (key.replace(/\|/g, '') === '') continue;
+
+        const entry = {
+            key,
+            sourceName: o.sourceName || '',
+            ts: o.ts || Date.now(),
+            count: o.count || 1,
+        };
+        for (const f of [...SERIES_FIELDS, ...KEPT_NOT_LOADED]) {
+            const v = o[f];
+            if (Array.isArray(v)) {
+                if (v.length) entry[f] = [...v];
+            } else if (v) {
+                entry[f] = v;
+            }
+        }
+        entry.metadata = (o.metadata || [])
+            .filter(m => (m?.field || '').trim())
+            .map(m => ({field: (m.field || '').trim(), value: m.value || ''}));
+
+        const prev = byKey.get(key);
+        if (prev) {
+            entry.count = Math.max(prev.count || 1, entry.count || 1);
+            entry.firstSeen = prev.firstSeen || prev.ts || entry.ts;
+            entry.ts = Math.max(prev.ts || 0, entry.ts || 0);
+            byKey.delete(key);
+        }
+        byKey.set(key, entry);
+        changed = true;
+    }
+
+    if (!changed) return list;
+
+    const merged = Array.from(byKey.values())
+        .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+        .slice(0, MAX_ENTRIES);
+    await setConfig(KEY, merged);
+    return merged;
 }
 
 export async function forgetSeries(key) {
@@ -124,6 +184,13 @@ export function seriesPatch(entry, current = {}, {only = null} = {}) {
     for (const f of (only ? [only] : SERIES_FIELDS)) {
         const value = entry[f];
         if (value === undefined || value === null || value === '') continue;
+        if (Array.isArray(value)) {
+            if (!value.length) continue;
+            const curArr = Array.isArray(current[f]) ? current[f] : [];
+            if (JSON.stringify(curArr) === JSON.stringify(value)) continue;
+            patch[f] = [...value];
+            continue;
+        }
         if (current[f] === value) continue;
         patch[f] = value;
     }
@@ -151,7 +218,12 @@ export function seriesDiff(entry, current = {}) {
     if (!entry) return diff;
     for (const f of SERIES_FIELDS) {
         const value = entry[f];
-        if (value && current[f] !== value) diff.add(f);
+        if (Array.isArray(value)) {
+            const curArr = Array.isArray(current[f]) ? current[f] : [];
+            if (value.length && JSON.stringify(curArr) !== JSON.stringify(value)) diff.add(f);
+        } else if (value && current[f] !== value) {
+            diff.add(f);
+        }
     }
     return diff;
 }

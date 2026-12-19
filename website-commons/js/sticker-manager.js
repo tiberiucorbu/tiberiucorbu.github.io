@@ -1,11 +1,12 @@
 import { css, html, LitElement, nothing } from 'lit';
 import { getAllStickers, saveSticker, deleteSticker } from './sticker-store.js';
-import { getMask } from '/components/u2net/u2net.js';
+import { removeBackground } from './cutout.js';
 
 export class StickerManager extends LitElement {
     static properties = {
         stickers: { type: Array },
         selectedId: { type: String },
+        allowNone: { type: Boolean, attribute: 'allow-none' },
         editingSticker: { type: Object },
         processing: { type: Boolean },
         status: { type: String },
@@ -62,6 +63,14 @@ export class StickerManager extends LitElement {
 
         .sticker-item:hover {
             border-color: #555;
+        }
+
+        .sticker-item.none {
+            background: #181818;
+            color: #aaa;
+            font-size: 0.72rem;
+            text-align: center;
+            line-height: 1.25;
         }
 
         .sticker-item.selected {
@@ -229,6 +238,7 @@ export class StickerManager extends LitElement {
         super();
         this.stickers = [];
         this.selectedId = null;
+        this.allowNone = false;
         this.editingSticker = null;
         this.processing = false;
         this.status = '';
@@ -250,7 +260,8 @@ export class StickerManager extends LitElement {
 
     async _loadStickers() {
         this.stickers = await getAllStickers();
-        if (this.stickers.length > 0 && !this.selectedId) {
+        // With allow-none the user starts with no sticker; otherwise the first one is picked for them (the old behaviour).
+        if (this.stickers.length > 0 && !this.selectedId && !this.allowNone) {
             this.selectedId = this.stickers[0].id;
             this._notifySelection();
         }
@@ -276,7 +287,7 @@ export class StickerManager extends LitElement {
             await deleteSticker(id);
             await this._loadStickers();
             if (this.selectedId === id) {
-                this.selectedId = this.stickers[0]?.id || null;
+                this.selectedId = this.allowNone ? null : (this.stickers[0]?.id || null);
                 this._notifySelection();
             }
         }
@@ -508,42 +519,7 @@ export class StickerManager extends LitElement {
         this.processing = true;
         this.status = 'AI Background Removal...';
         try {
-            const img = new Image();
-            img.src = this.editingSticker.dataUrl;
-            await new Promise(r => img.onload = r);
-            
-            const maskInfo = await getMask(img);
-            const { data, width, height } = maskInfo;
-            
-            const tempCanvas = document.createElement('canvas');
-            tempCanvas.width = img.naturalWidth;
-            tempCanvas.height = img.naturalHeight;
-            const tCtx = tempCanvas.getContext('2d');
-            tCtx.drawImage(img, 0, 0);
-            
-            const imgData = tCtx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
-            
-            const maskCanvas = document.createElement('canvas');
-            maskCanvas.width = width;
-            maskCanvas.height = height;
-            const mCtx = maskCanvas.getContext('2d');
-            const mData = new ImageData(data, width, height);
-            mCtx.putImageData(mData, 0, 0);
-            
-            const finalMaskCanvas = document.createElement('canvas');
-            finalMaskCanvas.width = img.naturalWidth;
-            finalMaskCanvas.height = img.naturalHeight;
-            const fmCtx = finalMaskCanvas.getContext('2d');
-            fmCtx.drawImage(maskCanvas, 0, 0, width, height, 0, 0, img.naturalWidth, img.naturalHeight);
-            
-            const finalMaskData = fmCtx.getImageData(0, 0, img.naturalWidth, img.naturalHeight);
-            
-            for (let i = 0; i < imgData.data.length; i += 4) {
-                imgData.data[i + 3] = finalMaskData.data[i]; 
-            }
-            
-            tCtx.putImageData(imgData, 0, 0);
-            const dataUrl = tempCanvas.toDataURL('image/png');
+            const dataUrl = await removeBackground(this.editingSticker.dataUrl);
             
             this.editingSticker.dataUrl = dataUrl;
             await saveSticker(this.editingSticker);
@@ -574,6 +550,9 @@ export class StickerManager extends LitElement {
                 </div>
 
                 <div class="sticker-grid">
+                    ${this.allowNone ? html`
+                        <div class="sticker-item none ${!this.selectedId ? 'selected' : ''}" title="No sticker" @click=${() => this._onSelect(null)}><span>⊘<br>None</span></div>
+                    ` : ''}
                     ${this.stickers.map(s => html`
                         <div class="sticker-item ${this.selectedId === s.id ? 'selected' : ''}" @click=${() => this._onSelect(s.id)}>
                             <img src="${s.dataUrl}">

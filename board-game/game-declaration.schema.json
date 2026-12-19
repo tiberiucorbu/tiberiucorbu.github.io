@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UniversalBoardGameDeclaration",
+  "description": "Declaration format for universal 2D SVG board games with configurable dice, cards, tokens, movement, and win conditions.",
+  "type": "object",
+  "required": ["meta", "board", "components", "rules"],
+  "properties": {
+    "meta": {
+      "type": "object",
+      "required": ["id", "title", "gridType"],
+      "properties": {
+        "id": { "type": "string", "description": "Unique game identifier" },
+        "title": { "type": "string", "description": "Display title of the game" },
+        "description": { "type": "string", "description": "Brief summary of game rules and goal" },
+        "gridType": { "type": "string", "enum": ["hex", "square", "track", "card_stack"] },
+        "trackType": { "type": "string" },
+        "pawnsPerPlayer": { "type": "number", "default": 1, "description": "Number of pawns/bunnies/frogs per player in step games" },
+        "hexOrientation": { "type": "string", "enum": ["pointy", "flat"], "default": "pointy" },
+        "hexRadius": { "type": "number", "default": 46 },
+        "squareSize": { "type": "number", "default": 64 }
+      }
+    },
+    "board": {
+      "type": "object",
+      "properties": {
+        "width": { "type": "number", "description": "Width in tiles (for square grids)" },
+        "height": { "type": "number", "description": "Height in tiles (for square grids)" },
+        "piles": {
+          "type": "array",
+          "description": "Card draw piles / sectors for drafting card games",
+          "items": {
+            "type": "object",
+            "required": ["pileId", "name", "cardCount"],
+            "properties": {
+              "pileId": { "type": "string" },
+              "name": { "type": "string" },
+              "icon": { "type": "string" },
+              "cardCount": { "type": "number" }
+            }
+          }
+        },
+        "trophies": {
+          "type": "array",
+          "description": "Dominion or set trophies awarded in card games",
+          "items": {
+            "type": "object",
+            "required": ["family", "icon", "name"],
+            "properties": {
+              "family": { "type": "string" },
+              "icon": { "type": "string" },
+              "name": { "type": "string" }
+            }
+          }
+        },
+        "tiles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "q": { "type": "number", "description": "Axial hex Q coordinate" },
+              "r": { "type": "number", "description": "Axial hex R coordinate" },
+              "x": { "type": "number", "description": "Square or Track X coordinate" },
+              "y": { "type": "number", "description": "Square or Track Y coordinate" },
+              "stepIndex": { "type": "number", "description": "Sequential step index on track (0..N)" },
+              "type": { "type": "string" },
+              "label": { "type": "string" },
+              "fill": { "type": "string" },
+              "icon": { "type": "string" },
+              "blocksMovement": { "type": "boolean", "default": false },
+              "isHole": { "type": "boolean", "default": false, "description": "Trapdoor hole that can open/close dynamically" },
+              "holeId": { "type": ["string", "number"], "description": "Identifier for rotating hole mechanisms" },
+              "bridgeId": { "type": "string", "description": "Identifier for retractable bridge crossing this tile" },
+              "jumpSteps": { "type": "number", "description": "Steps to jump forward on landing (shortcut)" },
+              "slideSteps": { "type": "number", "description": "Steps to slide back on landing (chute/hazard)" },
+              "triggerDial": { "type": "boolean", "default": false, "description": "Landing here rotates the dial sequence" },
+              "tokens": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "effects": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "trigger": { "type": "string", "enum": ["on_land", "on_pass"] },
+                    "action": { "type": "string" },
+                    "message": { "type": "string" },
+                    "resources": { "type": "object" },
+                    "deck": { "type": "string" },
+                    "steps": { "type": "number" },
+                    "item": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "bridges": {
+          "type": "array",
+          "description": "Dynamic bridges across track channels that can extend or retract based on dial sequence",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "fromStep", "toStep"],
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "fromStep": { "type": "number" },
+              "toStep": { "type": "number" },
+              "active": { "type": "boolean", "default": true },
+              "color": { "type": "string" }
+            }
+          }
+        },
+        "dial": {
+          "type": "object",
+          "description": "Rotating dial/wheel with sequence of states altering holes, bridges, or effects",
+          "properties": {
+            "id": { "type": "string" },
+            "label": { "type": "string" },
+            "icon": { "type": "string" },
+            "currentStep": { "type": "number", "default": 0 },
+            "states": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "description": { "type": "string" },
+                  "openHoles": { "type": "array", "items": { "type": "number" } },
+                  "activeBridges": { "type": "array", "items": { "type": "string" } },
+                  "message": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "type": "object",
+      "properties": {
+        "dice": {
+          "type": ["object", "null"],
+          "description": "Optional dice configuration. If omitted, game does not use dice.",
+          "properties": {
+            "sides": { "type": "number", "default": 6 },
+            "count": { "type": "number", "default": 1 },
+            "faces": {
+              "type": "array",
+              "description": "Custom dice faces, e.g. [1, 2, 3, 4] or [1, 2, 3, '🥕']"
+            }
+          }
+        },
+        "tokens": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "icon": { "type": "string" },
+              "scoreValue": { "type": "number", "default": 1 },
+              "usable": { "type": "boolean", "default": false },
+              "description": { "type": "string" },
+              "effect": {
+                "type": "object",
+                "properties": {
+                  "action": { "type": "string", "enum": ["grant_extra_steps", "modify_resource", "draw_card", "teleport"] },
+                  "steps": { "type": "number" },
+                  "cost": { "type": "number" },
+                  "resources": { "type": "object" },
+                  "deck": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "decks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "cards"],
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "isMovementDeck": { "type": "boolean", "description": "True if drawing from this deck provides movement steps instead of dice" },
+              "cards": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["id", "name"],
+                  "properties": {
+                    "id": { "type": "string" },
+                    "name": { "type": "string" },
+                    "icon": { "type": "string" },
+                    "description": { "type": "string" },
+                    "movementSteps": { "type": "number", "description": "Steps granted when drawn for movement" },
+                    "dialTurn": { "type": "boolean", "description": "Turns the dial sequence when drawn" },
+                    "effect": { "type": "object" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "spawnPoints": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "rules": {
+      "type": "object",
+      "required": ["movement"],
+      "properties": {
+        "movement": {
+          "type": "string",
+          "enum": ["dice_steps", "card_draw", "step_dice", "step_cards", "fixed_steps", "double_sided_draft"],
+          "description": "Means of movement: 'dice_steps' (roll dice), 'step_dice' (roll 1-4 step dice), 'step_cards' (draw movement/dial cards), 'card_draw', 'fixed_steps', or 'double_sided_draft'"
+        },
+        "fixedSteps": { "type": "number", "default": 2 },
+        "wallJumping": { "type": "boolean", "default": false, "description": "Whether pawns can jump over 1-tile walls/mountains during pathfinding" },
+        "combat": {
+          "type": "object",
+          "properties": {
+            "abilities": { "type": "array", "items": { "type": "string" } },
+            "counterChain": { "type": "boolean" }
+          }
+        },
+        "turnPhases": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "winCondition": {
+          "type": "object",
+          "required": ["type", "description"],
+          "properties": {
+            "type": { "type": "string", "enum": ["target_score", "reach_tile_with_token", "reach_finish_first", "last_player_standing", "most_trophies_after_deck_exhaustion"] },
+            "target": { "type": "number" },
+            "tileType": { "type": "string" },
+            "requiredToken": { "type": "string" },
+            "description": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

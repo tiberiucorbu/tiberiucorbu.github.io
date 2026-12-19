@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "🐻",
   "scripts": {
-    "start": "npx http-server . -p 80",
+    "start": "node scripts/serve-http.mjs",
     "check": "python scripts/check-modules.py",
     "align": "python scripts/align-pages.py",
     "align:check": "python scripts/align-pages.py --check",
@@ -15,7 +15,8 @@
     "start-model": "bash scripts/bootstrap-ramalama.sh",
     "doc-agent": "python scripts/doc-agent.py",
     "serve": "python scripts/serve.py",
-    "serve:https": "bash serve-https.sh"
+    "serve:https": "bash serve-https.sh",
+    "serve:agent": "python3 scripts/serve.py --mode localhost --port 8001 --no-open"
   },
   "repository": {
     "type": "git",
@@ -33,6 +34,7 @@
     "@tensorflow/tfjs": "^4.22.0",
     "docx-preview": "^0.4.0",
     "es-module-shims": "1.8.0",
+    "fflate": "^0.8.4",
     "fuzzysort": "2.0.4",
     "lit": "2.8.0",
     "markdown-it": "^15.0.2",

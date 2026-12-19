@@ -128,9 +128,37 @@ class IsolatedHTTPHandler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
         super().end_headers()
 
+    def _serve_model(self, clean_path):
+        if clean_path.startswith("/models/"):
+            rel_path = clean_path[len("/models/"):]
+            model_file = Path("/storage/emulated/0/.syncthing/models") / rel_path
+            if model_file.is_file():
+                self.send_response(200)
+                if str(model_file).endswith(".json"):
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                elif str(model_file).endswith(".onnx"):
+                    self.send_header("Content-Type", "application/octet-stream")
+                elif str(model_file).endswith(".txt"):
+                    self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(model_file.stat().st_size))
+                self.end_headers()
+                if self.command != 'HEAD':
+                    with open(model_file, 'rb') as f:
+                        shutil.copyfileobj(f, self.wfile)
+                return True
+        return False
+
+    def do_HEAD(self):
+        clean_path = self.path.split("?")[0].split("#")[0]
+        if self._serve_model(clean_path):
+            return
+        super().do_HEAD()
+
     def do_GET(self):
         # Cleanly redirect directory URLs without trailing slashes to avoid socket resets
         clean_path = self.path.split("?")[0].split("#")[0]
+        if self._serve_model(clean_path):
+            return
         full_fs_path = ROOT_DIR / clean_path.lstrip("/")
         if full_fs_path.is_dir() and not clean_path.endswith("/"):
             query = ("?" + self.path.split("?", 1)[1]) if "?" in self.path else ""
@@ -242,14 +270,16 @@ def run_server():
     mode_group = parser.add_argument_group("HTTPS Modes")
     mode_group.add_argument(
         "--mode",
-        choices=["tunnel", "ssl"],
+        choices=["tunnel", "ssl", "localhost"],
         default="tunnel",
         help=(
             "HTTPS mode:\n"
-            "  tunnel : Cloudflare HTTPS tunnel (trusted cert, PWA installable on mobile) [default]\n"
-            "  ssl    : Local offline HTTPS using self-signed certificate"
+            "  tunnel    : Cloudflare HTTPS tunnel (trusted cert, PWA installable on mobile) [default]\n"
+            "  ssl       : Local offline HTTPS using self-signed certificate\n"
+            "  localhost : Plain HTTP on http://localhost (browsers treat it as a secure context)"
         ),
     )
+    mode_group.add_argument("--localhost", action="store_const", dest="mode", const="localhost", help="Shortcut for --mode localhost")
     mode_group.add_argument("--tunnel", action="store_const", dest="mode", const="tunnel", help="Shortcut for --mode tunnel")
     mode_group.add_argument("--ssl", action="store_const", dest="mode", const="ssl", help="Shortcut for --mode ssl")
 
@@ -299,6 +329,24 @@ def run_server():
         print("=" * 65)
         print("[i] Features unlocked: Full HTTPS Context, PWA, WebAssembly.")
         print("[!] Note: Tap Advanced -> Proceed in browser on first visit.\n")
+
+        server_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        server_thread.start()
+
+        if not args.no_open:
+            print("[*] Opening in browser...")
+            open_in_browser(app_url)
+
+    elif mode == "localhost":
+        app_url = f"http://localhost:{port}/index.html"
+
+        print("\n" + "=" * 65)
+        print("🚀 Tibi Rocks Localhost Server (Secure Context)")
+        print(f"🌐 URL: {app_url}")
+        print("=" * 65)
+        print("[i] Secure Context enabled: Service Worker, PWA, WebAssembly.")
+        print("[i] Cross-Origin Isolation headers active (COOP/COEP).")
+        print("[i] Press Ctrl+C to stop.\n")
 
         server_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
         server_thread.start()

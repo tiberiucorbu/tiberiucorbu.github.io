@@ -17,6 +17,7 @@ import map by hand and it snaps back into the house style.
 """
 
 import json
+import os
 import re
 import sys
 from collections import OrderedDict
@@ -99,9 +100,12 @@ def align(path):
 def main():
     check = "--check" in sys.argv
     stale = []
-    for path in sorted(ROOT.rglob("index.html")):
-        if "node_modules" in path.parts:
-            continue
+    pages = []
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = [d for d in dirnames if d not in {"node_modules", ".git", ".idea", ".claude"}]
+        if "index.html" in filenames:
+            pages.append(Path(dirpath) / "index.html")
+    for path in sorted(pages):
         out, changed = align(path)
         if not changed:
             continue

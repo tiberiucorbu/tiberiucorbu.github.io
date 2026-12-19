@@ -12,79 +12,7 @@ import {css, html, LitElement} from 'lit';
 import '/components/share-button/share-button.js'
 import '/components/copy-button/copy-button.js'
 import '/website-commons/js/button.js'
-
-/**
- * Wraps the gozxing WASM module to provide a BarcodeDetector-compatible interface.
- */
-class GozxingBarcodeDetector {
-    #canvas;
-    #ctx;
-
-    constructor() {
-        this.#canvas = new OffscreenCanvas(1, 1);
-        this.#ctx = this.#canvas.getContext('2d', {willReadFrequently: true});
-        this.ready = this.#init();
-    }
-
-    async #init() {
-        if (typeof globalThis.gozxingDecode === 'function') return;
-        // Wait for wasm_exec.js to define the Go class
-        while (typeof globalThis.Go === 'undefined') {
-            await new Promise(r => setTimeout(r, 50));
-        }
-        const go = new Go();
-        const result = await WebAssembly.instantiateStreaming(
-            fetch('/shared-assets/wasm/gozxing-binding.wasm?v=2'),
-            go.importObject
-        );
-        go.run(result.instance);
-    }
-
-    async detect(source) {
-        await this.ready;
-
-        let width, height;
-        if (source instanceof ImageBitmap) {
-            width = source.width;
-            height = source.height;
-        } else if (source instanceof VideoFrame) {
-            width = source.displayWidth;
-            height = source.displayHeight;
-        } else {
-            width = source.width ?? source.videoWidth ?? source.naturalWidth;
-            height = source.height ?? source.videoHeight ?? source.naturalHeight;
-        }
-
-        this.#canvas.width = width;
-        this.#canvas.height = height;
-        this.#ctx.drawImage(source, 0, 0, width, height);
-        const imageData = this.#ctx.getImageData(0, 0, width, height);
-
-        const results = globalThis.gozxingDecode(imageData.data, width, height);
-        if (!results) return [];
-
-        return Array.from(results).map(r => ({
-            rawValue: r.rawValue,
-            format: r.format,
-            cornerPoints: r.cornerPoints ? Array.from(r.cornerPoints) : [],
-            boundingBox: this.#boundingBoxFromPoints(r.cornerPoints)
-        }));
-    }
-
-    #boundingBoxFromPoints(points) {
-        if (!points || !points.length) return {x: 0, y: 0, width: 0, height: 0};
-        const xs = Array.from(points).map(p => p.x);
-        const ys = Array.from(points).map(p => p.y);
-        const minX = Math.min(...xs);
-        const minY = Math.min(...ys);
-        return {
-            x: minX,
-            y: minY,
-            width: Math.max(...xs) - minX,
-            height: Math.max(...ys) - minY
-        };
-    }
-}
+import {createDetector} from '/website-commons/js/gozxing.js';
 
 export class BarcodeDetectorElement extends LitElement {
     static properties = {
@@ -270,15 +198,7 @@ export class BarcodeDetectorElement extends LitElement {
         const file = e.target.files[0];
         if (!file) return;
 
-        let barcodeDetector;
-        let useNative = typeof window.BarcodeDetector !== 'undefined';
-        if (useNative) {
-            const formats = await BarcodeDetector.getSupportedFormats();
-            barcodeDetector = new BarcodeDetector({formats});
-        } else {
-            barcodeDetector = new GozxingBarcodeDetector();
-            await barcodeDetector.ready;
-        }
+        const barcodeDetector = await createDetector({throttleMs: 0, multiscale: true});
 
         try {
             const { PDFDocument, rgb } = await import('/node_modules/pdf-lib/dist/pdf-lib.esm.js');
@@ -472,15 +392,7 @@ export class BarcodeDetectorElement extends LitElement {
         const file = e.target.files[0];
         if (!file) return;
 
-        let barcodeDetector;
-        let useNative = typeof window.BarcodeDetector !== 'undefined';
-        if (useNative) {
-            const formats = await BarcodeDetector.getSupportedFormats();
-            barcodeDetector = new BarcodeDetector({formats});
-        } else {
-            barcodeDetector = new GozxingBarcodeDetector();
-            await barcodeDetector.ready;
-        }
+        const barcodeDetector = await createDetector({throttleMs: 0, multiscale: true});
 
         try {
             const { PDFDocument, rgb } = await import('/node_modules/pdf-lib/dist/pdf-lib.esm.js');
@@ -672,15 +584,7 @@ export class BarcodeDetectorElement extends LitElement {
 
     async scan() {
         this.scanning = true;
-        let barcodeDetector;
-        let useNative = typeof window.BarcodeDetector !== 'undefined';
-        if (useNative) {
-            const formats = await BarcodeDetector.getSupportedFormats();
-            barcodeDetector = new BarcodeDetector({formats});
-        } else {
-            barcodeDetector = new GozxingBarcodeDetector();
-            await barcodeDetector.ready;
-        }
+        const barcodeDetector = await createDetector({throttleMs: 1000});
         this.stream = await navigator.mediaDevices.getUserMedia({
             video: this.getVideoQuery(),
             audio: false

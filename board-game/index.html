@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en" class="game">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0, viewport-fit=cover">
+    <title>Universal Board Game Engine</title>
+    <meta name="description" content="Configurable 2D SVG board game engine. Load single JSON rules, play Hex & Square games with dice, tokens, cards, and turn effects on phone or laptop.">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <script>
+      // Clear legacy service worker & caches immediately
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(r => r.forEach(reg => reg.unregister()));
+      }
+      if ('caches' in window) {
+        caches.keys().then(keys => keys.forEach(k => caches.delete(k)));
+      }
+    </script>
+    <script src="/website-commons/adopt-styles.js" type="module"></script>
+    <link rel="icon"
+          href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎲</text></svg>">
+    <meta name="theme-color" content="#151515">
+
+    <script async src="/node_modules/es-module-shims/dist/es-module-shims.js"></script>
+    <script type="importmap">
+        {
+            "imports": {
+                "lit": "/node_modules/lit/index.js",
+                "lit-html": "/node_modules/lit-html/lit-html.js",
+                "lit-html/is-server.js": "/node_modules/lit-html/is-server.js",
+                "lit-element/lit-element.js": "/node_modules/lit-element/lit-element.js",
+                "@lit/reactive-element": "/node_modules/@lit/reactive-element/reactive-element.js",
+                "components/": "/components/",
+                "shared-assets/": "/shared-assets/",
+                "website-commons/": "/website-commons/"
+            }
+        }
+    </script>
+
+    <style>
+        html.game, html.game body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            height: 100dvh;
+            max-height: 100dvh;
+            min-height: 0;
+            overflow: hidden;
+            background-color: var(--tc-bg, #151515);
+            color: var(--tc-text, #e0e0e0);
+            overscroll-behavior: none;
+            -webkit-user-select: none;
+            user-select: none;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        #app {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        tc-board-game {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <tc-board-game></tc-board-game>
+    </div>
+
+    <script src="/website-commons/website-commons.js" type="module"></script>
+    <script src="./board-game.js?v=25" type="module"></script>
+
+  <div style="position: fixed; bottom: 4px; right: 6px; font-size: 11px; gap: 12px; display: flex; z-index: 9999; background: rgba(0,0,0,0.55); padding: 2px 8px; border-radius: 4px; backdrop-filter: blur(4px);">
+    <a href="/privacy.html" style="color: #aaa; text-decoration: none;">Privacy Policy</a>
+    <a href="/impressum.html" style="color: #aaa; text-decoration: none;">Impressum</a>
+    <a href="/licenses.html" style="color: #aaa; text-decoration: none;">Licenses</a>
+  </div>
+</body>
+
+</html>

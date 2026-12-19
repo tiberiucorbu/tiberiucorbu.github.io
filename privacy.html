@@ -1,206 +1,357 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Privacy Policy / Datenschutzerklärung</title>
+    <title>Datenschutzerklärung / Privacy Policy — tibi.rocks</title>
     <link rel="stylesheet" href="/website-commons/style/styles.css">
     <style>
-        body { max-width: 800px; margin: 0 auto; padding: 2rem; font-family: sans-serif; line-height: 1.6; }
-        h1, h2, h3 { color: var(--tc-color, #eee); }
-        .lang-switch { margin-bottom: 2rem; font-size: 14px; }
-        .lang-switch a { margin-right: 1rem; color: var(--tc-color, #eee); text-decoration: underline; }
-        table { width: 100%; border-collapse: collapse; margin-top: 1rem; margin-bottom: 2rem; }
-        th, td { text-align: left; padding: 8px; border-bottom: 1px solid #444; }
-        th { background-color: rgba(255, 255, 255, 0.05); }
+        body { max-width: 860px; margin: 0 auto; padding: 2rem 1.25rem 4rem; font-family: system-ui, -apple-system, sans-serif; line-height: 1.65; }
+        h1, h2, h3 { color: var(--tc-color, #eee); margin-top: 1.8rem; }
+        .lang-switch { margin-bottom: 1.5rem; font-size: 14px; }
+        .lang-switch a { margin-right: 1rem; color: var(--tc-color, #00C9A7); text-decoration: underline; }
+        table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+        th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #444; vertical-align: top; }
+        th { background-color: rgba(255, 255, 255, 0.06); }
+        code { background: rgba(255, 255, 255, 0.08); padding: 1px 5px; border-radius: 4px; font-size: 0.88em; }
+        .box { background: rgba(0, 201, 167, 0.08); border: 1px solid rgba(0, 201, 167, 0.35); border-radius: 10px; padding: 12px 16px; margin: 1rem 0; }
+        a { color: #6cb4ee; }
     </style>
 </head>
 <body>
     <div class="lang-switch">
-        <a href="#de">Deutsch</a> | <a href="#en">English</a>
+        <a href="#de">Deutsch (DSGVO)</a> | <a href="#en">English (GDPR)</a> | <a href="/impressum.html">Impressum</a> | <a href="/licenses.html">Licenses</a>
     </div>
 
     <div id="de">
-        <h1>Datenschutzerklärung</h1>
+        <h1>Datenschutzerklärung (DSGVO)</h1>
 
-        <h2>Verantwortlicher</h2>
+        <div class="box">
+            <strong>Kurzfassung (Privacy-by-Design):</strong> Diese Website ist eine <strong>rein statische</strong> Sammlung clientseitiger Browser-Tools ohne eigenen Backend-Server.
+            Es gibt <strong>keine Tracking-Cookies, kein Analytics, keine Werbung, keine externen Webfonts (nur System- und lokal gehostete OFL-Schriften) und keine automatischen Drittanbieter-CDNs beim Seitenaufruf</strong>.
+            Alle Tools verarbeiten Ihre Dateien, Bilder, PDFs und Audioaufnahmen lokal in Ihrem Browser. Verbindungen zu Drittanbietern erfolgen ausschließlich nach einer ausdrücklichen Nutzeraktion (siehe unten).
+        </div>
+
+        <h2>1. Verantwortlicher (Art. 13 Abs. 1 lit. a DSGVO)</h2>
         <p>
             Imre-Tiberiu CORBU<br>
             Hubert-Beckers-Str. 12<br>
             80997 München<br>
-            E-Mail: tiberiu.corbu@gmail.com
+            Deutschland<br>
+            E-Mail: <a href="mailto:tiberiu.corbu@gmail.com">tiberiu.corbu@gmail.com</a>
         </p>
 
-        <h2>Lokale Speicherung (Cookies, LocalStorage, IndexedDB)</h2>
-        <p>Diese Website verwendet nur essentielle lokale Speichertechnologien (LocalStorage, SessionStorage, IndexedDB), die für die grundlegenden Funktionen der Offline-Tools erforderlich sind. Es werden keine Tracking- oder Analyse-Cookies verwendet.</p>
-        
-        <table>
-            <tr>
-                <th>Name / Bereich</th>
-                <th>Zweck</th>
-                <th>Gültigkeit</th>
-            </tr>
-            <tr>
-                <td>Tool-Daten (z.B. Activity/Habit Tracker)</td>
-                <td>Speichert die vom Nutzer eingegebenen Daten lokal im Browser (IndexedDB / File System), damit sie geräteübergreifend nicht übertragen werden müssen.</td>
-                <td>Dauerhaft (bis zur manuellen Löschung)</td>
-            </tr>
-            <tr>
-                <td>Einstellungen (Theme, AI Keys)</td>
-                <td>Speichert Präferenzen (Hell-/Dunkelmodus) sowie vom Nutzer bereitgestellte BYOK (Bring-Your-Own-Key) API-Schlüssel für externe Dienste lokal ab.</td>
-                <td>Dauerhaft (bis zur manuellen Löschung)</td>
-            </tr>
-        </table>
-
-        <h2>Externe KI-Dienste (BYOK)</h2>
-        <p>Wenn Sie einen externen KI-Cloud-Anbieter (wie Gemini oder Claude) über den "Brain Selector" konfigurieren und Ihren eigenen API-Schlüssel angeben:</p>
-        <ul>
-            <li>Ihre Prompts, Dateien oder Daten werden <strong>direkt von Ihrem Browser</strong> an die Server dieses Anbieters übertragen.</li>
-            <li>Der Entwickler dieser Website fängt diese Daten oder Ihren API-Schlüssel nicht ab, protokolliert sie nicht und hat keinen Zugriff darauf.</li>
-            <li>Es gelten die Datenschutzrichtlinien des von Ihnen gewählten Anbieters.</li>
-        </ul>
-
-        <h2>Hosting</h2>
-        <p>Unser Hoster erhebt in sog. Logfiles folgende Daten, die Ihr Browser übermittelt:</p>
+        <h2>2. Hosting (GitHub Pages)</h2>
+        <p>Diese statische Website wird über <strong>GitHub Pages</strong> bereitgestellt. Beim Aufruf der Seiten erfasst der Hoster technisch notwendige Server-Logfiles, die Ihr Browser automatisch übermittelt:</p>
         <ul>
             <li>IP-Adresse</li>
-            <li>die Adresse der vorher besuchten Website (Referer Anfrage-Header)</li>
-            <li>Datum und Uhrzeit der Anfrage</li>
-            <li>Zeitzonendifferenz zur Greenwich Mean Time</li>
-            <li>Inhalt der Anforderung</li>
-            <li>HTTP-Statuscode</li>
-            <li>übertragene Datenmenge</li>
-            <li>Website, von der die Anforderung kommt</li>
-            <li>Informationen zu Browser und Betriebssystem</li>
+            <li>Datum und Uhrzeit der Anfrage (inkl. Zeitzonendifferenz zur GMT)</li>
+            <li>Angeforderte Ressource (URL / Dateipfad) und HTTP-Statuscode</li>
+            <li>Übertragene Datenmenge und Referrer-URL</li>
+            <li>Browsertyp/-version und Betriebssystem</li>
         </ul>
-        <p>Das ist erforderlich, um unsere Website anzuzeigen und die Stabilität und Sicherheit zu gewährleisten.<br>
-        Dies entspricht unserem berechtigten Interesse im Sinne des Art. 6 Abs. 1 S. 1 lit. f DSGVO.<br>
-        Es erfolgt kein Tracking und wir haben auf diese Daten keinen direkten Zugriff.</p>
-
-        <p>Wir setzen folgenden Hoster ein:</p>
         <p>
-            <strong>GitHub Inc.</strong><br>
-            88 Colin P Kelly Jr St<br>
-            San Francisco, CA 94107<br>
-            United States
+            <strong>Hoster / Empfänger:</strong> GitHub Inc., 88 Colin P Kelly Jr St, San Francisco, CA 94107, USA (Serverstandort: USA / globale Edge-Server).<br>
+            <strong>Rechtsgrundlage:</strong> Berechtigtes Interesse an der sicheren, stabilen Bereitstellung der Website (Art. 6 Abs. 1 lit. f DSGVO).
+            Internationale Datenübermittlungen stützt GitHub auf EU-Standardvertragsklauseln (SCCs) bzw. das EU-US Data Privacy Framework.
+            Weitere Informationen: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub Privacy Statement</a> ·
+            <a href="https://docs.github.com/en/site-policy/privacy-policies/github-data-protection-addendum" target="_blank" rel="noopener noreferrer">GitHub Data Protection Addendum</a>.
         </p>
-        <p>Dieser ist Empfänger Ihrer personenbezogenen Daten.<br>
-        Dies entspricht unserem berechtigten Interesse im Sinne des Art. 6 Abs. 1 S. 1 lit. f DSGVO.<br>
-        Serverstandort ist USA.</p>
+        <p>
+            <strong>Hinweis zur Auftragsverarbeitung:</strong> Nach Auffassung des Bayerischen Landesamts für Datenschutzaufsicht (BayLDA) stellt das reine Hosting statischer Websites ohne Datenfluss an den Betreiber und ohne Tracking keine Auftragsverarbeitung im Sinne des Art. 28 DSGVO dar; wir haben keinen direkten Zugriff auf die Server-Logfiles von GitHub.
+        </p>
 
-        <p>Weitere Informationen: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement" target="_blank">GitHub Privacy Statement</a></p>
+        <h2>3. Lokale Speicherung im Browser (§ 25 Abs. 2 Nr. 2 TDDDG)</h2>
+        <p>
+            Diese Website setzt <strong>keine Tracking- oder Marketing-Cookies</strong>. Zur Bereitstellung der von Ihnen ausdrücklich genutzten Offline-Funktionen speichern die Tools Daten ausschließlich lokal auf Ihrem Endgerät (§ 25 Abs. 2 Nr. 2 TDDDG — unbedingt erforderlich für den ausdrücklich gewünschten Dienst). Diese Daten verlassen Ihr Gerät nicht:
+        </p>
+        <table>
+            <thead>
+                <tr>
+                    <th>Speichertechnik</th>
+                    <th>Gespeicherte Daten / Zweck</th>
+                    <th>Speicherdauer</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code>LocalStorage</code></td>
+                    <td>Darstellungs- und Tool-Einstellungen (Theme, Sprache, Stimmen-/TTS-Parameter, Dotspeak-Druckkalibrierung, Buch-Charaktere &amp; Labels, benutzerdefinierte Vorlagen sowie optional eigene BYOK-API-Schlüssel).</td>
+                    <td>Bis zur manuellen Löschung im Tool oder Browser</td>
+                </tr>
+                <tr>
+                    <td><code>IndexedDB</code></td>
+                    <td>Lokale Arbeitsdaten einzelner Tools (z. B. Picture Books inkl. Bildern/Aufnahmen, Dotspeak-Sticker-Glyphs, Sticker-Bibliothek, Doc Organizer, Activity Tracker, Expiry-Scanner-Verlauf).</td>
+                    <td>Bis zur manuellen Löschung im Tool oder Browser</td>
+                </tr>
+                <tr>
+                    <td><code>OPFS</code> (Origin Private File System)</td>
+                    <td>Von Ihnen heruntergeladene Offline-Sprachmodelle (Piper-ONNX-Stimmen unter <code>piper-voices</code>, Phonon-Modell) sowie lokale SQLite-Datenbanken.</td>
+                    <td>Bis zur Löschung über 🗑 im Tool oder Browser-Datenlöschung</td>
+                </tr>
+                <tr>
+                    <td><code>Cache API</code></td>
+                    <td>Optional zwischengespeicherte lokale KI-Modelldateien (<code>transformers-cache</code>).</td>
+                    <td>Bis „Clear Cache“ oder Browser-Datenlöschung</td>
+                </tr>
+                <tr>
+                    <td><code>File System Access API</code></td>
+                    <td>Optionaler direkter Lese-/Schreibzugriff auf einen von Ihnen manuell ausgewählten lokalen Ordner (z. B. Doc Organizer, Meal Planner, Brain). Keine Übertragung an Dritte.</td>
+                    <td>Nur lokal auf Ihrem Datenträger</td>
+                </tr>
+                <tr>
+                    <td><code>BroadcastChannel</code></td>
+                    <td>Rein browserinterne Synchronisierung von Sprach- und Stimmeneinstellungen zwischen geöffneten Tabs (<code>tc-voice-sync</code>).</td>
+                    <td>Flüchtig (nur im Arbeitsspeicher)</td>
+                </tr>
+            </tbody>
+        </table>
 
-        <p>Sie haben das Recht der Verarbeitung zu widersprechen. Ob der Widerspruch erfolgreich ist, ist im Rahmen einer Interessenabwägung zu ermitteln.</p>
-        <p>Die Daten werden gelöscht, sobald der Zweck der Verarbeitung entfällt.</p>
-        <p>Die Verarbeitung der unter diesem Abschnitt angegebenen Daten ist weder gesetzlich noch vertraglich vorgeschrieben. Die Funktionsfähigkeit der Website ist ohne die Verarbeitung nicht gewährleistet.</p>
+        <h2>4. Geräteberechtigungen (Kamera, Mikrofon, Bildschirmaufnahme)</h2>
+        <p>
+            Einzelne Tools fragen bei Bedarf nach Kamera- (Barcode-/QR-/Dokumentenscan), Mikrofon- (Audioaufnahme in Dotspeak, Picture Book, Audio-Pipe, Be-More-Agent) oder Bildschirmfreigabe-Rechten (Screen Recorder).
+            Der Zugriff erfolgt erst nach Ihrer ausdrücklichen Freigabe im Browser-Dialog. Alle Aufnahmen werden <strong>lokal im Arbeitsspeicher Ihres Browsers</strong> verarbeitet und niemals an uns übermittelt.
+            (Ausnahme bei ausdrücklich aktivierter Browser-Spracherkennung: siehe Abschnitt 5.3.)
+        </p>
 
-        <p>GitHub hat Compliance-Maßnahmen für internationale Datenübermittlungen umgesetzt. Diese gelten für alle weltweiten Aktivitäten, bei denen GitHub personenbezogene Daten von natürlichen Personen in der EU verarbeitet. Diese Maßnahmen basieren auf den EU-Standardvertragsklauseln (SCCs).</p>
-        <p>Weitere Informationen: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-data-protection-addendum" target="_blank">GitHub Data Protection Addendum</a></p>
+        <h2>5. Optionale Drittanbieter-Verbindungen (nur nach aktiver Nutzeraktion)</h2>
+        <p>
+            Beim normalen Besuch der Website werden <strong>keine</strong> Verbindungen zu Drittanbietern aufgebaut. Erst wenn Sie eine der folgenden optionalen Funktionen aktiv auslösen (Einwilligung / auf Ihren Wunsch, Art. 6 Abs. 1 lit. a bzw. lit. b DSGVO), baut Ihr Browser direkt eine Verbindung zum jeweiligen Anbieter auf (dabei wird technisch bedingt mindestens Ihre IP-Adresse übermittelt):
+        </p>
 
-        <h3>Rechtliche Hinweise</h3>
-        <p>Grundsätzlich ist ein Auftragsverarbeitungsvertrag mit dem Hoster abzuschließen.</p>
-        <p>Das bayerische Landesamt für Datenschutzaufsicht hat für das Hosting rein statischer Websites eine Ausnahme gemacht. Für den Fall, dass die Webseite der Selbstdarstellung dient, z. B. von Vereinen oder Kleinunternehmen, keine personenbezogenen Daten an den Betreiber fließen und kein Tracking stattfindet, liegt keine Auftragsverarbeitung vor.</p>
-        <p>Weiter heißt es:<br>
-        <em>„Die Tatsache, dass auch beim Hosting von statischen Webseiten zwangsläufig IP-Adressen, d. h. personenbezogene Daten, verarbeitet werden müssen, führt nicht zur Annahme einer Auftragsverarbeitung. Das wäre nicht sachgerecht. Die (kurzfristige) IP-Adressenspeicherung ist vielmehr noch der TK-Zugangsvermittlung des Website-Hosters nach dem TKG zuzurechnen und dient in erster Linie Sicherheitszwecken des Hosters.“</em><br>
-        (Quelle: LDA Bayern)</p>
+        <h3>5.1 Optionale Modell- und Stimmen-Downloads (Offline-TTS &amp; lokale KI)</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Funktion / Button</th>
+                    <th>Empfänger &amp; Host</th>
+                    <th>Zweck &amp; Hinweis</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Piper Offline-Stimmen herunterladen (TTS, Dotspeak, Kinderspiele)</td>
+                    <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA) &amp; ggf. <strong>jsDelivr / ProspectOne</strong> (<code>cdn.jsdelivr.net</code>, EU/Global)</td>
+                    <td>Lädt gewählte <code>rhasspy/piper-voices</code> ONNX-Stimmen (und ggf. das eSpeak-ng-Phonemizer-Wörterbuch) einmalig in den lokalen OPFS-Speicher. Danach 100 % offline.</td>
+                </tr>
+                <tr>
+                    <td>Phonon 31M Modell herunterladen (Englisch TTS)</td>
+                    <td><strong>Fusor / Phonon CDN</strong> (<code>phonon-wasm.fusor.build</code>, USA/Global)</td>
+                    <td>Fallback-Download der Phonon-Gewichte (~46 MB), falls nicht lokal gehostet. Nach Download 100 % offline im OPFS.</td>
+                </tr>
+                <tr>
+                    <td>Lokale LLM-Modelle herunterladen (Brain Selector → „Download to Disk“)</td>
+                    <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA)</td>
+                    <td>Lädt das von Ihnen gewählte Open-Weights-Modell in den lokalen Speicher/Ordner. Danach erfolgt die Inferenz 100 % lokal.</td>
+                </tr>
+            </tbody>
+        </table>
 
-        <p>Stand: September 2026</p>
+        <h3>5.2 Externe KI-Cloud-Anbieter (BYOK — Bring Your Own Key)</h3>
+        <p>Wenn Sie im „Brain Selector“ ausdrücklich einen Cloud-Anbieter wählen und Ihren eigenen API-Schlüssel eintragen:</p>
+        <ul>
+            <li><strong>Google Gemini:</strong> <code>generativelanguage.googleapis.com</code> (Google LLC, USA)</li>
+            <li><strong>Anthropic Claude:</strong> <code>api.anthropic.com</code> (Anthropic PBC, USA)</li>
+            <li><strong>Benutzerdefinierter Endpunkt (Ollama / RamaLama):</strong> Standardmäßig <code>localhost</code> (bleibt auf Ihrem Rechner), es sei denn, Sie geben eine externe Server-URL ein.</li>
+        </ul>
+        <p>Prompts und angehängte Dateien werden direkt von Ihrem Browser an den gewählten Anbieter übertragen. Der Betreiber dieser Website hat keinerlei Zugriff auf Ihre Eingaben oder API-Schlüssel.</p>
+
+        <h3>5.3 Browser-Sprachdienste (Web Speech API)</h3>
+        <ul>
+            <li><strong>Spracherkennung (<code>SpeechRecognition</code>):</strong> Wenn Sie in Dotspeak („🎙 Auto-label speech“), Audio-Pipe oder Be-More-Agent die Browser-Spracherkennung aktivieren, kann Ihr Browser (z. B. Google Chrome) die Mikrofonaufnahme zur Transkription an Server des Browser-Herstellers (z. B. Google LLC, USA) senden. Deaktivieren Sie diese Option, wenn Sie vollständig offline bleiben möchten.</li>
+            <li><strong>Browser-Sprachausgabe (<code>speechSynthesis</code>):</strong> In den Kinderspielen können Sie zwischen lokalen Systemstimmen, Online-„Natural“-Stimmen des Browser-/OS-Herstellers (z. B. Google/Microsoft/Apple — ggf. Online-Verarbeitung durch den Anbieter) und <strong>Offline AI (Piper/Phonon)</strong> (100 % lokal nach Download) wählen.</li>
+        </ul>
+
+        <h3>5.4 Externe Aktions-Buttons und Links</h3>
+        <ul>
+            <li><strong>Google Calendar (Expiry Scanner):</strong> Der optionale Button „→ Google Calendar“ öffnet <code>calendar.google.com</code> (Google LLC, USA) in einem neuen Tab und übergibt Termin-Titel, Datum und Beschreibung per URL. Für 100 % Offline-Nutzung steht daneben der Button <strong>„Download .ics (offline)“</strong> bereit.</li>
+            <li><strong>Karten-Links (VibeCheck):</strong> Optionale Links öffnen <code>openstreetmap.org</code> (OpenStreetMap Foundation, UK) bzw. <code>google.com/maps</code> (Google LLC, USA) mit den ausgewählten Koordinaten.</li>
+            <li><strong>Externe Websites:</strong> Links auf der Startseite (z. B. GitHub, Twitch, Radio Paradise, Nicecream.fm, FluxFM) sind einfache Hyperlinks; erst beim Anklicken verlassen Sie diese Website. Es werden keine externen Bilder, iFrames oder Social-Plugins eingebunden.</li>
+        </ul>
+
+        <h2>6. Ihre Rechte nach der DSGVO (Art. 15–22, 77 DSGVO)</h2>
+        <p>Sie haben gegenüber dem Verantwortlichen folgende Rechte hinsichtlich der Sie betreffenden personenbezogenen Daten:</p>
+        <ul>
+            <li><strong>Auskunftsrecht</strong> (Art. 15 DSGVO)</li>
+            <li><strong>Recht auf Berichtigung</strong> (Art. 16 DSGVO)</li>
+            <li><strong>Recht auf Löschung</strong> (Art. 17 DSGVO) — lokal gespeicherte Daten können Sie jederzeit direkt in Ihrem Browser oder im jeweiligen Tool löschen</li>
+            <li><strong>Recht auf Einschränkung der Verarbeitung</strong> (Art. 18 DSGVO)</li>
+            <li><strong>Recht auf Datenübertragbarkeit</strong> (Art. 20 DSGVO)</li>
+            <li><strong>Widerspruchsrecht</strong> gegen Verarbeitungen auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO (Art. 21 DSGVO)</li>
+            <li><strong>Recht auf Widerruf</strong> erteilter Einwilligungen mit Wirkung für die Zukunft (Art. 7 Abs. 3 DSGVO)</li>
+        </ul>
+        <p>
+            <strong>Beschwerderecht bei einer Aufsichtsbehörde (Art. 77 DSGVO):</strong><br>
+            Sie haben das Recht, sich bei einer Datenschutz-Aufsichtsbehörde über die Verarbeitung Ihrer personenbezogenen Daten zu beschweren. Die für unseren Sitz zuständige Aufsichtsbehörde ist:<br>
+            <strong>Bayerisches Landesamt für Datenschutzaufsicht (BayLDA)</strong><br>
+            Promenade 18, 91522 Ansbach, Deutschland<br>
+            Website: <a href="https://www.lda.bayern.de" target="_blank" rel="noopener noreferrer">https://www.lda.bayern.de</a>
+        </p>
+
+        <p><em>Stand: Dezember 2026</em></p>
         <hr style="margin: 2rem 0; border: 1px solid #444;">
     </div>
 
     <div id="en">
-        <h1>Privacy Policy</h1>
+        <h1>Privacy Policy (GDPR)</h1>
 
-        <h2>Controller</h2>
+        <div class="box">
+            <strong>Summary (Privacy by Design):</strong> This website is a <strong>purely static</strong> collection of client-side browser tools with no backend server.
+            There are <strong>no tracking cookies, no analytics, no advertisements, no external web fonts (system and locally self-hosted OFL fonts only), and no automatic third-party CDNs on page load</strong>.
+            All files, images, PDFs, and audio are processed locally in your browser. Connections to third parties only occur after an explicit user action (listed below).
+        </div>
+
+        <h2>1. Controller (Art. 13(1)(a) GDPR)</h2>
         <p>
             Imre-Tiberiu CORBU<br>
             Hubert-Beckers-Str. 12<br>
             80997 München<br>
-            Email: tiberiu.corbu@gmail.com
+            Germany<br>
+            Email: <a href="mailto:tiberiu.corbu@gmail.com">tiberiu.corbu@gmail.com</a>
         </p>
 
-        <h2>Local Storage Information (Cookies, LocalStorage, IndexedDB)</h2>
-        <p>This website uses only essential local storage technologies (LocalStorage, SessionStorage, IndexedDB) that are required for basic functionality of the offline tools. No tracking or analytics cookies are used.</p>
-        
-        <table>
-            <tr>
-                <th>Name / Scope</th>
-                <th>Purpose</th>
-                <th>Validity</th>
-            </tr>
-            <tr>
-                <td>Tool Data (e.g., Activity/Habit Tracker)</td>
-                <td>Saves the data entered by the user locally in the browser (IndexedDB / File System) so that it does not have to be transmitted across devices.</td>
-                <td>Permanent (until manually deleted)</td>
-            </tr>
-            <tr>
-                <td>Settings (Theme, AI Keys)</td>
-                <td>Saves user preferences (light/dark mode) as well as BYOK (Bring-Your-Own-Key) API keys provided by the user for external services.</td>
-                <td>Permanent (until manually deleted)</td>
-            </tr>
-        </table>
-
-        <h2>AI Cloud Providers (BYOK)</h2>
-        <p>If you configure an external AI cloud provider (such as Gemini or Claude) via the "Brain Selector" and provide your own API key:</p>
-        <ul>
-            <li>Your prompts, files, or data sent to the AI are transmitted <strong>directly from your browser</strong> to that provider's servers.</li>
-            <li>The developer of this site does not intercept, log, or have access to this data or your API key.</li>
-            <li>You are subject to the privacy policies of the provider you choose.</li>
-        </ul>
-
-        <h2>Hosting</h2>
-        <p>Our hosting provider collects the following data in so-called log files, which your browser transmits:</p>
+        <h2>2. Static Hosting (GitHub Pages)</h2>
+        <p>This static website is hosted on <strong>GitHub Pages</strong>. When you visit pages, the hosting provider automatically logs technically necessary connection data:</p>
         <ul>
             <li>IP address</li>
-            <li>address of the previously visited website (referrer request header)</li>
-            <li>date and time of the request</li>
-            <li>time zone difference to GMT</li>
-            <li>content of the request</li>
-            <li>HTTP status code</li>
-            <li>amount of data transferred</li>
-            <li>website from which the request originates</li>
-            <li>browser and operating system information</li>
+            <li>Date and time of the request (including time zone difference to GMT)</li>
+            <li>Requested resource (URL / path) and HTTP status code</li>
+            <li>Data volume transferred and referrer header</li>
+            <li>Browser type/version and operating system</li>
         </ul>
-        <p>This is necessary to display our website and ensure stability and security.<br>
-        This is in our legitimate interest according to Art. 6(1)(f) GDPR.<br>
-        No tracking is performed and we do not have direct access to this data.</p>
-
-        <p>We use the following hoster for our website:</p>
         <p>
-            <strong>GitHub Inc.</strong><br>
-            88 Colin P Kelly Jr St<br>
-            San Francisco, CA 94107<br>
-            United States
+            <strong>Host / Recipient:</strong> GitHub Inc., 88 Colin P Kelly Jr St, San Francisco, CA 94107, United States.<br>
+            <strong>Legal basis:</strong> Legitimate interest in secure and reliable delivery of the website (Art. 6(1)(f) GDPR).
+            International transfers are safeguarded by GitHub via EU Standard Contractual Clauses (SCCs) / EU-US Data Privacy Framework.
+            More info: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub Privacy Statement</a> ·
+            <a href="https://docs.github.com/en/site-policy/privacy-policies/github-data-protection-addendum" target="_blank" rel="noopener noreferrer">GitHub Data Protection Addendum</a>.
         </p>
-        <p>This provider is the recipient of your personal data.<br>
-        This corresponds to our legitimate interest under Art. 6(1)(f) GDPR.<br>
-        Server location: USA.</p>
+        <p>
+            <strong>Note on static hosting:</strong> According to guidance from the Bavarian Data Protection Authority (BayLDA), purely static websites without personal data flowing to the site operator and without tracking do not require a Data Processing Agreement under Art. 28 GDPR. We have no direct access to GitHub's server logs.
+        </p>
 
-        <p>For more information: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement" target="_blank">GitHub Privacy Statement</a></p>
+        <h2>3. Local Browser Storage (§ 25(2) No. 2 TDDDG)</h2>
+        <p>
+            This site uses <strong>no tracking or marketing cookies</strong>. Only strictly necessary local browser storage is used to persist your own offline data and settings on your device:
+        </p>
+        <table>
+            <thead>
+                <tr>
+                    <th>Storage API</th>
+                    <th>Purpose</th>
+                    <th>Retention</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code>LocalStorage</code></td>
+                    <td>UI and tool preferences (theme, language, TTS voice tuning, Dotspeak print calibration, book characters &amp; labels, custom templates, optional user-supplied BYOK API keys).</td>
+                    <td>Until deleted by the user</td>
+                </tr>
+                <tr>
+                    <td><code>IndexedDB</code></td>
+                    <td>Local tool workspaces (Picture Books &amp; assets, Dotspeak glyphs, sticker library, Doc Organizer, Activity Tracker, Expiry Scanner history).</td>
+                    <td>Until deleted by the user</td>
+                </tr>
+                <tr>
+                    <td><code>OPFS</code> (Origin Private File System)</td>
+                    <td>User-downloaded offline TTS voice models (<code>piper-voices</code>, Phonon model) and local SQLite databases.</td>
+                    <td>Until removed via 🗑 or browser storage clearing</td>
+                </tr>
+                <tr>
+                    <td><code>Cache API</code></td>
+                    <td>Optional cached local AI model weights (<code>transformers-cache</code>).</td>
+                    <td>Until “Clear Cache” or browser clearing</td>
+                </tr>
+                <tr>
+                    <td><code>File System Access API</code></td>
+                    <td>Optional read/write access to a local folder explicitly picked by you (e.g. Doc Organizer, Meal Planner, Brain). Data never leaves your device.</td>
+                    <td>Local disk only</td>
+                </tr>
+                <tr>
+                    <td><code>BroadcastChannel</code></td>
+                    <td>In-browser synchronization of language/voice settings across open tabs (<code>tc-voice-sync</code>). Never leaves your browser.</td>
+                    <td>In-memory only</td>
+                </tr>
+            </tbody>
+        </table>
 
-        <p>You have the right to object to the processing. Whether the objection is successful must be determined through a balancing of interests.</p>
-        <p>The data will be deleted as soon as the purpose for processing ceases.</p>
-        <p>The processing of the data mentioned in this section is neither legally nor contractually required. The functionality of the website cannot be guaranteed without this processing.</p>
+        <h2>4. Device Permissions (Camera, Microphone, Screen Capture)</h2>
+        <p>
+            Certain tools request access to your camera (barcode/QR/document scanning), microphone (recording audio in Dotspeak, Picture Book, Audio-Pipe, Be-More-Agent), or screen capture (Screen Recorder) only after you click a corresponding button and approve the browser prompt. All processing stays local in your browser (except when you explicitly opt in to browser SpeechRecognition — see Section 5.3).
+        </p>
 
-        <p>GitHub has implemented compliance measures for international data transfers. These apply to all global activities where GitHub processes personal data of individuals in the EU. These measures are based on the EU Standard Contractual Clauses (SCCs).</p>
-        <p>For more information: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-data-protection-addendum" target="_blank">GitHub Data Protection Addendum</a></p>
+        <h2>5. Optional Third-Party Connections (Only on Explicit User Action)</h2>
+        <p>
+            No third-party servers are contacted automatically on page load. Only when you explicitly click one of the optional actions below (Art. 6(1)(a) / (b) GDPR) does your browser connect directly to the respective third party:
+        </p>
 
-        <h3>Legal Notes</h3>
-        <p>As a rule, a data processing agreement must be concluded with the hosting provider.</p>
-        <p>The Bavarian State Office for Data Protection Supervision has made an exception for the hosting of purely static websites. If the website is used for self-representation (e.g., by associations or small businesses), no personal data is transferred to the operator, and no tracking occurs, then no data processing agreement is required.</p>
-        <p>Furthermore, it states:<br>
-        <em>"The fact that IP addresses — i.e., personal data — must also be processed when hosting static websites does not lead to the assumption of commissioned data processing. That would not be appropriate. The (short-term) storage of IP addresses is instead attributable to the telecommunications access provision by the hosting provider under the Telecommunications Act and primarily serves the provider’s security purposes."</em><br>
-        (Source: LDA Bayern)</p>
+        <h3>5.1 Optional Model &amp; Voice Downloads</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Action / Button</th>
+                    <th>Recipient &amp; Host</th>
+                    <th>Purpose</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Download Piper offline voices (TTS, Dotspeak, Kid Games)</td>
+                    <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA) &amp; fallback <strong>jsDelivr</strong> (<code>cdn.jsdelivr.net</code>, EU/Global)</td>
+                    <td>Downloads selected <code>rhasspy/piper-voices</code> ONNX weights (and eSpeak-ng data fallback) once into browser OPFS. 100 % offline afterwards.</td>
+                </tr>
+                <tr>
+                    <td>Download Phonon 31M English model</td>
+                    <td><strong>Fusor / Phonon CDN</strong> (<code>phonon-wasm.fusor.build</code>, USA/Global)</td>
+                    <td>Fallback download (~46 MB) when not self-hosted locally. 100 % offline in OPFS afterwards.</td>
+                </tr>
+                <tr>
+                    <td>Download local LLM models (Brain Selector → “Download to Disk”)</td>
+                    <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA)</td>
+                    <td>Downloads user-selected open-weight model files into local storage. Inference runs 100 % locally afterwards.</td>
+                </tr>
+            </tbody>
+        </table>
 
-        <p>Last updated: September 2026</p>
+        <h3>5.2 External AI Cloud Providers (BYOK)</h3>
+        <p>If you explicitly select a cloud provider in the Brain Selector and enter your own API key:</p>
+        <ul>
+            <li><strong>Google Gemini:</strong> <code>generativelanguage.googleapis.com</code> (Google LLC, USA)</li>
+            <li><strong>Anthropic Claude:</strong> <code>api.anthropic.com</code> (Anthropic PBC, USA)</li>
+            <li><strong>Custom Endpoint (Ollama / RamaLama):</strong> defaults to <code>localhost</code> (stays on your machine unless you enter a remote URL).</li>
+        </ul>
+        <p>Your prompts and files are sent directly from your browser to that provider. The site operator never receives or logs your inputs or keys.</p>
+
+        <h3>5.3 Browser Web Speech API</h3>
+        <ul>
+            <li><strong>Speech-to-Text (<code>SpeechRecognition</code>):</strong> When you enable browser speech recognition (Dotspeak “🎙 Auto-label speech”, Audio-Pipe, Be-More-Agent), browsers such as Chrome send microphone audio to the browser vendor's servers (e.g. Google LLC, USA). Leave this disabled to stay 100 % offline.</li>
+            <li><strong>Browser Speech Synthesis (<code>speechSynthesis</code>):</strong> In the kid games, online/neural browser voices may transmit text to your browser/OS vendor (Google/Microsoft/Apple). Choose <strong>Offline AI (Piper/Phonon)</strong> for 100 % local speech after download.</li>
+        </ul>
+
+        <h3>5.4 External Action Buttons &amp; Links</h3>
+        <ul>
+            <li><strong>Google Calendar (Expiry Scanner):</strong> Clicking “→ Google Calendar” opens <code>calendar.google.com</code> (Google LLC, USA) with the event title, date, and description in the URL. Use <strong>“Download .ics (offline)”</strong> to stay 100 % offline.</li>
+            <li><strong>Map Links (VibeCheck):</strong> Optional links open <code>openstreetmap.org</code> (UK) or <code>google.com/maps</code> (USA) with your chosen coordinates.</li>
+            <li><strong>External Hyperlinks:</strong> Links on the homepage (GitHub, Twitch, Radio Paradise, Nicecream.fm, FluxFM) are plain links; no external images, iframes, or tracking widgets are embedded.</li>
+        </ul>
+
+        <h2>6. Your Rights Under GDPR (Art. 15–22, 77 GDPR)</h2>
+        <p>You have the right to access (Art. 15), rectify (Art. 16), erase (Art. 17), restrict processing (Art. 18), data portability (Art. 20), object to processing based on legitimate interest (Art. 21), and withdraw consent at any time (Art. 7(3)). You can erase all locally stored data directly in your browser at any time.</p>
+        <p>
+            <strong>Right to lodge a complaint (Art. 77 GDPR):</strong> You have the right to complain to a supervisory authority, in particular the competent authority for our location:<br>
+            <strong>Bavarian Data Protection Authority (BayLDA)</strong>, Promenade 18, 91522 Ansbach, Germany — <a href="https://www.lda.bayern.de" target="_blank" rel="noopener noreferrer">https://www.lda.bayern.de</a>.
+        </p>
+
+        <p><em>Last updated: December 2026</em></p>
     </div>
-    
-    <br>
-    <a href="/">⬅ Back to Home</a>
 
-<div style="position: fixed; bottom: 8px; right: 8px; font-size: 12px; gap: 16px; display: flex; z-index: 9999; background: rgba(255,255,255,0.8); padding: 4px 8px; border-radius: 4px;">
-  <a href="/privacy.html" style="color: #666; text-decoration: none;">Privacy Policy</a>
-  <a href="/impressum.html" style="color: #666; text-decoration: none;">Impressum</a>
-</div>
+    <p style="margin-top: 2rem;"><a href="/">⬅ Back to Home</a></p>
+
+    <div style="position: fixed; bottom: 8px; right: 8px; font-size: 12px; gap: 16px; display: flex; z-index: 9999; background: rgba(20,20,20,0.88); padding: 4px 10px; border-radius: 4px; border: 1px solid #333;">
+        <a href="/privacy.html" style="color: #aaa; text-decoration: none;">Privacy Policy</a>
+        <a href="/impressum.html" style="color: #aaa; text-decoration: none;">Impressum</a>
+        <a href="/licenses.html" style="color: #aaa; text-decoration: none;">Licenses</a>
+    </div>
 </body>
 </html>

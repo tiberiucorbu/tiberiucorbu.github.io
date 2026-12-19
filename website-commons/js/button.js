@@ -27,6 +27,9 @@ const buttonStyle = css`
     white-space: nowrap;
     position: relative;
     overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
   }
 
   .button:hover {

@@ -14,6 +14,7 @@ No server and no build — the same files a static host would hand out.
 """
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -102,9 +103,14 @@ def check_page(page):
 
 def main():
     all_problems = []
-    for page in sorted(ROOT.rglob("index.html")):
+    pages = []
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        if "index.html" in filenames:
+            pages.append(Path(dirpath) / "index.html")
+    for page in sorted(pages):
         posix = page.relative_to(ROOT).as_posix()
-        if set(page.relative_to(ROOT).parts) & SKIP_DIRS or posix in SKIP_PAGES:
+        if posix in SKIP_PAGES:
             continue
         rel, count, problems = check_page(page)
         print(f"{rel:<34} {count:>4} modules{'' if not problems else '  <-- ' + str(len(problems))}")

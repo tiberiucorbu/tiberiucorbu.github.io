@@ -308,6 +308,16 @@ export class Share extends LitElement {
                 </div>
             </div>
 
+            <div class="setting-item">
+                <label>Offline Storage</label>
+                <div style="display: flex; flex-direction: column; gap: 4px;">
+                    <tc-button variant="danger" @click=${this._clearSwCaches} style="--tc-button-height: 36px;">
+                        🗑️ Remove SW Caches
+                    </tc-button>
+                    <span style="font-size: 0.75em; color: #888;">Clear Service Worker offline caches</span>
+                </div>
+            </div>
+
             <div class="setting-item" style="grid-column: 1 / -1;">
                 <label>Audio Sources</label>
                 <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px;">
@@ -362,6 +372,29 @@ export class Share extends LitElement {
 
   _toggleSettings() {
     this._settingsOpen = !this._settingsOpen;
+  }
+
+  async _clearSwCaches() {
+    if (!confirm('Are you sure you want to remove all Service Worker offline caches?')) return;
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        if (navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_CACHES' });
+        }
+        const regs = await navigator.serviceWorker.getRegistrations();
+        for (const reg of regs) {
+          await reg.update().catch(() => {});
+        }
+      }
+      alert('All Service Worker caches have been removed successfully!');
+    } catch (err) {
+      console.error('Failed to clear SW caches:', err);
+      alert('Failed to clear SW caches: ' + err.message);
+    }
   }
 
   async _changeFolder() {
