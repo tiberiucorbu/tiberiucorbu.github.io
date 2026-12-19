@@ -98,13 +98,13 @@ function loadSttPrefs() {
     try {
         const p = JSON.parse(localStorage.getItem(STT_STORAGE_KEY) || '{}');
         return {
-            sttEnabled: p.sttEnabled ?? speechRecognitionSupported(),
+            sttEnabled: p.sttEnabled ?? false,
             sttLang: p.sttLang || defLang,
-            brainEmojiEnabled: p.brainEmojiEnabled ?? true,
+            brainEmojiEnabled: p.brainEmojiEnabled ?? false,
             autoTts: p.autoTts ?? false,
         };
     } catch {
-        return {sttEnabled: speechRecognitionSupported(), sttLang: defLang, brainEmojiEnabled: true, autoTts: false};
+        return {sttEnabled: false, sttLang: defLang, brainEmojiEnabled: false, autoTts: false};
     }
 }
 
@@ -2015,7 +2015,7 @@ export class DotspeakBook extends LitElement {
                            @change=${(e) => { this.autoTts = e.target.checked; this._saveSttPrefs(); }}>
                     ⚡ Auto TTS</label>
                 ${sttOk ? html`
-                    <label class="chk" title="Uses browser SpeechRecognition while recording (in Chrome, microphone audio is sent to Google servers; leave unchecked to stay 100% offline)">
+                    <label class="chk" title="Opt-in: uses browser SpeechRecognition while recording (in Chrome, microphone audio is sent to Google servers; leave unchecked to stay 100% offline)">
                         <input type="checkbox" .checked=${this.sttEnabled}
                                @change=${(e) => { this.sttEnabled = e.target.checked; this._saveSttPrefs(); }}>
                         🎙 Auto-label speech (browser STT)</label>
@@ -2023,8 +2023,9 @@ export class DotspeakBook extends LitElement {
                         <select style="font-size:12px;padding:3px 6px" title="Speech recognition language"
                                 @change=${(e) => { this.sttLang = e.target.value; this._saveSttPrefs(); }}>
                             ${STT_LANGS.map(([code, label]) => html`<option value=${code} ?selected=${code === this.sttLang}>${label}</option>`)}
-                        </select>` : nothing}` : html`<span class="status">Speech-to-text unavailable</span>`}
-                <label class="chk" title="Ask the configured AI Brain for an emoji glyph">
+                        </select>
+                        <span class="status" style="color:#f0b866">⚠ Chrome sends audio to Google</span>` : nothing}` : html`<span class="status">Speech-to-text unavailable</span>`}
+                <label class="chk" title="Opt-in: ask the configured AI Brain for an emoji glyph (if a cloud API Brain is selected, label text is sent to that provider)">
                     <input type="checkbox" .checked=${this.brainEmojiEnabled}
                            @change=${(e) => { this.brainEmojiEnabled = e.target.checked; this._saveSttPrefs(); }}>
                     🧠 Auto-emoji</label>
@@ -2047,9 +2048,13 @@ export class DotspeakBook extends LitElement {
                     <label class="chk" title="Chain after the previous audio so one tap plays all in order (PA)">
                         <input type="checkbox" .checked=${this.quickChain} @change=${(e) => { this.quickChain = e.target.checked; }}>
                         ⛓ Chain</label>` : nothing}
-                <button type="submit" class="primary" ?disabled=${this.dialogueBusy || !this.quickText.trim()}>
+                <button type="submit" class="primary" ?disabled=${this.dialogueBusy || !this.quickText.trim()}
+                        title="Generates AI-synthesized speech in your browser (first run downloads voice models from Hugging Face / jsDelivr / phonon-wasm.fusor.build)">
                     ${this.dialogueBusy ? '⏳ …' : '＋ Speak & add'}</button>
             </form>
+            <div class="status" style="margin-top:4px;font-size:11.5px;color:var(--muted)">
+                🤖 AI-synthesized audio (EU AI Act Art. 50) · First-time voice use downloads models from Hugging Face / jsDelivr / phonon-wasm.fusor.build.
+            </div>
             ${this.dialogueStatus ? html`<div class="status" style="margin-top:6px;color:var(--accent)">${this.dialogueStatus}</div>` : nothing}`;
     }
 

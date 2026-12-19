@@ -21,6 +21,7 @@ export class AudioPipe extends LitElement {
         _selectedRecording: {state: true},
         _rememberFolder: {state: true},
         _needsPermission: {state: true},
+        _micPermissionGranted: {state: true},
     };
 
     static styles = css`
@@ -254,10 +255,12 @@ export class AudioPipe extends LitElement {
         this.settings = {
             format: 'wav',
             monitor: false,
+            liveTranscription: false,
             echoCancellation: true,
             noiseSuppression: true,
             autoGainControl: true,
         };
+        this._micPermissionGranted = false;
         this._timerInterval = null;
         this._startTime = 0;
         this._recognition = null;
@@ -273,7 +276,7 @@ export class AudioPipe extends LitElement {
     }
 
     async firstUpdated() {
-        await this._enumerateDevices();
+        await this._enumerateDevices(false);
         this._initSpeechRecognition();
         
         // Create hidden audio element for robust monitoring
@@ -293,20 +296,26 @@ export class AudioPipe extends LitElement {
         }
     }
 
-    async _enumerateDevices() {
+    async _enumerateDevices(requestPermission = false) {
         try {
-            // Prompt for permissions if not already granted
-            await navigator.mediaDevices.getUserMedia({ audio: true });
+            if (requestPermission) {
+                const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
+                probe.getTracks().forEach(t => t.stop());
+                this._micPermissionGranted = true;
+            }
             const devices = await navigator.mediaDevices.enumerateDevices();
             this.devices = devices.filter(d => d.kind === 'audioinput');
             this.outputDevices = devices.filter(d => d.kind === 'audiooutput');
+            if (this.devices.some(d => d.label)) this._micPermissionGranted = true;
             
             if (this.devices.length > 0 && !this.selectedDeviceId) this.selectedDeviceId = this.devices[0].deviceId;
             if (this.outputDevices.length > 0 && !this.selectedOutputDeviceId) this.selectedOutputDeviceId = this.outputDevices[0].deviceId;
             
         } catch (err) {
             console.error('Error listing devices:', err);
-            TOAST_BROADCAST_CHANNEL.postMessage({ title: '❌ Microphone access denied' });
+            if (requestPermission) {
+                TOAST_BROADCAST_CHANNEL.postMessage({ title: '❌ Microphone access denied' });
+            }
         }
     }
 
@@ -532,6 +541,7 @@ export class AudioPipe extends LitElement {
         try {
             if (!this._stream) {
                 await this._startAudioPipeline();
+                if (!this._micPermissionGranted) await this._enumerateDevices(false);
             }
 
             if (!this._stream) {
@@ -584,7 +594,11 @@ export class AudioPipe extends LitElement {
                 this.duration = Math.floor((Date.now() - this._startTime) / 1000);
             }, 1000);
 
-            if (this._recognition) this._recognition.start();
+            this._recognitionActive = false;
+            if (this._recognition && this.settings.liveTranscription) {
+                this._recognition.start();
+                this._recognitionActive = true;
+            }
             this._settingsOpen = false;
 
         } catch (err) {
@@ -598,7 +612,10 @@ export class AudioPipe extends LitElement {
         this.recording = false;
         clearInterval(this._timerInterval);
         if (this._mediaRecorder) this._mediaRecorder.stop();
-        if (this._recognition) this._recognition.stop();
+        if (this._recognition && this._recognitionActive) {
+            try { this._recognition.stop(); } catch { /* ignore */ }
+            this._recognitionActive = false;
+        }
     }
 
     _addTranscriptEntry(text) {
@@ -722,14 +739,29 @@ export class AudioPipe extends LitElement {
 
                 <div class="controls">
                     <div style="flex: 2; display: flex; flex-direction: column; gap: 8px;">
-                        <select @change=${e => this._onInputDeviceChange(e.target.value)} ?disabled=${this.recording}>
-                            ${this.devices.map(d => html`<option value="${d.deviceId}" ?selected=${d.deviceId === this.selectedDeviceId}>🎙️ ${d.label || 'Unknown Microphone'}</option>`)}
-                        </select>
+                        <div style="display: flex; gap: 8px; align-items: center;">
+                            <select style="flex: 1;" @change=${e => this._onInputDeviceChange(e.target.value)} ?disabled=${this.recording}>
+                                ${this.devices.length === 0 ? html`<option value="">🎙️ Default Microphone</option>` : nothing}
+                                ${this.devices.map(d => html`<option value="${d.deviceId}" ?selected=${d.deviceId === this.selectedDeviceId}>🎙️ ${d.label || 'Default Microphone'}</option>`)}
+                            </select>
+                            ${!this._micPermissionGranted ? html`
+                                <tc-button variant="secondary" @click=${() => this._enumerateDevices(true)} ?disabled=${this.recording} title="Request microphone permission to list available devices">
+                                    🎙️ Detect Mics
+                                </tc-button>
+                            ` : nothing}
+                        </div>
                         <label class="checkbox-label" style="margin-left: 4px;">
                             <input type="checkbox" ?checked=${this.settings.monitor} 
                                    @change=${e => this._updateSetting('monitor', e.target.checked)}>
                             Live Listening (Hear Mic)
                         </label>
+                        ${this._recognition ? html`
+                            <label class="checkbox-label" style="margin-left: 4px;" title="Optional: uses your browser's SpeechRecognition API (in Chrome, audio is sent to Google servers). Leave unchecked to stay 100% offline.">
+                                <input type="checkbox" ?checked=${this.settings.liveTranscription} ?disabled=${this.recording}
+                                       @change=${e => this._updateSetting('liveTranscription', e.target.checked)}>
+                                Live Transcription (Browser STT — sends audio to Google in Chrome)
+                            </label>
+                        ` : nothing}
                     </div>
                     
                     ${this.recording ? html`

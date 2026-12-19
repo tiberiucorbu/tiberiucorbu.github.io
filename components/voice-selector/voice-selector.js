@@ -52,7 +52,7 @@ export function getVoiceMode() {
   const mode = localStorage.getItem('tc-voice-mode');
   if (mode === 'piper') return 'offline';
   if (mode === 'offline' || mode === 'premium' || mode === 'system') return mode;
-  return 'premium';
+  return 'system';
 }
 
 export function setVoiceMode(mode) {
@@ -302,7 +302,7 @@ export function getActiveVoice(lang = 'de') {
 
   const mode = getVoiceMode();
   if (mode === 'system') {
-    return matching.find(v => v.default) || matching.find(v => v.localService) || matching[0];
+    return matching.find(v => v.localService && v.default) || matching.find(v => v.localService) || matching.find(v => v.default) || matching[0];
   }
 
   const naturalPatterns = [/natural/i, /google/i, /enhanced/i, /premium/i, /neural/i, /siri/i, /online/i];
@@ -1211,6 +1211,13 @@ export class VoiceSelector extends LitElement {
                 <div class="section-label">${isDe ? 'Stimmen-Engine' : 'Voice Engine'}</div>
                 <div class="pill-group">
                   <button
+                    class="pill-btn ${this._mode === 'system' ? 'active' : ''}"
+                    @click=${() => this.changeMode('system')}
+                  >
+                    <span>🤖</span>
+                    <span>${isDe ? 'Lokal (Offline)' : 'Local (Offline)'}</span>
+                  </button>
+                  <button
                     class="pill-btn ${this._mode === 'offline' ? 'active' : ''}"
                     @click=${() => this.changeMode('offline')}
                   >
@@ -1221,15 +1228,8 @@ export class VoiceSelector extends LitElement {
                     class="pill-btn ${this._mode === 'premium' ? 'active' : ''}"
                     @click=${() => this.changeMode('premium')}
                   >
-                    <span>✨</span>
-                    <span>${isDe ? 'Browser' : 'Browser'}</span>
-                  </button>
-                  <button
-                    class="pill-btn ${this._mode === 'system' ? 'active' : ''}"
-                    @click=${() => this.changeMode('system')}
-                  >
-                    <span>🤖</span>
-                    <span>${isDe ? 'Standard' : 'System'}</span>
+                    <span>☁️</span>
+                    <span>${isDe ? 'Browser (Online)' : 'Browser (Online)'}</span>
                   </button>
                 </div>
               </div>

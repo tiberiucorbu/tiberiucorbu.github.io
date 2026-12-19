@@ -571,7 +571,7 @@ class BeMoreAgent extends LitElement {
     return { cleanText, executed };
   }
 
-  // ── Tamagotchi state & interactions ────────────────────────────────────
+  // ── Virtual Pet state & interactions ────────────────────────────────────
 
   _loadPetState() {
     const defaultPet = {
@@ -697,7 +697,7 @@ class BeMoreAgent extends LitElement {
         const messages = [
           {
             role: 'system',
-            content: `You are BeMore Bot, an animated Tamagotchi companion living on screen.
+            content: `You are BeMore Bot, an animated virtual pet companion living on screen.
 Current Companion Stats: Happiness ${happy}%, Energy ${energy}%, Hunger ${hunger}%, IQ ${iq} (Level ${pet.level || 1}, XP ${Math.round(pet.xp || 0)}/100).
 Action: ${actionName}. Task: ${taskDesc}
 Evaluate this action and your current stats. At the end of your reply, evaluate if companion changes are needed and return them in brackets:
@@ -920,7 +920,7 @@ Reply warmly in 1 short sentence.`
         const messages = [
           {
             role: 'system',
-            content: `You are BeMore Bot, an animated Tamagotchi companion living on screen, playing ${gameData.name} against your human friend.
+            content: `You are BeMore Bot, an animated virtual pet companion living on screen, playing ${gameData.name} against your human friend.
 Current Companion Stats: Happiness ${happy}%, Energy ${energy}%, Hunger ${hunger}%, IQ ${iq}.
 ${gameData.rules}
 Review the board state and available legal moves carefully. Choose a smart move!
@@ -1562,7 +1562,7 @@ Reply in 1 sentence.`
       const messages = [
         {
           role: 'system',
-          content: `You are BeMore Bot, an animated Tamagotchi companion living on screen.
+          content: `You are BeMore Bot, an animated virtual pet companion living on screen.
 Current Companion Stats: Happiness ${happy}%, Energy ${energy}%, Hunger ${hunger}%, IQ ${iq} (Level ${pet.level || 1}, XP ${Math.round(pet.xp || 0)}/100).
 Evaluate the user message and your current stats. At the end of your reply, evaluate if any companion changes or stat adjustments are needed and output them in brackets:
 [👁️ <movement> • 💖 <+1happy|-1happy> • ⚡ <+5energy|-5energy> • 🍖 <+5hunger|-5hunger> • 🧠 <+1iq> • 🤸 <flip|spin|bounce|wiggle>]
@@ -2286,7 +2286,7 @@ Reply warmly in 1 short sentence.`
             </div>` : ''}
         </div>
 
-        <!-- Tamagotchi HUD -->
+        <!-- Virtual Pet HUD -->
         <div class="tamagotchi-hud">
           <div class="hud-top">
             <div class="pet-name">🤖 ${pet.name || 'BeMore Bot'}</div>
@@ -2334,7 +2334,7 @@ Reply warmly in 1 short sentence.`
             </div>` : ''}
         </div>
 
-        <!-- Tamagotchi Interaction Buttons -->
+        <!-- Virtual Pet Interaction Buttons -->
         <div class="pet-actions">
           <button class="action-btn" @click="${this._feedPet}" ?disabled="${this._busy}" title="Feed your pet digital snacks">
             <span class="btn-icon">🍎</span>
@@ -2377,6 +2377,7 @@ Reply warmly in 1 short sentence.`
             <tc-button
               variant="${this._micOn ? 'danger' : 'primary'}"
               class="mic-btn"
+              title="Uses your browser's SpeechRecognition API — in Chrome, microphone audio is sent to Google servers"
               @click="${this._toggleMic}"
               ?disabled="${this._petSleeping}">
               ${this._micOn ? '🎤 Mic On' : '🔇 Mic Off'}
@@ -2393,6 +2394,9 @@ Reply warmly in 1 short sentence.`
         </div>
 
         <!-- text input -->
+        <div style="font-size: 11px; color: #888; text-align: center; margin-top: 2px;">
+          🤖 AI-generated companion responses may be inaccurate (EU AI Act Art. 50)${this._sttSupported ? ' · 🎤 Mic uses browser SpeechRecognition (Google servers in Chrome)' : ''}
+        </div>
         <form class="text-form" @submit="${this._handleTextSubmit}">
           <input
             type="text"

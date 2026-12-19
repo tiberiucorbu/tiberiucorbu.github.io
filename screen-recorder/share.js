@@ -219,7 +219,7 @@ export class Share extends LitElement {
   }
 
   async firstUpdated() {
-    await this._enumerateDevices();
+    await this._enumerateDevices(false);
     
     // Try restoring folder handle
     const handle = await FolderStore.getHandle();
@@ -233,9 +233,12 @@ export class Share extends LitElement {
     }
   }
 
-  async _enumerateDevices() {
+  async _enumerateDevices(requestPermission = false) {
     try {
-        await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (requestPermission) {
+            const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
+            probe.getTracks().forEach(t => t.stop());
+        }
         const devices = await navigator.mediaDevices.enumerateDevices();
         this.devices = devices.filter(d => d.kind === 'audioinput');
     } catch (err) {
@@ -325,14 +328,18 @@ export class Share extends LitElement {
                         <input type="checkbox" checked disabled>
                         System Audio / Screen Share Audio
                     </label>
-                    ${this.devices.map(d => html`
+                    ${this.devices.some(d => d.label) ? this.devices.map(d => html`
                         <label class="checkbox-label">
                             <input type="checkbox" 
                                    ?checked=${this.settings.selectedAudioDevices.includes(d.deviceId)}
                                    @change=${e => this._toggleAudioDevice(d.deviceId, e.target.checked)}>
                             🎙️ ${d.label || 'Unknown Microphone'}
                         </label>
-                    `)}
+                    `) : html`
+                        <tc-button variant="secondary" @click=${() => this._enumerateDevices(true)} style="--tc-button-height: 34px; align-self: flex-start;">
+                            🎙️ Detect Microphones
+                        </tc-button>
+                    `}
                 </div>
             </div>
           </div>

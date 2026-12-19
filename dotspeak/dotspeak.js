@@ -13,11 +13,12 @@ export class Dotspeak extends LitElement {
         return html`
             <tc-dotspeak-book></tc-dotspeak-book>
             <div class="foot">
-                <p><b>Vibe coded</b> with Claude Code, <b>inspired by <a href="https://github.com/entropia/tip-toi-reveng">tttool</a></b> (MIT, Joachim Breitner and contributors):
+                <p><b>Vibe coded</b> with Claude Code, <b>inspired by <a href="https://github.com/entropia/tip-toi-reveng" target="_blank" rel="noopener noreferrer">tttool</a></b> (MIT, Joachim Breitner and contributors):
                     the GME file format, the OID code table and the dot layout come from that project's reverse engineering. Dotspeak is a Go rewrite/port of parts of it;
                     the original MIT notice is in <a href="/dotspeak/NOTICE-tttool.txt">NOTICE-tttool.txt</a>.</p>
                 <p>Not affiliated with or endorsed by Ravensburger. tiptoi® is a trademark of Ravensburger Verlag GmbH and is named here only to say which pens the files work with.
-                    Everything runs in your browser; nothing is uploaded. No warranty: test with your own pen and printer.</p>
+                    Everything runs locally in your browser by default; optional TTS model downloads, browser speech-to-text, or cloud AI brains only contact external servers when you enable them.
+                    Generated TTS speech is AI-synthesized audio (EU AI Act Art. 50). No warranty: test with your own pen and printer.</p>
             </div>`;
     }
 }

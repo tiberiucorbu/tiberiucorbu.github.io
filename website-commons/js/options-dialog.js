@@ -454,7 +454,7 @@ export class OptionsDialog extends LitElement {
                     ` : nothing}
                     ${this._activeTab === 'stickers' ? html`<tc-sticker-manager></tc-sticker-manager>` : nothing}
 
-                    <a href="/licenses.html" class="licenses-link" target="_blank">
+                    <a href="/licenses.html" class="licenses-link" target="_blank" rel="noopener noreferrer">
                         📄 View Third-Party Licenses
                     </a>
                 </div>

@@ -23,7 +23,6 @@ tiberiucorbu.github.io/
 │   ├── image-to-base64/    # Image conversion utility
 │   ├── motivation-quote/   # Landing page quote rotator
 │   ├── title-extractor/    # mT5 title extraction
-│   ├── wasmir/             # Toy wasm miner widget
 │   └── text-to-emoji/      # Text to emoji conversion
 │
 ├── website-commons/        # Shared styles, media, and page-level utilities
@@ -146,4 +145,4 @@ Tools with architecture worth explaining have their own:
 
 ## License
 
-ISC
+MIT

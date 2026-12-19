@@ -319,6 +319,26 @@ def read_vendored_components():
         p = ROOT / rel
         return p.read_text(encoding="utf-8", errors="replace").strip() if p.is_file() else ""
 
+    apache2_full = read_local("licenses/Apache-2.0.txt")
+    gpl2_full = read_local("licenses/GPL-2.0.txt")
+    gpl3_full = read_local("licenses/GPL-3.0.txt")
+    ofl11_full = read_local("licenses/OFL-1.1.txt")
+    unicode3_full = read_local("licenses/Unicode-3.0.txt")
+
+    def apache2_with_holder(holder):
+        header = APACHE2_SUMMARY.format(holder=holder)
+        return f"{header}\n\n{apache2_full}" if apache2_full else header
+
+    bosl2_license = ""
+    scad_zip = ROOT / "openscad-wasm" / "scad-libraries.zip"
+    if scad_zip.is_file():
+        import zipfile
+        try:
+            with zipfile.ZipFile(scad_zip) as zf:
+                bosl2_license = zf.read("BOSL2\\LICENSE").decode("utf-8", errors="replace").strip()
+        except Exception:
+            pass
+
     return [
         {
             "name": "tttool / tip-toi-reveng (in Dotspeak)",
@@ -344,11 +364,13 @@ def read_vendored_components():
             "author": "Rhasspy / Diffusion Studio / Mintplex Labs / eSpeak-ng",
             "homepage": "https://github.com/rhasspy/piper",
             "license_text": (read_local("tts/piper/LICENSE") or "Piper TTS runtime (MIT).")
-            + "\n\nCorresponding upstream source repositories:"
-            + "\n- piper-wasm: https://github.com/diffusion-studio/piper-wasm"
-            + "\n- piper-tts-web: https://github.com/Mintplex-Labs/piper-tts-web"
+            + "\n\nCorresponding Source (GPL-3.0 Sec. 6(d)) for piper_phonemize.wasm / eSpeak-ng:"
+            + "\n- piper-wasm (MIT): https://github.com/diffusion-studio/piper-wasm"
+            + "\n- piper-tts-web (MIT): https://github.com/Mintplex-Labs/piper-tts-web"
+            + "\n- piper-phonemize (MIT): https://github.com/rhasspy/piper-phonemize"
             + "\n- eSpeak-ng (GNU GPL v3.0): https://github.com/espeak-ng/espeak-ng"
-            + "\nAll curated voice models offered for download from rhasspy/piper-voices are verified CC0, Public Domain, Unlicense, Apache-2.0, CC-BY, or CC-BY-SA (see each voice's MODEL_CARD on Hugging Face).",
+            + "\nAll curated voice models offered for download from rhasspy/piper-voices are verified CC0, Public Domain, Unlicense, Apache-2.0, CC-BY, or CC-BY-SA (see each voice's MODEL_CARD on Hugging Face)."
+            + (f"\n\n--- Full GNU GPL v3.0 License Text ---\n\n{gpl3_full}" if gpl3_full else ""),
         },
         {
             "name": "OpenSCAD WebAssembly (in STL Viewer)",
@@ -356,15 +378,40 @@ def read_vendored_components():
             "license": "GPL-2.0",
             "author": "OpenSCAD Authors & openscad-wasm Contributors",
             "homepage": "https://github.com/openscad/openscad-wasm",
-            "license_text": "OpenSCAD and openscad-wasm are licensed under the GNU General Public License v2.0 (GPL-2.0).\nFull license text & corresponding source code: https://github.com/openscad/openscad-wasm\nUsed as an isolated WebAssembly worker binary.",
+            "license_text": (
+                "OpenSCAD and openscad-wasm are licensed under the GNU General Public License v2.0 (GPL-2.0).\n"
+                "Used as an isolated WebAssembly worker binary (/openscad-wasm/openscad.js).\n"
+                "Corresponding Source (GPL-2.0 Sec. 3): https://github.com/openscad/openscad-wasm and https://github.com/openscad/openscad\n"
+                + (f"\n--- Full GNU GPL v2.0 License Text ---\n\n{gpl2_full}" if gpl2_full else "")
+            ),
         },
         {
-            "name": "Go Standard Library & WebAssembly Runtime (wasm_exec.js)",
+            "name": "BOSL2 OpenSCAD Library (in openscad-wasm/scad-libraries.zip)",
+            "version": "bundled",
+            "license": "BSD-2-Clause",
+            "author": "Revar Desmera & BOSL2 Contributors",
+            "homepage": "https://github.com/BelfrySCAD/BOSL2",
+            "license_text": bosl2_license or "BSD 2-Clause License, Copyright (c) 2017-2019, Revar Desmera.",
+        },
+        {
+            "name": "NopSCADlib OpenSCAD Library (in openscad-wasm/scad-libraries.zip)",
+            "version": "bundled",
+            "license": "GPL-3.0",
+            "author": "Chris Palmer (nophead) & Contributors",
+            "homepage": "https://github.com/nophead/NopSCADlib",
+            "license_text": (
+                "NopSCADlib is bundled in source form inside /openscad-wasm/scad-libraries.zip (including NopSCADlib/COPYING).\n"
+                "Corresponding Source: https://github.com/nophead/NopSCADlib\n"
+                + (f"\n--- Full GNU GPL v3.0 License Text ---\n\n{gpl3_full}" if gpl3_full else "")
+            ),
+        },
+        {
+            "name": "Go Standard Library, golang.org/x/* & WebAssembly Runtime (wasm_exec.js)",
             "version": "Go 1.26",
             "license": "BSD-3-Clause",
             "author": "The Go Authors",
             "homepage": "https://go.dev/",
-            "license_text": BSD3_GO,
+            "license_text": "Applies to the Go standard library, wasm_exec.js, and golang.org/x/image, golang.org/x/text, golang.org/x/xerrors compiled into Go WebAssembly modules.\n\n" + BSD3_GO,
         },
         {
             "name": "gozxing (in Barcode / QR WASM)",
@@ -380,7 +427,7 @@ def read_vendored_components():
             "license": "Apache-2.0",
             "author": "Hajime Hoshi & Ebitengine Contributors",
             "homepage": "https://ebitengine.org/",
-            "license_text": APACHE2_SUMMARY.format(holder="2013 Hajime Hoshi"),
+            "license_text": apache2_with_holder("2013 Hajime Hoshi"),
         },
         {
             "name": "SQLite WebAssembly (sqlite3.wasm) & sql.js (sql-wasm.wasm)",
@@ -396,7 +443,7 @@ def read_vendored_components():
             "license": "Apache-2.0",
             "author": "Baidu PaddlePaddle Authors",
             "homepage": "https://github.com/PaddlePaddle/PaddleOCR",
-            "license_text": APACHE2_SUMMARY.format(holder="PaddlePaddle Authors"),
+            "license_text": apache2_with_holder("PaddlePaddle Authors"),
         },
         {
             "name": "U²-Net-P Background Removal Model (u2netp.onnx)",
@@ -404,7 +451,7 @@ def read_vendored_components():
             "license": "Apache-2.0",
             "author": "Xuebin Qin et al.",
             "homepage": "https://github.com/xuebinqin/U-2-Net",
-            "license_text": APACHE2_SUMMARY.format(holder="2020 Xuebin Qin"),
+            "license_text": apache2_with_holder("2020 Xuebin Qin"),
         },
         {
             "name": "multilingual-e5-small & multilingual-e5-base (Xenova ONNX)",
@@ -428,7 +475,13 @@ def read_vendored_components():
             "license": "SIL OFL-1.1",
             "author": "Vernon Adams / Matt McInerney / Google Noto Fonts",
             "homepage": "https://openfontlicense.org/",
-            "license_text": "Monoton, Orbitron, and Noto Color Emoji font files hosted locally under /website-commons/fonts/ are licensed under the SIL Open Font License, Version 1.1 (OFL-1.1): https://openfontlicense.org/open-font-license-official-text/",
+            "license_text": (
+                "Font Copyright Notices:\n"
+                "- Monoton (/website-commons/fonts/Monoton-Regular.woff2): Copyright (c) 2011 Vernon Adams\n"
+                "- Orbitron (/website-commons/fonts/Orbitron-Regular.woff2): Copyright (c) 2009 Matt McInerney\n"
+                "- Noto Color Emoji (/website-commons/fonts/NotoColor/NotoColorEmoji-Regular.ttf): Copyright 2013-2024 Google LLC\n\n"
+                + (ofl11_full or "Licensed under SIL Open Font License, Version 1.1 (https://openfontlicense.org/open-font-license-official-text/).")
+            ),
         },
         {
             "name": "Unicode Emoji / CLDR Library (emoji-lib.json)",
@@ -436,7 +489,7 @@ def read_vendored_components():
             "license": "Unicode-3.0",
             "author": "Unicode, Inc.",
             "homepage": "https://unicode.org/license.txt",
-            "license_text": "Unicode® Copyright and Terms of Use (Unicode License v3): https://www.unicode.org/license.txt",
+            "license_text": unicode3_full or "Unicode® Copyright and Terms of Use (Unicode License v3): https://www.unicode.org/license.txt",
         },
     ]
 

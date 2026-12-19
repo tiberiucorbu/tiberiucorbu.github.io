@@ -585,8 +585,8 @@ export class TcVorschuleDccs extends LitElement {
         ]
       },
       zelazo: {
-        nameDe: 'Dr. Zelazo Original',
-        nameEn: 'Dr. Zelazo Original',
+        nameDe: 'Klassisch (Farbe & Form)',
+        nameEn: 'Classic (Color & Shape)',
         descDe: 'Drache vs. Rakete',
         descEn: 'Dragon vs. Rocket',
         dim1NameDe: 'Farbe',
