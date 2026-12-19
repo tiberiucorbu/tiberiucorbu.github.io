@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en" class="game">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0, viewport-fit=cover">
+    <title>Botley 2.0</title>
+    <meta name="description" content="Program a two-wheeled robot with a remote: queue up moves, press send, and watch it collect blocks. A top-down 3D coding toy.">
+    <script src="/website-commons/adopt-styles.js" type="module"></script>
+    <link rel="icon"
+          href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🤖</text></svg>">
+    <meta name=theme-color content=#151515>
+
+    <script async src="/node_modules/es-module-shims/dist/es-module-shims.js"></script>
+    <script type="importmap">
+        {
+            "imports": {
+                "lit": "/node_modules/lit/index.js",
+                "lit-html": "/node_modules/lit-html/lit-html.js",
+                "lit-html/is-server.js": "/node_modules/lit-html/is-server.js",
+                "lit-element/lit-element.js": "/node_modules/lit-element/lit-element.js",
+                "@lit/reactive-element": "/node_modules/@lit/reactive-element/reactive-element.js",
+                "three": "/node_modules/three/build/three.module.js",
+                "components/": "/components/",
+                "shared-assets/": "/shared-assets/",
+                "website-commons/": "/website-commons/"
+            }
+        }
+    </script>
+
+    <style>
+        html.game, html.game body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            height: 100dvh;
+            max-height: 100dvh;
+            min-height: 0;
+            overflow: hidden;
+            background-color: var(--tc-bg, #151515);
+            color: var(--tc-text, #e0e0e0);
+            overscroll-behavior: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        #app {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: row;
+        }
+
+        #stage { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; }
+        #stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+
+        #task {
+            position: absolute;
+            top: max(10px, env(safe-area-inset-top));
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            pointer-events: none;
+        }
+        .chip {
+            background: rgba(30, 30, 30, .78);
+            background: color-mix(in srgb, var(--tc-bg-surface, #1e1e1e) 78%, transparent);
+            border: 1px solid var(--tc-border, #333);
+            border-radius: var(--tc-radius, 8px);
+            padding: 6px 12px;
+            backdrop-filter: blur(6px);
+            font-size: var(--tc-fsize-sm, 0.875rem);
+        }
+        #task b { color: var(--tc-accent-secondary, #00C9A7); }
+        a.back-link { color: var(--tc-text-muted, #999); text-decoration: none; pointer-events: auto; }
+
+        /* Remote */
+        #remote {
+            flex: 0 0 280px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) 14px;
+            background: var(--tc-bg-surface, #1e1e1e);
+            border-left: 1px solid var(--tc-border, #333);
+            overflow-y: auto;
+        }
+        #remote h2 {
+            margin: 0;
+            font-size: var(--tc-fsize-xs, 0.75rem);
+            letter-spacing: .18em;
+            text-transform: uppercase;
+            color: var(--tc-text-muted, #999);
+        }
+
+        #dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+        #dpad button, .act {
+            font: inherit;
+            color: var(--tc-text, #e0e0e0);
+            background: #2a2a2a;
+            border: 1px solid var(--tc-border, #333);
+            border-radius: var(--tc-radius, 8px);
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: transform .06s, background .15s, border-color .15s;
+        }
+        #dpad button { aspect-ratio: 1; font-size: 1.7rem; line-height: 1; }
+        #dpad button:hover:not(:disabled), .act:hover:not(:disabled) { border-color: var(--tc-accent-secondary, #00C9A7); }
+        #dpad button:active:not(:disabled), .act:active:not(:disabled) { transform: scale(.94); background: #333; }
+        #dpad button:disabled, .act:disabled { opacity: .4; cursor: default; }
+        #dpad .mid { display: grid; place-content: center; font-size: 1.4rem; opacity: .6; }
+
+        .row { display: flex; gap: 8px; }
+        .tog {
+            flex: 1;
+            font: inherit;
+            font-size: var(--tc-fsize-sm, 0.875rem);
+            padding: 6px 8px;
+            color: var(--tc-text-muted, #999);
+            background: transparent;
+            border: 1px solid var(--tc-border, #333);
+            border-radius: var(--tc-radius, 8px);
+            cursor: pointer;
+        }
+        .tog[aria-pressed="true"] { color: var(--tc-accent-secondary, #00C9A7); border-color: var(--tc-accent-secondary, #00C9A7); background: rgba(0, 201, 167, .1); }
+        .act { flex: 1; padding: 10px 8px; }
+        #send {
+            flex: none;
+            background: var(--tc-accent-secondary, #00C9A7);
+            border-color: transparent;
+            color: #04110e;
+            font-weight: 700;
+            letter-spacing: .06em;
+        }
+        #send:hover:not(:disabled) { filter: brightness(1.1); border-color: transparent; }
+
+        #seq {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            align-content: flex-start;
+            min-height: 84px;
+            max-height: 180px;
+            overflow-y: auto;
+            padding: 8px;
+            background: #111;
+            border: 1px solid var(--tc-border, #333);
+            border-radius: var(--tc-radius, 8px);
+        }
+        #seq .empty { color: var(--tc-text-muted, #999); font-size: var(--tc-fsize-sm, 0.875rem); }
+        #seq .step {
+            width: 30px; height: 30px;
+            display: grid; place-content: center;
+            border-radius: 6px;
+            background: #2a2a2a;
+            font-size: 1.1rem;
+        }
+        #seq .step.now { background: var(--tc-accent-secondary, #00C9A7); color: #04110e; }
+        #seq .step.done { opacity: .35; }
+        #seq .step.bad { background: var(--tc-danger, #ff4d6a); color: #fff; }
+
+        #msg { min-height: 2.6em; font-size: var(--tc-fsize-sm, 0.875rem); color: var(--tc-text-muted, #999); }
+        #msg.win { color: var(--tc-accent-secondary, #00C9A7); }
+        #msg.bad { color: var(--tc-danger, #ff4d6a); }
+        #keys { font-size: var(--tc-fsize-xs, 0.75rem); color: var(--tc-text-muted, #999); line-height: 1.5; }
+        #keys kbd { background: #2a2a2a; border-radius: 4px; padding: 0 4px; }
+
+        @media (max-width: 760px), (max-aspect-ratio: 1/1) {
+            #app { flex-direction: column; }
+            #remote {
+                flex: 0 0 auto;
+                border-left: 0;
+                border-top: 1px solid var(--tc-border, #333);
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                gap: 10px;
+                max-height: 46dvh;
+                padding: 10px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom));
+            }
+            #remote .col-prog { display: flex; flex-direction: column; gap: 8px; }
+            #dpad button { font-size: 1.3rem; }
+            #seq { min-height: 54px; max-height: 90px; }
+            #keys { display: none; }
+        }
+    </style>
+</head>
+
+<body>
+<div id="app">
+<div id="stage">
+    <div id="task">
+        <div class="chip" id="goal">…</div>
+        <div class="chip"><a class="back-link" href="/">← tools</a></div>
+    </div>
+</div>
+
+<aside id="remote">
+    <div class="col-pad" style="display:flex;flex-direction:column;gap:10px">
+        <h2>Remote</h2>
+        <div id="dpad">
+            <button data-cmd="FL" aria-label="forward-left arc">↖</button>
+            <button data-cmd="F" aria-label="forward">↑</button>
+            <button data-cmd="FR" aria-label="forward-right arc">↗</button>
+            <button data-cmd="L" aria-label="rotate left">↺</button>
+            <span class="mid" aria-hidden="true">🤖</span>
+            <button data-cmd="R" aria-label="rotate right">↻</button>
+            <button data-cmd="BL" aria-label="back-left arc">↙</button>
+            <button data-cmd="B" aria-label="back">↓</button>
+            <button data-cmd="BR" aria-label="back-right arc">↘</button>
+        </div>
+    </div>
+    <div class="col-prog">
+        <h2>Program <span id="count"></span></h2>
+        <div class="row">
+            <button class="tog" id="ghost" aria-pressed="false" title="Preview: a ghost bot jumps straight to where the program ends">👻 Ghost</button>
+            <button class="tog" id="sound" aria-pressed="true" title="Bip-boop sounds">🔊 Sound</button>
+        </div>
+        <div id="seq"></div>
+        <div class="row">
+            <button class="act" id="remove">⌫ Remove last</button>
+            <button class="act" id="clear">Clear</button>
+        </div>
+        <button class="act" id="send">SEND ▶</button>
+        <div id="msg"></div>
+        <div class="row">
+            <button class="act" id="reset">Reset bot</button>
+            <button class="act" id="new">New task</button>
+        </div>
+        <div id="keys">↑↓ drive · ↺↻ rotate · ↖↗↙↘ arc.<br><kbd>W</kbd> <kbd>X</kbd> <kbd>A</kbd> <kbd>D</kbd> <kbd>Q</kbd> <kbd>E</kbd> <kbd>Z</kbd> <kbd>C</kbd> or arrows/numpad · <kbd>⌫</kbd> remove · <kbd>Enter</kbd> send</div>
+    </div>
+</aside>
+</div>
+
+<script src="/website-commons/website-commons.js" type="module"></script>
+<script src="./botley.js" type="module"></script>
+
+  <div style="position: fixed; bottom: 4px; right: 6px; font-size: 11px; gap: 12px; display: flex; z-index: 9999; background: rgba(0,0,0,0.55); padding: 2px 8px; border-radius: 4px; backdrop-filter: blur(4px);">
+    <a href="/privacy.html" style="color: #aaa; text-decoration: none;">Privacy Policy</a>
+    <a href="/impressum.html" style="color: #aaa; text-decoration: none;">Impressum</a>
+    <a href="/licenses.html" style="color: #aaa; text-decoration: none;">Licenses</a>
+  </div>
+</body>
+
+</html>

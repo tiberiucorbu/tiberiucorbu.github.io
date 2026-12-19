@@ -1,0 +1,5 @@
+Piper TTS phonemizer WebAssembly runtime:
+- piper_phonemize.wasm / piper_phonemize.data from @diffusionstudio/piper-wasm (MIT License, Konstantin Paulus)
+- piper_phonemize.js ESM wrapper from @mintplex-labs/piper-tts-web (MIT License)
+- Piper neural TTS engine & voice models from rhasspy/piper and rhasspy/piper-voices (MIT License / voice-specific licenses)
+- ONNX Runtime Web from microsoft/onnxruntime (MIT License)

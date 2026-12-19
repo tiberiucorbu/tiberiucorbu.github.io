@@ -717,3 +717,181 @@ section {
     margin: 24px auto;
   }
 }
+
+/* ==========================================================================
+   Progressive Enhancement & No-JS Fallbacks
+   ========================================================================== */
+
+.no-js-banner {
+  background: linear-gradient(90deg, #ff4b2b, #ff416c);
+  color: white;
+  padding: 10px 16px;
+  text-align: center;
+  font-size: 0.9em;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  position: relative;
+  z-index: 1000;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+tc-grid:not(:defined) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1.5rem;
+  width: 100%;
+  margin-top: 1rem;
+}
+
+tc-tool-item:not(:defined),
+tc-scad-model:not(:defined) {
+  display: block;
+  border-radius: 12px;
+  overflow: hidden;
+  position: relative;
+  min-height: 130px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+  transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+tc-tool-item:not(:defined):hover,
+tc-scad-model:not(:defined):hover {
+  transform: translateY(-6px) scale(1.02);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.35);
+}
+
+.no-js-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 130px;
+  height: 100%;
+  padding: 16px;
+  color: #ffffff !important;
+  text-decoration: none !important;
+  box-sizing: border-box;
+  position: relative;
+}
+
+.no-js-card:hover {
+  text-decoration: none !important;
+  color: #ffffff !important;
+}
+
+.no-js-title {
+  font-size: 1.15em;
+  font-weight: 700;
+  margin: 0;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+  line-height: 1.25;
+  color: #ffffff;
+}
+
+.no-js-summary {
+  font-size: 0.8em;
+  opacity: 0.95;
+  font-style: italic;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  margin: 6px 0 14px 0;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.95);
+  display: block;
+}
+
+.no-js-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: auto;
+  padding-bottom: 24px;
+}
+
+.no-js-badge {
+  font-size: 0.7em;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 3px 6px;
+  border-radius: 6px;
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-weight: 500;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.no-js-rating {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  background: rgba(0, 0, 0, 0.65);
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 0.72em;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-left: 3px solid var(--tc-accent, #ff4b2b);
+  backdrop-filter: blur(2px);
+  color: #ffffff;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.no-js-motivation {
+  text-align: center;
+  font-style: italic;
+  padding: 16px 20px;
+  font-size: 1.1rem;
+  color: rgba(255, 255, 255, 0.95);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+.no-js-thumb {
+  border-radius: 6px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
+  flex-shrink: 0;
+}
+
+/* Hide fallback content when custom elements are defined */
+tc-tool-item:defined > .no-js-card,
+tc-scad-model:defined > .no-js-card,
+tc-motivation:defined > .no-js-motivation,
+tc-vibe-picker:defined > .no-js-card {
+  display: none !important;
+}
+
+/* ── Theme (tokens come from /website-commons/theme.js) ── */
+html, body {
+  background-color: var(--tc-bg);
+  color: var(--tc-text);
+}
+
+#tools-section, #games-section, #models-section {
+  background: var(--tc-section-tint, transparent), url(/website-commons/media/noise.svg), var(--tc-bg);
+  color: var(--tc-text);
+}
+
+#tools-section, #models-section {
+  --tc-section-tint: linear-gradient(to right, #e6e5ff, transparent);
+}
+
+#games-section {
+  --tc-section-tint: linear-gradient(to right, #ffe6f0, #e8f0fe, transparent);
+}
+
+:root[data-theme="dark"] #tools-section,
+:root[data-theme="dark"] #games-section,
+:root[data-theme="dark"] #models-section {
+  --tc-section-tint: linear-gradient(to right, rgba(204, 82, 255, 0.12), transparent);
+}
+
+#tools-section h2, #games-section h2, #models-section h2 {
+  color: var(--tc-text-strong);
+}
+
+:root[data-theme="light"] #footer,
+:root[data-theme="light"] #cookie-section {
+  background: var(--tc-bg-elevated);
+  color: var(--tc-text);
+}

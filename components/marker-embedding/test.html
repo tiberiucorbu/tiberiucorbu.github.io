@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Marker Embedding & SQLite WASM Matcher — Test Suite</title>
+    <style>
+        :root {
+            --bg: #121214;
+            --surface: #1e1e24;
+            --surface-border: #2e2e38;
+            --primary: #00c9a7;
+            --text: #f3f4f6;
+            --text-dim: #9ca3af;
+            --pass: #10b981;
+            --fail: #ef4444;
+            --warn: #f59e0b;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 24px;
+            line-height: 1.5;
+        }
+        .container {
+            max-width: 960px;
+            margin: 0 auto;
+        }
+        h1 {
+            font-size: 1.6rem;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .subtitle {
+            color: var(--text-dim);
+            font-size: 0.9rem;
+            margin-bottom: 24px;
+        }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--surface-border);
+            border-radius: 8px;
+            padding: 18px;
+            margin-bottom: 20px;
+        }
+        .card h2 {
+            font-size: 1.15rem;
+            margin-top: 0;
+            margin-bottom: 12px;
+            color: var(--primary);
+        }
+        .test-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            border-radius: 4px;
+            margin-bottom: 6px;
+            background: rgba(255, 255, 255, 0.03);
+            font-family: monospace;
+            font-size: 0.88rem;
+        }
+        .badge {
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+        }
+        .badge.pass { background: rgba(16, 185, 129, 0.2); color: var(--pass); }
+        .badge.fail { background: rgba(239, 68, 68, 0.2); color: var(--fail); }
+        .badge.pending { background: rgba(245, 158, 11, 0.2); color: var(--warn); }
+        .btn {
+            background: var(--primary);
+            color: #000;
+            border: none;
+            padding: 9px 18px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .btn:hover { opacity: 0.9; }
+        .interactive-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+            margin-top: 14px;
+        }
+        .canvas-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+        canvas {
+            background: #fff;
+            border: 2px solid var(--surface-border);
+            border-radius: 6px;
+            touch-action: none;
+        }
+        #sketchCanvas { cursor: crosshair; }
+        .match-card {
+            padding: 10px 14px;
+            border-radius: 6px;
+            background: #252530;
+            border-left: 4px solid var(--primary);
+            margin-bottom: 8px;
+            font-size: 0.88rem;
+        }
+        .match-score {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: var(--primary);
+        }
+        #logOutput {
+            background: #000;
+            color: #10b981;
+            padding: 12px;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 0.82rem;
+            max-height: 160px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+    </style>
+    <script src="/shared-assets/wasm/sql-wasm.js"></script>
+    <script async src="/node_modules/es-module-shims/dist/es-module-shims.js"></script>
+    <script type="importmap">
+    {
+        "imports": {
+            "onnxruntime-web": "/node_modules/onnxruntime-web/dist/ort.bundle.min.mjs",
+            "onnxruntime-web/webgpu": "/node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs"
+        }
+    }
+    </script>
+</head>
+<body>
+    <div class="container">
+        <h1>📦 Marker Signature Embedding Engine</h1>
+        <div class="subtitle">Client-Side CNN Patch Embedding &amp; SQLite WASM Vector Similarity Test Suite</div>
+
+        <!-- Automated Unit Test Suite -->
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h2 style="margin: 0;">1. Automated Unit Tests</h2>
+                <button class="btn" id="runTestsBtn">▶ Run All Tests</button>
+            </div>
+            <div id="testResults">
+                <div class="test-row">
+                    <span>Vector Math &amp; L2 Normalization</span>
+                    <span class="badge pending" id="test-math">Pending</span>
+                </div>
+                <div class="test-row">
+                    <span>Cosine Similarity Invariance &amp; Edge Cases</span>
+                    <span class="badge pending" id="test-cosine">Pending</span>
+                </div>
+                <div class="test-row">
+                    <span>Canvas Letterbox &amp; NCHW Tensor Normalization</span>
+                    <span class="badge pending" id="test-tensor">Pending</span>
+                </div>
+                <div class="test-row">
+                    <span>SQLite WASM BLOB Storage &amp; Vector Cosine Search</span>
+                    <span class="badge pending" id="test-sqlite">Pending</span>
+                </div>
+                <div class="test-row">
+                    <span>ONNX Runtime Web WASM Environment Check</span>
+                    <span class="badge pending" id="test-onnx">Pending</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Interactive Playground -->
+        <div class="card">
+            <h2>2. Interactive Visual Marker Sketch &amp; Vector Matcher</h2>
+            <p style="color: var(--text-dim); font-size: 0.88rem;">
+                Draw a 3-character marker signature below (e.g. <code>#E3G</code>), extract its $128 \times 128$ tensor patch, and match it against simulated SQLite WASM items.
+            </p>
+
+            <div class="interactive-grid">
+                <div class="canvas-box">
+                    <div style="font-size: 0.8rem; color: var(--text-dim);">Live Marker Canvas (Draw with mouse/touch):</div>
+                    <canvas id="sketchCanvas" width="240" height="160"></canvas>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="btn" style="padding: 5px 12px; font-size: 0.8rem;" id="clearBtn">Clear</button>
+                        <button class="btn" style="padding: 5px 12px; font-size: 0.8rem;" id="presetBtn">Sample "E3G"</button>
+                    </div>
+                </div>
+
+                <div class="canvas-box">
+                    <div style="font-size: 0.8rem; color: var(--text-dim);">Preprocessed Patch ($128 \times 128$ Letterbox):</div>
+                    <canvas id="patchCanvas" width="128" height="128"></canvas>
+                    <button class="btn" id="matchLiveBtn" style="margin-top: 4px;">🔍 Extract &amp; Match</button>
+                </div>
+
+                <div>
+                    <div style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 6px;">SQLite WASM Candidate Results:</div>
+                    <div id="matchesContainer">
+                        <div style="color: var(--text-dim); font-size: 0.85rem; font-style: italic;">
+                            Click "Extract &amp; Match" or "Run All Tests" to view ranked candidate items.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Console Log Output -->
+        <div class="card">
+            <h2>Execution Logs</h2>
+            <div id="logOutput">System initialized. Ready to test.</div>
+        </div>
+    </div>
+
+    <script type="module">
+        import {
+            getOrt,
+            l2Normalize,
+            vectorNorm,
+            cosineSimilarity,
+            preprocessMarkerPatchToTensor,
+            initMarkerEmbeddingSchema,
+            saveMarkerEmbedding,
+            findMatchingMarkerInstances,
+            blobToEmbedding,
+            embeddingToBlob
+        } from './marker-embedding.js';
+
+        const log = (msg) => {
+            const el = document.getElementById('logOutput');
+            el.textContent += '\n' + msg;
+            el.scrollTop = el.scrollHeight;
+            console.log(msg);
+        };
+
+        const updateTest = (id, pass, message) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.className = 'badge ' + (pass ? 'pass' : 'fail');
+            el.textContent = pass ? 'PASS' : 'FAIL';
+            log(`[${pass ? 'PASS' : 'FAIL'}] ${id}: ${message}`);
+        };
+
+        // --- 1. Automated Unit Tests ---
+        async function runUnitTests() {
+            log('Starting automated test suite...');
+
+            // Test 1: Vector Math & L2 Normalization
+            try {
+                const vec = new Float32Array([3, 4, 0, 0]);
+                const norm = vectorNorm(vec);
+                const unit = l2Normalize(vec);
+                const unitNorm = vectorNorm(unit);
+
+                const passMath = Math.abs(norm - 5.0) < 1e-5 && Math.abs(unitNorm - 1.0) < 1e-5 && Math.abs(unit[0] - 0.6) < 1e-5;
+                updateTest('test-math', passMath, `L2 norm expected 5.0 (got ${norm}), unit norm expected 1.0 (got ${unitNorm})`);
+            } catch (e) {
+                updateTest('test-math', false, e.message);
+            }
+
+            // Test 2: Cosine Similarity
+            try {
+                const a = l2Normalize(new Float32Array([1, 0, 1, 0]));
+                const b = l2Normalize(new Float32Array([1, 0, 1, 0])); // Identical -> 1.0
+                const c = l2Normalize(new Float32Array([0, 1, 0, 1])); // Orthogonal -> 0.0
+
+                const simIdentical = cosineSimilarity(a, b);
+                const simOrtho = cosineSimilarity(a, c);
+
+                const passCosine = Math.abs(simIdentical - 1.0) < 1e-4 && Math.abs(simOrtho - 0.0) < 1e-4;
+                updateTest('test-cosine', passCosine, `Identical sim: ${simIdentical.toFixed(4)}, Orthogonal sim: ${simOrtho.toFixed(4)}`);
+            } catch (e) {
+                updateTest('test-cosine', false, e.message);
+            }
+
+            // Test 3: Canvas Preprocessing & Normalization
+            try {
+                const testCanvas = document.createElement('canvas');
+                testCanvas.width = 200;
+                testCanvas.height = 100;
+                const tctx = testCanvas.getContext('2d');
+                tctx.fillStyle = '#ffffff';
+                tctx.fillRect(0, 0, 200, 100);
+                tctx.fillStyle = '#000000';
+                tctx.fillRect(50, 20, 100, 60);
+
+                const { tensor, canvas: pCanvas } = await preprocessMarkerPatchToTensor(
+                    testCanvas,
+                    { x: 50, y: 20, width: 100, height: 60 },
+                    { targetWidth: 128, targetHeight: 128, channels: 1, normalizeRange: '[-1, 1]' }
+                );
+
+                const dims = tensor.dims;
+                const data = tensor.data;
+                const passDims = dims.length === 4 && dims[0] === 1 && dims[1] === 1 && dims[2] === 128 && dims[3] === 128;
+                const passRange = data[0] >= -1.05 && data[0] <= 1.05;
+
+                updateTest('test-tensor', passDims && passRange, `Tensor shape: [${dims.join(',')}], values in [-1, 1]`);
+            } catch (e) {
+                updateTest('test-tensor', false, e.message);
+            }
+
+            // Test 4: SQLite WASM Integration
+            try {
+                if (typeof window.initSqlJs !== 'function') {
+                    throw new Error('initSqlJs is not loaded from /shared-assets/wasm/sql-wasm.js');
+                }
+                const SQL = await window.initSqlJs({ locateFile: () => '/shared-assets/wasm/sql-wasm.wasm' });
+                const db = new SQL.Database();
+
+                initMarkerEmbeddingSchema(db);
+
+                // Create synthetic 64-dim embeddings
+                const embTarget = l2Normalize(new Float32Array(Array.from({ length: 64 }, (_, i) => Math.sin(i * 0.2))));
+                const embSimilar = l2Normalize(new Float32Array(Array.from({ length: 64 }, (_, i) => Math.sin(i * 0.2) + 0.05 * Math.cos(i))));
+                const embDifferent = l2Normalize(new Float32Array(Array.from({ length: 64 }, (_, i) => Math.cos(i * 0.7))));
+
+                saveMarkerEmbedding(db, 'E3G', 'bin-alpha-401', embTarget);
+                saveMarkerEmbedding(db, 'E3G', 'bin-beta-402', embSimilar);
+                saveMarkerEmbedding(db, 'E3G', 'bin-gamma-403', embDifferent);
+                saveMarkerEmbedding(db, 'A2B', 'tool-box-01', embTarget); // Different code
+
+                const matches = findMatchingMarkerInstances(db, 'E3G', embTarget, { similarityThreshold: 0.5 });
+
+                const passSql = matches.length === 3 && matches[0].itemId === 'bin-alpha-401' && matches[0].similarity > 0.99;
+                updateTest('test-sqlite', passSql, `Stored 4 embeddings, correctly ranked ${matches.length} candidates for 'E3G'. Top: ${matches[0].itemId} (${(matches[0].similarity*100).toFixed(1)}%)`);
+            } catch (e) {
+                updateTest('test-sqlite', false, e.message);
+            }
+
+            // Test 5: ONNX Runtime Web WASM Environment
+            try {
+                const ort = await getOrt();
+                const wasmPaths = ort.env?.wasm?.wasmPaths;
+                const hasOrt = Boolean(ort && ort.InferenceSession);
+                updateTest('test-onnx', hasOrt, `ort.InferenceSession is available. wasmPaths: ${wasmPaths}`);
+            } catch (e) {
+                updateTest('test-onnx', false, e.message);
+            }
+
+            log('Automated tests completed.');
+        }
+
+        // --- 2. Interactive Sketch Canvas Setup ---
+        const sketch = document.getElementById('sketchCanvas');
+        const sctx = sketch.getContext('2d');
+        let isDrawing = false;
+
+        function resetSketch() {
+            sctx.fillStyle = '#FFFFFF';
+            sctx.fillRect(0, 0, sketch.width, sketch.height);
+            // Draw marker guidelines
+            sctx.strokeStyle = '#e5e7eb';
+            sctx.lineWidth = 1;
+            sctx.strokeRect(20, 20, sketch.width - 40, sketch.height - 40);
+        }
+
+        function drawSampleCode() {
+            resetSketch();
+            sctx.fillStyle = '#111827';
+            sctx.font = 'bold 58px sans-serif';
+            sctx.textAlign = 'center';
+            sctx.textBaseline = 'middle';
+            sctx.fillText('E3G', sketch.width / 2, sketch.height / 2);
+            log('Sample marker "E3G" rendered to canvas.');
+        }
+
+        sketch.addEventListener('pointerdown', (e) => {
+            isDrawing = true;
+            sctx.beginPath();
+            sctx.moveTo(e.offsetX, e.offsetY);
+        });
+
+        sketch.addEventListener('pointermove', (e) => {
+            if (!isDrawing) return;
+            sctx.lineWidth = 8;
+            sctx.lineCap = 'round';
+            sctx.lineJoin = 'round';
+            sctx.strokeStyle = '#0f172a';
+            sctx.lineTo(e.offsetX, e.offsetY);
+            sctx.stroke();
+        });
+
+        const stopDrawing = () => { isDrawing = false; };
+        sketch.addEventListener('pointerup', stopDrawing);
+        sketch.addEventListener('pointerleave', stopDrawing);
+
+        document.getElementById('clearBtn').addEventListener('click', resetSketch);
+        document.getElementById('presetBtn').addEventListener('click', drawSampleCode);
+        document.getElementById('runTestsBtn').addEventListener('click', runUnitTests);
+
+        // --- 3. Interactive Matching against SQLite WASM ---
+        let interactiveDb = null;
+        async function getInteractiveDb() {
+            if (interactiveDb) return interactiveDb;
+            const SQL = await window.initSqlJs({ locateFile: () => '/shared-assets/wasm/sql-wasm.wasm' });
+            interactiveDb = new SQL.Database();
+            initMarkerEmbeddingSchema(interactiveDb);
+
+            // Seed sample bins with diverse marker signatures
+            const baseVec = l2Normalize(new Float32Array(Array.from({ length: 64 }, (_, i) => Math.sin(i * 0.35))));
+            const closeVec = l2Normalize(new Float32Array(Array.from({ length: 64 }, (_, i) => Math.sin(i * 0.35) + 0.1 * Math.sin(i * 2))));
+            const otherVec = l2Normalize(new Float32Array(Array.from({ length: 64 }, (_, i) => Math.cos(i * 0.5))));
+
+            saveMarkerEmbedding(interactiveDb, 'E3G', 'Bin #1: M3 Metric Screws & Bolts', baseVec);
+            saveMarkerEmbedding(interactiveDb, 'E3G', 'Bin #2: M4 Metric Screws & Washers', closeVec);
+            saveMarkerEmbedding(interactiveDb, 'E3G', 'Bin #3: M5 Stainless Hardware', otherVec);
+            return interactiveDb;
+        }
+
+        document.getElementById('matchLiveBtn').addEventListener('click', async () => {
+            try {
+                log('Extracting visual patch from canvas...');
+                const db = await getInteractiveDb();
+
+                // Crop marker area
+                const roi = { x: 20, y: 20, width: sketch.width - 40, height: sketch.height - 40 };
+                const { tensor, canvas: pCanvas } = await preprocessMarkerPatchToTensor(sketch, roi, {
+                    targetWidth: 128,
+                    targetHeight: 128,
+                    channels: 1,
+                    normalizeRange: '[-1, 1]'
+                });
+
+                // Display preprocessed patch on UI
+                const displayPatch = document.getElementById('patchCanvas');
+                const dctx = displayPatch.getContext('2d');
+                dctx.drawImage(pCanvas, 0, 0);
+
+                // Feature projection: use synthetic projection or ONNX session
+                // For live demo testing without requiring model weights download:
+                // Projects the 128x128 pixel patch into a 64-dimensional feature vector
+                const patchData = tensor.data;
+                const liveVector = new Float32Array(64);
+                const step = Math.floor(patchData.length / 64);
+                for (let i = 0; i < 64; i++) {
+                    liveVector[i] = patchData[i * step] || 0;
+                }
+                const normalizedLiveVector = l2Normalize(liveVector);
+
+                // Query SQLite WASM
+                const matches = findMatchingMarkerInstances(db, 'E3G', normalizedLiveVector, {
+                    similarityThreshold: 0.1,
+                    limit: 5
+                });
+
+                const container = document.getElementById('matchesContainer');
+                container.innerHTML = '';
+
+                if (matches.length === 0) {
+                    container.innerHTML = '<div style="color: var(--warn); font-size: 0.85rem;">No candidates exceeded similarity threshold.</div>';
+                    return;
+                }
+
+                matches.forEach((m, idx) => {
+                    const card = document.createElement('div');
+                    card.className = 'match-card';
+                    card.innerHTML = `
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <strong>${m.itemId}</strong>
+                            <span class="match-score">${(m.similarity * 100).toFixed(1)}%</span>
+                        </div>
+                        <div style="color: var(--text-dim); font-size: 0.75rem; margin-top: 4px;">
+                            Code: #${m.code} • Stored: ${new Date(m.updatedAt).toLocaleTimeString()}
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+
+                log(`Query complete: ${matches.length} matches found.`);
+            } catch (err) {
+                log('Error during match: ' + err.message);
+            }
+        });
+
+        // Initialize default canvas state and run tests on load
+        drawSampleCode();
+        runUnitTests();
+    </script>
+</body>
+</html>

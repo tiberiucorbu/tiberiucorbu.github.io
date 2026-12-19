@@ -31,6 +31,7 @@
   <link rel="icon"
         href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐻</text></svg>">
   <meta name=theme-color content=#000000>
+  <script src="/website-commons/theme.js" type="module"></script>
   <script async src="/node_modules/es-module-shims/dist/es-module-shims.js"></script>
   <script type="importmap">
       {
@@ -56,7 +57,13 @@
 </head>
 
 <body>
+<noscript>
+  <div class="no-js-banner">
+    ⚡ JavaScript is disabled. All tools, educational games, 3D models, and resources are fully functional in static mode below.
+  </div>
+</noscript>
 <div id=snowflakes style="pointer-events: none; position: absolute; inset: 0; overflow: hidden"></div>
+<tc-theme-toggle style="position: fixed; top: 12px; right: 12px; z-index: 1000"></tc-theme-toggle>
 <tc-3d-scene id="main-section" role="section">
   <header id="header">
     <h1>TIBI.ROCKS</h1>
@@ -65,19 +72,17 @@
     <p>... the only page you'll <a href="https://www.twitch.tv/bobross" target="_blank">ever</a> need</p>
   </div>
   <div id="glyph"></div>
-  <div id="ricky" class="rick hidden">
-    <img id="rickyImg" width="498" height="373" src="website-commons/media/rick.gif"
-         alt="popular animated meme image"
-         loading="lazy">
-  </div>
-  <tc-motivation id="motivation"></tc-motivation>
+  <tc-motivation id="motivation">
+    <div class="no-js-motivation">
+      <p>"We don't make mistakes, just happy little accidents." — Bob Ross</p>
+    </div>
+  </tc-motivation>
 
 </tc-3d-scene>
 <section id="tools-section" style="
 
   /* ... */
-  background:
-    linear-gradient(to right, #e6e5ff, transparent),  url(/website-commons/media/noise.svg);
+  
     padding: 16px;
         ">
   <h2>Tools and Projects</h2>
@@ -86,85 +91,531 @@
                   summary="Convert files to base64 strings instantly."
                   rating="3"
                   badges='[{"keyword": "serverless"}, {"keyword": "unstyled"}]'
-                  action="/base64"></tc-tool-item>
+                  action="/base64">
+    <a href="/base64" class="no-js-card" style="background: #cc52ff;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Base64 Converter</span>
+        
+      </div>
+      <span class="no-js-summary">Convert files to base64 strings instantly.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔌 Serverless</span><span class="no-js-badge">💀 Ugly</span></div>
+      <div class="no-js-rating"><span>🛠️</span><span>Get Shit Done</span></div>
+    </a>
+    </tc-tool-item>
                   
+    <tc-tool-item title="AI Text Cleaner" color="#00C9A7"
+                  summary="Strip markdown, citations, invisible characters and extra whitespace from AI text."
+                  rating="3"
+                  badges='[{"keyword": "serverless"}]'
+                  action="/text-cleaner">
+    <a href="/text-cleaner" class="no-js-card" style="background: #00C9A7;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">AI Text Cleaner</span>
+      </div>
+      <span class="no-js-summary">Strip markdown, citations, invisible characters and extra whitespace from AI text.</span>
+    </a>
+    </tc-tool-item>
+
+    <tc-tool-item title="Dotspeak" color="#00C9A7"
+                  summary="Make talking stickers for OID pens: pick an emoji or picture, record a sound, print the sheet, get the .gme."
+                  rating="3"
+                  badges='[{"keyword": "new"}, {"keyword": "experimental"}, {"keyword": "serverless"}, {"keyword": "kids"}]'
+                  action="/dotspeak">
+    <a href="/dotspeak" class="no-js-card" style="background: #00C9A7;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Dotspeak</span>
+      </div>
+      <span class="no-js-summary">Make talking stickers for OID pens: pick an emoji or picture, record a sound, print the sheet, get the .gme.</span>
+    </a>
+    </tc-tool-item>
+
+    <tc-tool-item title="Picture Book" color="#FFB84D"
+                  summary="Illustrate a story page by page: stickers, cutouts, your pictures and formatted text. Export PDF or HTML."
+                  rating="3"
+                  badges='[{"keyword": "new"}, {"keyword": "experimental"}, {"keyword": "serverless"}, {"keyword": "kids"}]'
+                  action="/picture-book">
+    <a href="/picture-book" class="no-js-card" style="background: #FFB84D;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Picture Book</span>
+      </div>
+      <span class="no-js-summary">Illustrate a story page by page: stickers, cutouts, your pictures and formatted text. Export PDF or HTML.</span>
+    </a>
+    </tc-tool-item>
+
     <tc-tool-item title="Screen Recorder" color="#0ff"
                   summary="Record your screen with system and mic audio."
                   rating="4"
                   badges='[{"keyword": "alpha"}, {"keyword": "experimental"}, {"keyword": "serverless"}]'
-                  action="/screen-recorder" image="/screen-recorder/icon.svg"></tc-tool-item>
+                  action="/screen-recorder" image="/screen-recorder/icon.svg">
+    <a href="/screen-recorder" class="no-js-card" style="background: #0ff;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Screen Recorder</span>
+        <img src="/screen-recorder/icon.svg" alt="Screen Recorder" class="no-js-thumb" width="28" height="28">
+      </div>
+      <span class="no-js-summary">Record your screen with system and mic audio.</span>
+      <div class="no-js-badges"><span class="no-js-badge">α Alpha</span><span class="no-js-badge">🧪 Experimental</span><span class="no-js-badge">🔌 Serverless</span></div>
+      <div class="no-js-rating"><span>💎</span><span>Actually Useful</span></div>
+    </a>
+    </tc-tool-item>
                   
     <tc-tool-item title="Barcode Scanner" color="#72006a"
                   summary="Scan any barcode or QR code using your webcam."
                   rating="3"
                   badges='[{"keyword": "alpha"}, {"keyword": "experimental"}, {"keyword": "serverless"}]'
-                  action="/barcode" image="/barcode/icon.svg"></tc-tool-item>
+                  action="/barcode" image="/barcode/icon.svg">
+    <a href="/barcode" class="no-js-card" style="background: #72006a;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Barcode Scanner</span>
+        <img src="/barcode/icon.svg" alt="Barcode Scanner" class="no-js-thumb" width="28" height="28">
+      </div>
+      <span class="no-js-summary">Scan any barcode or QR code using your webcam.</span>
+      <div class="no-js-badges"><span class="no-js-badge">α Alpha</span><span class="no-js-badge">🧪 Experimental</span><span class="no-js-badge">🔌 Serverless</span></div>
+      <div class="no-js-rating"><span>🛠️</span><span>Get Shit Done</span></div>
+    </a>
+    </tc-tool-item>
     
     <tc-tool-item title="Rabbit Hole Remover" color="red" image="/website-commons/media/g1231-128.png"
                   summary="Browser extension to stop procrastinating."
                   rating="4"
                   badges='[{"keyword": "alpha"}, {"keyword": "serverless"}]'
-                  action="https://github.com/tiberiucorbu/rabbit-hole-remover-extension"></tc-tool-item>
+                  action="https://github.com/tiberiucorbu/rabbit-hole-remover-extension">
+    <a href="https://github.com/tiberiucorbu/rabbit-hole-remover-extension" class="no-js-card" style="background: red;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Rabbit Hole Remover</span>
+        <img src="/website-commons/media/g1231-128.png" alt="Rabbit Hole Remover" class="no-js-thumb" width="28" height="28">
+      </div>
+      <span class="no-js-summary">Browser extension to stop procrastinating.</span>
+      <div class="no-js-badges"><span class="no-js-badge">α Alpha</span><span class="no-js-badge">🔌 Serverless</span></div>
+      <div class="no-js-rating"><span>💎</span><span>Actually Useful</span></div>
+    </a>
+    </tc-tool-item>
                   
     <tc-tool-item title="STL Viewer" color="#568203"
                   summary="Quickly view 3D models (STL) in your browser."
                   rating="3"
                   badges='[{"keyword": "unstyled"}, {"keyword": "serverless"}]'
-                  action="/stl-viewer"></tc-tool-item>
+                  action="/stl-viewer">
+    <a href="/stl-viewer" class="no-js-card" style="background: #568203;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">STL Viewer</span>
+        
+      </div>
+      <span class="no-js-summary">Quickly view 3D models (STL) in your browser.</span>
+      <div class="no-js-badges"><span class="no-js-badge">💀 Ugly</span><span class="no-js-badge">🔌 Serverless</span></div>
+      <div class="no-js-rating"><span>🛠️</span><span>Get Shit Done</span></div>
+    </a>
+    </tc-tool-item>
                   
     <tc-tool-item title="Meal Planner" color="#FF6B35"
                   summary="Semantic recipe search and meal organization."
                   rating="5"
                   badges='[{"keyword": "AI"}, {"keyword": "serverless"}]'
-                  action="/meal-planner"></tc-tool-item>
+                  action="/meal-planner">
+    <a href="/meal-planner" class="no-js-card" style="background: #FF6B35;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Meal Planner</span>
+        
+      </div>
+      <span class="no-js-summary">Semantic recipe search and meal organization.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🤖 AI</span><span class="no-js-badge">🔌 Serverless</span></div>
+      <div class="no-js-rating"><span>🏆</span><span>Masterpiece of Chaos</span></div>
+    </a>
+    </tc-tool-item>
                   
     <tc-tool-item title="Expiry Scanner" color="#00C9A7"
                   summary="Scan food items to track expiration dates."
                   rating="4"
                   badges='[{"keyword": "experimental"}, {"keyword": "serverless"}]'
-                  action="/expiry-scanner"></tc-tool-item>
+                  action="/expiry-scanner">
+    <a href="/expiry-scanner" class="no-js-card" style="background: #00C9A7;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Expiry Scanner</span>
+        
+      </div>
+      <span class="no-js-summary">Scan food items to track expiration dates.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🧪 Experimental</span><span class="no-js-badge">🔌 Serverless</span></div>
+      <div class="no-js-rating"><span>💎</span><span>Actually Useful</span></div>
+    </a>
+    </tc-tool-item>
                   
     <tc-tool-item title="Doc Organizer" color="#6C63FF"
                   summary="Organize scanned documents with ease."
                   rating="4"
                   badges='[{"keyword": "experimental"}, {"keyword": "serverless"}]'
-                  action="/doc-organizer"></tc-tool-item>
+                  action="/doc-organizer">
+    <a href="/doc-organizer" class="no-js-card" style="background: #6C63FF;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Doc Organizer</span>
+        
+      </div>
+      <span class="no-js-summary">Organize scanned documents with ease.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🧪 Experimental</span><span class="no-js-badge">🔌 Serverless</span></div>
+      <div class="no-js-rating"><span>💎</span><span>Actually Useful</span></div>
+    </a>
+    </tc-tool-item>
                   
+    <tc-tool-item title="PDF Adjust &amp; Crop" color="#00897b"
+                  summary="Lossless PDF CropBox cropping, perspective deskew &amp; rotation."
+                  rating="4"
+                  badges='[{"keyword": "serverless"}]'
+                  action="/pdf-adjust">
+    <a href="/pdf-adjust" class="no-js-card" style="background: #00897b;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">PDF Adjust &amp; Crop</span>
+      </div>
+      <span class="no-js-summary">Lossless PDF CropBox cropping, perspective deskew &amp; rotation.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔌 Serverless</span></div>
+      <div class="no-js-rating"><span>💎</span><span>Actually Useful</span></div>
+    </a>
+    </tc-tool-item>
+
     <tc-tool-item title="Be More Agent" color="#1a1a2e"
                   summary="Your personal voice agent with a pluggable brain."
                   rating="5"
                   badges='[{"keyword": "AI"}, {"keyword": "experimental"}, {"keyword": "serverless"}]'
-                  action="/be-more-agent"></tc-tool-item>
+                  action="/be-more-agent">
+    <a href="/be-more-agent" class="no-js-card" style="background: #1a1a2e;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Be More Agent</span>
+        
+      </div>
+      <span class="no-js-summary">Your personal voice agent with a pluggable brain.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🤖 AI</span><span class="no-js-badge">🧪 Experimental</span><span class="no-js-badge">🔌 Serverless</span></div>
+      <div class="no-js-rating"><span>🏆</span><span>Masterpiece of Chaos</span></div>
+    </a>
+    </tc-tool-item>
                   
-    <tc-tool-item title="QR Sticker" color="#cc52ff"
-                  summary="Create and edit stickers with AI background removal."
+    <tc-tool-item title="QR Studio" color="#cc52ff"
+                  summary="Create scannable halftone photo QR codes and custom AI stickers."
                   rating="5"
                   badges='[{"keyword": "new"}, {"keyword": "AI"}, {"keyword": "serverless"}]'
-                  action="/qrcode-sticker" image="/barcode/icon.svg"></tc-tool-item>
+                  action="/qrcode-sticker" image="/barcode/icon.svg">
+    <a href="/qrcode-sticker" class="no-js-card" style="background: #cc52ff;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">QR Studio</span>
+        <img src="/barcode/icon.svg" alt="QR Studio" class="no-js-thumb" width="28" height="28">
+      </div>
+      <span class="no-js-summary">Create halftone photo QR codes and custom AI stickers.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🤖 AI</span><span class="no-js-badge">🔌 Serverless</span></div>
+      <div class="no-js-rating"><span>🏆</span><span>Masterpiece of Chaos</span></div>
+    </a>
+    </tc-tool-item>
                   
     <tc-tool-item title="Audio Pipe" color="#FFD700"
                   summary="Record and transcribe audio locally with AI."
                   rating="5"
                   badges='[{"keyword": "new"}, {"keyword": "AI"}, {"keyword": "serverless"}]'
-                  action="/audio-pipe"></tc-tool-item>
+                  action="/audio-pipe">
+    <a href="/audio-pipe" class="no-js-card" style="background: #FFD700;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Audio Pipe</span>
+        
+      </div>
+      <span class="no-js-summary">Record and transcribe audio locally with AI.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🤖 AI</span><span class="no-js-badge">🔌 Serverless</span></div>
+      <div class="no-js-rating"><span>🏆</span><span>Masterpiece of Chaos</span></div>
+    </a>
+    </tc-tool-item>
                   
-    <tc-tool-item title="Lamebook" color="#ff4b2b"
-                  summary="Personal people rating cards and observations."
+    <tc-tool-item title="Hoard" color="#ff4b2b"
+                  summary="Physical &amp; virtual inventory, binder/box tracker, QR labels, and #ID store for documents."
                   rating="5"
                   badges='[{"keyword": "new"}, {"keyword": "brain-fart"}, {"keyword": "serverless"}]'
-                  action="/lamebook"></tc-tool-item>
+                  action="/vibecheck">
+    <a href="/vibecheck" class="no-js-card" style="background: #ff4b2b;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Hoard</span>
+        
+      </div>
+      <span class="no-js-summary">Entity attribute &amp; metrics tracker for items, products and code modules.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🤯 Brain Fart</span><span class="no-js-badge">🔌 Serverless</span></div>
+      <div class="no-js-rating"><span>🏆</span><span>Masterpiece of Chaos</span></div>
+    </a>
+    </tc-tool-item>
+                  
+    <tc-tool-item title="Shatziline" color="#0046AA"
+                  summary="Encrypted P2P pipe: video, audio, files & ephemeral chat."
+                  rating="5"
+                  badges='[{"keyword": "new"}, {"keyword": "experimental"}, {"keyword": "serverless"}]'
+                  action="/schatzilein">
+    <a href="/schatzilein" class="no-js-card" style="background: #0046AA;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Shatziline</span>
+        
+      </div>
+      <span class="no-js-summary">Encrypted P2P pipe: video, audio, files & ephemeral chat.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🧪 Experimental</span><span class="no-js-badge">🔌 Serverless</span></div>
+      <div class="no-js-rating"><span>🏆</span><span>Masterpiece of Chaos</span></div>
+    </a>
+    </tc-tool-item>
+  </tc-grid>
+</section>
+
+<section id="games-section" style="
+  
+    padding: 16px;
+        ">
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+    <h2 style="margin: 0;">Preschool & Educational Kids Games</h2>
+    <tc-voice-selector lang="de"></tc-voice-selector>
+  </div>
+  <tc-grid column-width="200px">
+    <tc-tool-item title="Vorschul-Held" color="#4E54C8"
+                  summary="Deutsches Kindergarten- & Erhebungs-Training: Regel-Wechsler (DCCS), Verkehrte Welt, Satz-Reise & Bildergeschichten."
+                  rating="5"
+                  badges='[{"keyword": "new"}, {"keyword": "kids"}, {"keyword": "offline"}]'
+                  action="/vorschule" image="/vorschule/icon.svg">
+    <a href="/vorschule" class="no-js-card" style="background: #4E54C8;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Vorschul-Held</span>
+        <img src="/vorschule/icon.svg" alt="Vorschul-Held" class="no-js-thumb" width="28" height="28">
+      </div>
+      <span class="no-js-summary">Deutsches Kindergarten- & Erhebungs-Training: Regel-Wechsler (DCCS), Verkehrte Welt, Satz-Reise & Bildergeschichten.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🎈 Preschool & Kids</span><span class="no-js-badge">💾 Offline</span></div>
+      <div class="no-js-rating"><span>🏆</span><span>Masterpiece of Chaos</span></div>
+    </a>
+    </tc-tool-item>
+
+    <tc-tool-item title="Preschool Games" color="#FF914D"
+                  summary="Educational playground: counting balloons, shapes & colors, animal safari, rainbow xylophone & finger paint."
+                  rating="5"
+                  badges='[{"keyword": "new"}, {"keyword": "kids"}, {"keyword": "serverless"}, {"keyword": "offline"}]'
+                  action="/preschool-games" image="/preschool-games/icon.svg">
+    <a href="/preschool-games" class="no-js-card" style="background: #FF914D;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Preschool Games</span>
+        <img src="/preschool-games/icon.svg" alt="Preschool Games" class="no-js-thumb" width="28" height="28">
+      </div>
+      <span class="no-js-summary">Educational playground: counting balloons, shapes & colors, animal safari, rainbow xylophone & finger paint.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🎈 Preschool & Kids</span><span class="no-js-badge">🔌 Serverless</span><span class="no-js-badge">💾 Offline</span></div>
+      <div class="no-js-rating"><span>🏆</span><span>Masterpiece of Chaos</span></div>
+    </a>
+    </tc-tool-item>
+
+    <tc-tool-item title="Buchstaben Spiel" color="#5C6BC0"
+                  summary="German alphabet typing and bubble pop game with audio speech and a friendly squirrel."
+                  rating="4"
+                  badges='[{"keyword": "kids"}, {"keyword": "game"}, {"keyword": "offline"}]'
+                  action="/buchstaben-spiel">
+    <a href="/buchstaben-spiel" class="no-js-card" style="background: #5C6BC0;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Buchstaben Spiel</span>
+        
+      </div>
+      <span class="no-js-summary">German alphabet typing and bubble pop game with audio speech and a friendly squirrel.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🎈 Preschool & Kids</span><span class="no-js-badge">🎮 Game</span><span class="no-js-badge">💾 Offline</span></div>
+      <div class="no-js-rating"><span>💎</span><span>Actually Useful</span></div>
+    </a>
+    </tc-tool-item>
+
+    <tc-tool-item title="Regel-Wechsler (DCCS)" color="#F59E0B"
+                  summary="Kognitive Flexibilität nach Dr. Zelazo: Trainiere das Umschalten von Farb- auf Form-Regeln."
+                  rating="4"
+                  badges='[{"keyword": "new"}, {"keyword": "kids"}, {"keyword": "offline"}]'
+                  action="/vorschule/dccs">
+    <a href="/vorschule/dccs" class="no-js-card" style="background: #F59E0B;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Regel-Wechsler (DCCS)</span>
+        
+      </div>
+      <span class="no-js-summary">Kognitive Flexibilität nach Dr. Zelazo: Trainiere das Umschalten von Farb- auf Form-Regeln.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🎈 Preschool & Kids</span><span class="no-js-badge">💾 Offline</span></div>
+      <div class="no-js-rating"><span>💎</span><span>Actually Useful</span></div>
+    </a>
+    </tc-tool-item>
+
+    <tc-tool-item title="Satz-Reise (Sprachstand)" color="#10B981"
+                  summary="Sprachstandserhebung & Satzgedächtnis: Sätze anhören und mit Kärtchen nachbauen."
+                  rating="4"
+                  badges='[{"keyword": "new"}, {"keyword": "kids"}, {"keyword": "offline"}]'
+                  action="/vorschule/sentence">
+    <a href="/vorschule/sentence" class="no-js-card" style="background: #10B981;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Satz-Reise (Sprachstand)</span>
+        
+      </div>
+      <span class="no-js-summary">Sprachstandserhebung & Satzgedächtnis: Sätze anhören und mit Kärtchen nachbauen.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🎈 Preschool & Kids</span><span class="no-js-badge">💾 Offline</span></div>
+      <div class="no-js-rating"><span>💎</span><span>Actually Useful</span></div>
+    </a>
+    </tc-tool-item>
+
+    <tc-tool-item title="Verkehrte Welt" color="#EF4444"
+                  summary="Impulskontrolle & Stopp-Signal: Reagiere auf das Gegenteil und stoppe beim Blitz."
+                  rating="4"
+                  badges='[{"keyword": "new"}, {"keyword": "kids"}, {"keyword": "offline"}]'
+                  action="/vorschule/stroop">
+    <a href="/vorschule/stroop" class="no-js-card" style="background: #EF4444;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Verkehrte Welt</span>
+        
+      </div>
+      <span class="no-js-summary">Impulskontrolle & Stopp-Signal: Reagiere auf das Gegenteil und stoppe beim Blitz.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🎈 Preschool & Kids</span><span class="no-js-badge">💾 Offline</span></div>
+      <div class="no-js-rating"><span>💎</span><span>Actually Useful</span></div>
+    </a>
+    </tc-tool-item>
+
+    <tc-tool-item title="Bilder-Geschichte" color="#8B5CF6"
+                  summary="Handlungsplanung & Logik: Bringe Alltagsabläufe in die chronologische Reihenfolge."
+                  rating="4"
+                  badges='[{"keyword": "new"}, {"keyword": "kids"}, {"keyword": "offline"}]'
+                  action="/vorschule/story">
+    <a href="/vorschule/story" class="no-js-card" style="background: #8B5CF6;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Bilder-Geschichte</span>
+        
+      </div>
+      <span class="no-js-summary">Handlungsplanung & Logik: Bringe Alltagsabläufe in die chronologische Reihenfolge.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🎈 Preschool & Kids</span><span class="no-js-badge">💾 Offline</span></div>
+      <div class="no-js-rating"><span>💎</span><span>Actually Useful</span></div>
+    </a>
+    </tc-tool-item>
+
+    <tc-tool-item title="Balloon Pop 1-10" color="#FF4757"
+                  summary="Count numbers 1 to 10 by popping floating balloons with voice feedback and confetti."
+                  rating="4"
+                  badges='[{"keyword": "new"}, {"keyword": "kids"}, {"keyword": "offline"}]'
+                  action="/preschool-games/balloons">
+    <a href="/preschool-games/balloons" class="no-js-card" style="background: #FF4757;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Balloon Pop 1-10</span>
+        
+      </div>
+      <span class="no-js-summary">Count numbers 1 to 10 by popping floating balloons with voice feedback and confetti.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🎈 Preschool & Kids</span><span class="no-js-badge">💾 Offline</span></div>
+      <div class="no-js-rating"><span>💎</span><span>Actually Useful</span></div>
+    </a>
+    </tc-tool-item>
+
+    <tc-tool-item title="Wort-Entdecker" color="#9B59B6"
+                  summary="Wortschatz-Entdecker & Quiz: Schule, Kindergarten, Urlaub & Ferien mit Sprachausgabe und Begriffserklärungen."
+                  rating="5"
+                  badges='[{"keyword": "new"}, {"keyword": "kids"}, {"keyword": "offline"}]'
+                  action="/preschool-games/words">
+    <a href="/preschool-games/words" class="no-js-card" style="background: #9B59B6;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Wort-Entdecker</span>
+        
+      </div>
+      <span class="no-js-summary">Wortschatz-Entdecker & Quiz: Schule, Kindergarten, Urlaub & Ferien mit Sprachausgabe und Begriffserklärungen.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🎈 Preschool & Kids</span><span class="no-js-badge">💾 Offline</span></div>
+      <div class="no-js-rating"><span>🏆</span><span>Masterpiece of Chaos</span></div>
+    </a>
+    </tc-tool-item>
+  </tc-grid>
+
+  <h2 style="margin-top: 32px;">Arcade & Web Games</h2>
+  <tc-grid column-width="200px">
+    <tc-tool-item title="Board Game Configurator" color="#00C9A7"
+                  summary="Configurable 2D SVG board game engine for Hex & Square games with dice, tokens, cards, and turn effects."
+                  rating="4"
+                  badges='[{"keyword": "new"}, {"keyword": "game"}, {"keyword": "serverless"}, {"keyword": "offline"}]'
+                  action="/board-game">
+    <a href="/board-game" class="no-js-card" style="background: #00C9A7;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Board Game Configurator</span>
+      </div>
+      <span class="no-js-summary">Configurable 2D SVG board game engine for Hex & Square games with dice, tokens, cards, and turn effects.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🎮 Game</span><span class="no-js-badge">🔌 Serverless</span><span class="no-js-badge">💾 Offline</span></div>
+      <div class="no-js-rating"><span>💎</span><span>Actually Useful</span></div>
+    </a>
+    </tc-tool-item>
+
+    <tc-tool-item title="Botley 2.0" color="#00C9A7"
+                  summary="Program a two-wheeled robot with a remote and collect the blocks."
+                  badges='[{"keyword": "new"}, {"keyword": "game"}, {"keyword": "serverless"}]'
+                  action="/botley">
+    <a href="/botley" class="no-js-card" style="background: #00C9A7;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Botley 2.0</span>
+        
+      </div>
+      <span class="no-js-summary">Program a two-wheeled robot with a remote and collect the blocks.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🎮 Game</span><span class="no-js-badge">🔌 Serverless</span></div>
+      
+    </a>
+    </tc-tool-item>
 
     <tc-tool-item title="Water Blob" color="#00ffef"
                   summary="Endless 3D game: spray droplets at incoming fire."
                   rating="4"
                   badges='[{"keyword": "new"}, {"keyword": "game"}, {"keyword": "serverless"}]'
-                  action="/water-blob"></tc-tool-item>
+                  action="/water-blob">
+    <a href="/water-blob" class="no-js-card" style="background: #00ffef;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Water Blob</span>
+        
+      </div>
+      <span class="no-js-summary">Endless 3D game: spray droplets at incoming fire.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🎮 Game</span><span class="no-js-badge">🔌 Serverless</span></div>
+      <div class="no-js-rating"><span>💎</span><span>Actually Useful</span></div>
+    </a>
+    </tc-tool-item>
 
     <tc-tool-item title="Lasers and Atoms" color="#5ad1ff"
                   summary="Quantum optics puzzle: route beams through atoms to ignite fusion."
                   rating="4"
                   badges='[{"keyword": "new"}, {"keyword": "game"}, {"keyword": "experimental"}, {"keyword": "serverless"}]'
-                  action="/lasers-and-atoms"></tc-tool-item>
+                  action="/lasers-and-atoms">
+    <a href="/lasers-and-atoms" class="no-js-card" style="background: #5ad1ff;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Lasers and Atoms</span>
+        
+      </div>
+      <span class="no-js-summary">Quantum optics puzzle: route beams through atoms to ignite fusion.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🎮 Game</span><span class="no-js-badge">🧪 Experimental</span><span class="no-js-badge">🔌 Serverless</span></div>
+      <div class="no-js-rating"><span>💎</span><span>Actually Useful</span></div>
+    </a>
+    </tc-tool-item>
+
+    <tc-tool-item title="3D Dino" color="#32CD32"
+                  summary="Infinite jumping dinosaur clone in 3D perspective."
+                  rating="4"
+                  badges='[{"keyword": "new"}, {"keyword": "game"}, {"keyword": "serverless"}, {"keyword": "offline"}]'
+                  action="/dino3d">
+    <a href="/dino3d" class="no-js-card" style="background: #32CD32;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">3D Dino</span>
+        
+      </div>
+      <span class="no-js-summary">Infinite jumping dinosaur clone in 3D perspective.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🎮 Game</span><span class="no-js-badge">🔌 Serverless</span><span class="no-js-badge">💾 Offline</span></div>
+      <div class="no-js-rating"><span>💎</span><span>Actually Useful</span></div>
+    </a>
+    </tc-tool-item>
+
+    <tc-tool-item title="Dino Thief" color="#FFB300"
+                  summary="Two players, one screen: smash your button when the dino dives at you, or lose a coin."
+                  rating="4"
+                  badges='[{"keyword": "new"}, {"keyword": "game"}, {"keyword": "2 players"}, {"keyword": "serverless"}, {"keyword": "offline"}]'
+                  action="/dino-thief">
+    <a href="/dino-thief" class="no-js-card" style="background: #FFB300;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Dino Thief</span>
+        
+      </div>
+      <span class="no-js-summary">Two players, one screen: smash your button when the dino dives at you, or lose a coin.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🎮 Game</span><span class="no-js-badge">👥 2 Players</span><span class="no-js-badge">🔌 Serverless</span><span class="no-js-badge">💾 Offline</span></div>
+      <div class="no-js-rating"><span>💎</span><span>Actually Useful</span></div>
+    </a>
+    </tc-tool-item>
+
+    <tc-tool-item title="Unicorn Clicker" color="#cc52ff"
+                  summary="Magical idle clicker: click the unicorn to harvest horns and build a Nyan Cat empire."
+                  rating="4"
+                  badges='[{"keyword": "new"}, {"keyword": "game"}, {"keyword": "serverless"}, {"keyword": "offline"}]'
+                  action="/uni-clicker" image="/website-commons/media/unicorn.svg">
+    <a href="/uni-clicker" class="no-js-card" style="background: #cc52ff;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Unicorn Clicker</span>
+        <img src="/website-commons/media/unicorn.svg" alt="Unicorn Clicker" class="no-js-thumb" width="28" height="28">
+      </div>
+      <span class="no-js-summary">Magical idle clicker: click the unicorn to harvest horns and build a Nyan Cat empire.</span>
+      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🎮 Game</span><span class="no-js-badge">🔌 Serverless</span><span class="no-js-badge">💾 Offline</span></div>
+      <div class="no-js-rating"><span>💎</span><span>Actually Useful</span></div>
+    </a>
+    </tc-tool-item>
   </tc-grid>
 
   <style>
@@ -226,6 +677,8 @@
         <h4>Technical Specs</h4>
         <div class="legend-items">
             <div class="legend-item"><span class="legend-icon">🔥</span> New</div>
+            <div class="legend-item"><span class="legend-icon">🎈</span> Preschool & Kids</div>
+            <div class="legend-item"><span class="legend-icon">🎮</span> Game</div>
             <div class="legend-item"><span class="legend-icon">α</span> Alpha</div>
             <div class="legend-item"><span class="legend-icon">🧪</span> Experimental</div>
             <div class="legend-item"><span class="legend-icon">🔌</span> Serverless</div>
@@ -242,51 +695,127 @@
 <section id="models-section" style="
 
   /* ... */
-  background:
-    linear-gradient(to right, #e6e5ff, transparent),  url(/website-commons/media/noise.svg);
+  
     padding: 16px;
         ">
   <h2>Raw Models</h2>
   <tc-grid column-width="200px">
-    <tc-scad-model title="Drone Frame" src="/scad-models/parametric_drone_frame.scad" color="#1a1a2e"></tc-scad-model>
-    <tc-scad-model title="Fan Servo Holder" src="/scad-models/fan_servo_holder.scad" color="#72006a"></tc-scad-model>
-    <tc-scad-model title="Battery Holder" src="/scad-models/2x1330_battery_holder.scad" color="#568203"></tc-scad-model>
-    <tc-scad-model title="Charge Dock" src="/scad-models/suunto-9-pro-charge-dock.scad" color="#FF6B35"></tc-scad-model>
-    <tc-scad-model title="Tumbler Bracket" src="/scad-models/thumbler_bracket.scad" color="#00C9A7"></tc-scad-model>
+    <tc-scad-model title="Drone Frame" src="/scad-models/parametric_drone_frame.scad" color="#1a1a2e">
+    <a href="/scad-models/parametric_drone_frame.scad" class="no-js-card" style="background: #1a1a2e;" download>
+      <span class="no-js-title">Drone Frame</span>
+      <span class="no-js-summary">OpenSCAD 3D Model (.scad)</span>
+      <div class="no-js-badges">
+        <span class="no-js-badge">📥 Download .scad</span>
+      </div>
+    </a>
+    </tc-scad-model>
+    <tc-scad-model title="Fan Servo Holder" src="/scad-models/fan_servo_holder.scad" color="#72006a">
+    <a href="/scad-models/fan_servo_holder.scad" class="no-js-card" style="background: #72006a;" download>
+      <span class="no-js-title">Fan Servo Holder</span>
+      <span class="no-js-summary">OpenSCAD 3D Model (.scad)</span>
+      <div class="no-js-badges">
+        <span class="no-js-badge">📥 Download .scad</span>
+      </div>
+    </a>
+    </tc-scad-model>
+    <tc-scad-model title="Battery Holder" src="/scad-models/2x1330_battery_holder.scad" color="#568203">
+    <a href="/scad-models/2x1330_battery_holder.scad" class="no-js-card" style="background: #568203;" download>
+      <span class="no-js-title">Battery Holder</span>
+      <span class="no-js-summary">OpenSCAD 3D Model (.scad)</span>
+      <div class="no-js-badges">
+        <span class="no-js-badge">📥 Download .scad</span>
+      </div>
+    </a>
+    </tc-scad-model>
+    <tc-scad-model title="Charge Dock" src="/scad-models/suunto-9-pro-charge-dock.scad" color="#FF6B35">
+    <a href="/scad-models/suunto-9-pro-charge-dock.scad" class="no-js-card" style="background: #FF6B35;" download>
+      <span class="no-js-title">Charge Dock</span>
+      <span class="no-js-summary">OpenSCAD 3D Model (.scad)</span>
+      <div class="no-js-badges">
+        <span class="no-js-badge">📥 Download .scad</span>
+      </div>
+    </a>
+    </tc-scad-model>
+    <tc-scad-model title="Tumbler Bracket" src="/scad-models/thumbler_bracket.scad" color="#00C9A7">
+    <a href="/scad-models/thumbler_bracket.scad" class="no-js-card" style="background: #00C9A7;" download>
+      <span class="no-js-title">Tumbler Bracket</span>
+      <span class="no-js-summary">OpenSCAD 3D Model (.scad)</span>
+      <div class="no-js-badges">
+        <span class="no-js-badge">📥 Download .scad</span>
+      </div>
+    </a>
+    </tc-scad-model>
   </tc-grid>
 </section>
 <section id="music-section" style="background: #ffc107">
   <h3 class="vibration">VIBES</h3>
-  <tc-vibe-picker></tc-vibe-picker>
+  <tc-vibe-picker>
+    <div class="no-js-card" style="background: rgba(0,0,0,0.25); padding: 12px; border-radius: 8px; margin: 0 auto 16px auto; max-width: 480px; text-align: center;">
+      <span class="no-js-title" style="font-size: 1em;">📻 Select a radio / music stream below</span>
+    </div>
+  </tc-vibe-picker>
   <marquee>
     <div style="display: flex; flex-flow: row nowrap; gap: 16px; padding: 0 16px;">
-      <tc-tool-item title="Radio Paradise" color="#cc52ff" action="https://radioparadise.com/player/slideshow"></tc-tool-item>
-      <tc-tool-item title="nicecream.fm" color="#0ff" action="https://nicecream.fm"
-                    image="/website-commons/media/nicecream-fm.png"></tc-tool-item>
-      <tc-tool-item title="FluxFM" color="#f0f" action="https://www.fluxfm.de/"></tc-tool-item>
+      <tc-tool-item title="Radio Paradise" color="#cc52ff" action="https://radioparadise.com/player/slideshow">
+    <a href="https://radioparadise.com/player/slideshow" class="no-js-card" style="background: #cc52ff;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">Radio Paradise</span>
+        
+      </div>
+      
+      
+      
+    </a>
+    </tc-tool-item>
+      <tc-tool-item title="nicecream.fm" color="#0ff" action="https://nicecream.fm">
+    <a href="https://nicecream.fm" class="no-js-card" style="background: #0ff;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">nicecream.fm</span>
+      </div>
+      
+      
+      
+    </a>
+    </tc-tool-item>
+      <tc-tool-item title="FluxFM" color="#f0f" action="https://www.fluxfm.de/">
+    <a href="https://www.fluxfm.de/" class="no-js-card" style="background: #f0f;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <span class="no-js-title">FluxFM</span>
+        
+      </div>
+      
+      
+      
+    </a>
+    </tc-tool-item>
     </div>
   </marquee>
 </section>
 <footer id="cookie-section">
   <tc-cookie></tc-cookie>
   <center>💻 🧔🤸‍♂️🚵‍♀️🏂</center>
-  <center style="margin-top: 8px; font-size: 12px; gap: 16px; display: flex; justify-content: center;"><a href="/privacy.html" style="color: #666; text-decoration: none;">Privacy Policy</a> <a href="/impressum.html" style="color: #666; text-decoration: none;">Impressum</a></center>
+  <center style="margin-top: 8px; font-size: 12px; gap: 16px; display: flex; justify-content: center;"><a href="/privacy.html" style="color: #666; text-decoration: none;">Privacy Policy</a> <a href="/impressum.html" style="color: #666; text-decoration: none;">Impressum</a> <a href="/licenses.html" style="color: #666; text-decoration: none;">Licenses</a></center>
 </footer>
 <script src="/index.js" type="module"></script>
 
 <tc-options-dialog></tc-options-dialog>
-<tc-wasmir></tc-wasmir>
 
 
   <tc-hammer-time></tc-hammer-time>
   <script>
+    // Service Worker disabled: unregister all workers and purge caches
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').then((reg) => {
-          console.log('[PWA] Service Worker registered with scope:', reg.scope);
-        }).catch((err) => {
-          console.warn('[PWA] Service Worker registration failed:', err);
-        });
+      navigator.serviceWorker.getRegistrations().then((registrations) => {
+        for (const registration of registrations) {
+          registration.unregister();
+        }
+      });
+    }
+    if ('caches' in window) {
+      caches.keys().then((keys) => {
+        for (const key of keys) {
+          caches.delete(key);
+        }
       });
     }
   </script>

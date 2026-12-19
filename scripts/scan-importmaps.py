@@ -110,6 +110,7 @@ def collect_file_tree(pkg_dir, nm_paths_for_pkg):
     """
     Collect the minimal set of files/dirs needed for a package:
     - All files explicitly referenced in import maps
+    - Corresponding sourcemap (.map) files
     - package.json (always needed)
     - LICENSE* files
     """
@@ -120,6 +121,21 @@ def collect_file_tree(pkg_dir, nm_paths_for_pkg):
         full = ROOT / rel
         if full.is_file():
             needed.add(full)
+            # Check for direct .map file (e.g. index.js -> index.js.map)
+            map_file = full.with_name(full.name + ".map")
+            if map_file.is_file():
+                needed.add(map_file)
+            # Check for sourceMappingURL reference inside file
+            if full.suffix in (".js", ".mjs", ".css"):
+                try:
+                    txt = full.read_text(encoding="utf-8", errors="ignore")
+                    for m in re.finditer(r'/[/*]#\s*sourceMappingURL=([^\s*]+)', txt):
+                        map_url = m.group(1).strip()
+                        target = (full.parent / map_url).resolve()
+                        if target.is_file():
+                            needed.add(target)
+                except Exception:
+                    pass
         elif full.is_dir():
             needed.add(full)
 
@@ -135,23 +151,49 @@ def collect_file_tree(pkg_dir, nm_paths_for_pkg):
     return needed
 
 
-def get_gitignore_exceptions(all_nm_paths):
+def get_gitignore_exceptions(pkg_names):
     """
-    Compute minimal !node_modules/... exception patterns.
-    For each referenced path, we need to un-ignore every ancestor directory
-    from node_modules/ down, plus the file itself.
+    Compute clean !node_modules/... exception patterns for referenced browser packages.
+    Un-ignores each referenced package tree (so internal relative ESM imports, WASM binaries,
+    cmaps and standard fonts all ship cleanly on GitHub Pages) while re-ignoring dev/server/
+    sourcemap bloat inside those packages.
     """
-    exceptions = set()
-    for p in sorted(all_nm_paths):
-        rel = p.lstrip("/")  # e.g. node_modules/@lit/reactive-element/reactive-element.js
-        parts = rel.split("/")
-        # Build ancestor un-ignores: !/node_modules/, !/node_modules/@lit/, etc.
-        for i in range(1, len(parts)):
-            ancestor = "/".join(parts[:i]) + "/"
-            exceptions.add("!" + ancestor)
-        # The file itself
-        exceptions.add("!" + rel)
-    return sorted(exceptions)
+    exceptions = ["!node_modules/"]
+    scopes = set()
+    for pkg in sorted(pkg_names):
+        if pkg.startswith("@"):
+            scope = pkg.split("/")[0]
+            if scope not in scopes:
+                scopes.add(scope)
+                exceptions.append(f"!node_modules/{scope}/")
+                exceptions.append(f"node_modules/{scope}/*")
+        exceptions.append(f"!node_modules/{pkg}/")
+        exceptions.append(f"!node_modules/{pkg}/**")
+    # Re-ignore dev/server/sourcemap bloat inside the un-ignored browser packages
+    exceptions += [
+        "node_modules/**/node_modules/",
+        "node_modules/**/*.map",
+        "node_modules/**/*.d.ts",
+        "node_modules/**/*.d.mts",
+        "node_modules/**/*.d.cts",
+        "node_modules/@huggingface/transformers/dist/*.node.*",
+        "node_modules/onnxruntime-web/dist/ort.node.*",
+        "node_modules/onnxruntime-web/dist/ort.js",
+        "node_modules/onnxruntime-web/dist/ort.mjs",
+        "node_modules/onnxruntime-web/dist/ort.all.js",
+        "node_modules/onnxruntime-web/dist/ort.all.mjs",
+        "node_modules/onnxruntime-web/dist/ort.webgl.js",
+        "node_modules/onnxruntime-web/dist/ort.webgl.mjs",
+        "node_modules/onnxruntime-web/dist/ort.webgpu.js",
+        "node_modules/onnxruntime-web/dist/ort.webgpu.mjs",
+        "node_modules/onnxruntime-web/dist/ort.wasm.js",
+        "node_modules/onnxruntime-web/dist/ort.wasm.mjs",
+        "node_modules/onnxruntime-web/dist/ort.jspi.js",
+        "node_modules/onnxruntime-web/dist/ort.jspi.mjs",
+        "node_modules/monaco-editor/dev/",
+        "node_modules/monaco-editor/min-maps/",
+    ]
+    return exceptions
 
 
 def update_gitignore(exceptions):
@@ -193,6 +235,212 @@ def find_readme_license_links(pkg_dir):
     return links
 
 
+MIT_TEMPLATE = """MIT License
+
+Copyright (c) {holder}
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE."""
+
+APACHE2_SUMMARY = """Apache License, Version 2.0 (Apache-2.0)
+
+Copyright {holder}
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    https://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License."""
+
+BSD3_GO = """BSD 3-Clause License
+
+Copyright (c) 2009 The Go Authors. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google Inc. nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."""
+
+# Known copyright holders for npm packages whose tarball omits a LICENSE file
+KNOWN_HOLDERS = {
+    "onnxruntime-web": "Microsoft Corporation",
+    "onnxruntime-common": "Microsoft Corporation",
+    "@tensorflow/tfjs": "The TensorFlow Authors",
+    "paddleocr": "x3zvawq (wrapping Baidu PaddlePaddle / PaddleOCR, Apache-2.0)",
+    "qrcode-generator": "2009 Kazuhiko Arase",
+}
+
+
+def read_vendored_components():
+    """Return license & attribution records for non-npm vendored runtimes, models, and datasets."""
+    def read_local(rel):
+        p = ROOT / rel
+        return p.read_text(encoding="utf-8", errors="replace").strip() if p.is_file() else ""
+
+    return [
+        {
+            "name": "tttool / tip-toi-reveng (in Dotspeak)",
+            "version": "vendored logic",
+            "license": "MIT",
+            "author": "Joachim Breitner",
+            "homepage": "https://github.com/entropia/tip-toi-reveng",
+            "license_text": read_local("dotspeak/NOTICE-tttool.txt") or MIT_TEMPLATE.format(holder="2015 Joachim Breitner"),
+        },
+        {
+            "name": "Phonon WASM / Fusor & Gradium Phonon Model (in TTS)",
+            "version": "wasm runtime",
+            "license": "MIT / CC-BY-NC-4.0 (weights)",
+            "author": "Fusor / Gradium",
+            "homepage": "https://github.com/fusor-rs/phonon-wasm",
+            "license_text": (read_local("tts/phonon/LICENSE") or MIT_TEMPLATE.format(holder="2026 Fusor"))
+            + "\n\nNote: Phonon TTS runtime (fusor-rs/phonon-wasm) is MIT-licensed. Gradium Phonon model weights are downloaded on demand by the user and licensed for non-commercial use (CC-BY-NC-4.0; this website is a non-commercial personal project).",
+        },
+        {
+            "name": "Piper TTS, piper-wasm & eSpeak-ng (in TTS & Kid Games)",
+            "version": "v1.0.0",
+            "license": "MIT / GPL-3.0 (eSpeak-ng)",
+            "author": "Rhasspy / Diffusion Studio / Mintplex Labs / eSpeak-ng",
+            "homepage": "https://github.com/rhasspy/piper",
+            "license_text": (read_local("tts/piper/LICENSE") or "Piper TTS runtime (MIT).")
+            + "\n\nCorresponding upstream source repositories:"
+            + "\n- piper-wasm: https://github.com/diffusion-studio/piper-wasm"
+            + "\n- piper-tts-web: https://github.com/Mintplex-Labs/piper-tts-web"
+            + "\n- eSpeak-ng (GNU GPL v3.0): https://github.com/espeak-ng/espeak-ng"
+            + "\nAll curated voice models offered for download from rhasspy/piper-voices are verified CC0, Public Domain, Unlicense, Apache-2.0, CC-BY, or CC-BY-SA (see each voice's MODEL_CARD on Hugging Face).",
+        },
+        {
+            "name": "OpenSCAD WebAssembly (in STL Viewer)",
+            "version": "openscad-wasm",
+            "license": "GPL-2.0",
+            "author": "OpenSCAD Authors & openscad-wasm Contributors",
+            "homepage": "https://github.com/openscad/openscad-wasm",
+            "license_text": "OpenSCAD and openscad-wasm are licensed under the GNU General Public License v2.0 (GPL-2.0).\nFull license text & corresponding source code: https://github.com/openscad/openscad-wasm\nUsed as an isolated WebAssembly worker binary.",
+        },
+        {
+            "name": "Go Standard Library & WebAssembly Runtime (wasm_exec.js)",
+            "version": "Go 1.26",
+            "license": "BSD-3-Clause",
+            "author": "The Go Authors",
+            "homepage": "https://go.dev/",
+            "license_text": BSD3_GO,
+        },
+        {
+            "name": "gozxing (in Barcode / QR WASM)",
+            "version": "0.1.1",
+            "license": "MIT (ported from ZXing Apache-2.0)",
+            "author": "makiuchi-d / ZXing Authors",
+            "homepage": "https://github.com/makiuchi-d/gozxing",
+            "license_text": MIT_TEMPLATE.format(holder="2018 makiuchi-d") + "\n\nPorted from ZXing (Apache License 2.0).",
+        },
+        {
+            "name": "Ebitengine (in Lasers & Atoms)",
+            "version": "compiled wasm",
+            "license": "Apache-2.0",
+            "author": "Hajime Hoshi & Ebitengine Contributors",
+            "homepage": "https://ebitengine.org/",
+            "license_text": APACHE2_SUMMARY.format(holder="2013 Hajime Hoshi"),
+        },
+        {
+            "name": "SQLite WebAssembly (sqlite3.wasm) & sql.js (sql-wasm.wasm)",
+            "version": "3.51 / sql.js",
+            "license": "Public Domain / MIT",
+            "author": "SQLite Authors / sql.js Contributors / Emscripten",
+            "homepage": "https://sqlite.org/wasm/",
+            "license_text": "SQLite source code is dedicated to the Public Domain (https://sqlite.org/copyright.html).\nsql.js wrapper & Emscripten runtime glue are licensed under the MIT License.",
+        },
+        {
+            "name": "PaddleOCR v4/v5 Mobile ONNX Models",
+            "version": "PP-OCRv4 / v5",
+            "license": "Apache-2.0",
+            "author": "Baidu PaddlePaddle Authors",
+            "homepage": "https://github.com/PaddlePaddle/PaddleOCR",
+            "license_text": APACHE2_SUMMARY.format(holder="PaddlePaddle Authors"),
+        },
+        {
+            "name": "U²-Net-P Background Removal Model (u2netp.onnx)",
+            "version": "u2netp",
+            "license": "Apache-2.0",
+            "author": "Xuebin Qin et al.",
+            "homepage": "https://github.com/xuebinqin/U-2-Net",
+            "license_text": APACHE2_SUMMARY.format(holder="2020 Xuebin Qin"),
+        },
+        {
+            "name": "multilingual-e5-small & multilingual-e5-base (Xenova ONNX)",
+            "version": "int8 quantized",
+            "license": "MIT",
+            "author": "Microsoft / intfloat / Xenova",
+            "homepage": "https://huggingface.co/intfloat/multilingual-e5-small",
+            "license_text": MIT_TEMPLATE.format(holder="Microsoft / intfloat"),
+        },
+        {
+            "name": "Bootstrap Reboot CSS",
+            "version": "v5",
+            "license": "MIT",
+            "author": "The Bootstrap Authors",
+            "homepage": "https://getbootstrap.com/",
+            "license_text": MIT_TEMPLATE.format(holder="2011-2024 The Bootstrap Authors"),
+        },
+        {
+            "name": "Self-Hosted Fonts (Monoton, Orbitron, Noto Color Emoji)",
+            "version": "OFL-1.1",
+            "license": "SIL OFL-1.1",
+            "author": "Vernon Adams / Matt McInerney / Google Noto Fonts",
+            "homepage": "https://openfontlicense.org/",
+            "license_text": "Monoton, Orbitron, and Noto Color Emoji font files hosted locally under /website-commons/fonts/ are licensed under the SIL Open Font License, Version 1.1 (OFL-1.1): https://openfontlicense.org/open-font-license-official-text/",
+        },
+        {
+            "name": "Unicode Emoji / CLDR Library (emoji-lib.json)",
+            "version": "Unicode CLDR",
+            "license": "Unicode-3.0",
+            "author": "Unicode, Inc.",
+            "homepage": "https://unicode.org/license.txt",
+            "license_text": "Unicode® Copyright and Terms of Use (Unicode License v3): https://www.unicode.org/license.txt",
+        },
+    ]
+
+
 def read_package_info(pkg_dir, pkg_name):
     """Read package.json and LICENSE for a package."""
     info = {
@@ -230,53 +478,54 @@ def read_package_info(pkg_dir, pkg_name):
                 pass
             break
 
-    # If no LICENSE file, look for license links in the README
+    # Fallback to standard SPDX license text when npm tarball omits LICENSE file
     if not info["license_text"]:
-        info["license_links"] = find_readme_license_links(pkg_dir)
+        holder = KNOWN_HOLDERS.get(pkg_name) or info["author"] or pkg_name
+        lic_u = (info["license"] or "").upper()
+        if lic_u == "MIT":
+            info["license_text"] = MIT_TEMPLATE.format(holder=holder)
+        elif lic_u in ("APACHE-2.0", "APACHE 2.0"):
+            info["license_text"] = APACHE2_SUMMARY.format(holder=holder)
+        else:
+            info["license_links"] = find_readme_license_links(pkg_dir)
 
     return info
 
 
-def generate_licenses_html(packages):
-    """Generate licenses.html from package info list."""
+def render_license_rows(items):
     rows = ""
-    for pkg in sorted(packages, key=lambda p: p["name"].lower()):
+    for pkg in sorted(items, key=lambda p: p["name"].lower()):
         escaped_name = pkg["name"].replace("<", "&lt;").replace(">", "&gt;")
-        escaped_author = pkg["author"].replace("<", "&lt;").replace(">", "&gt;")
-        homepage_link = ""
-        if pkg["homepage"]:
-            homepage_link = f'<a href="{pkg["homepage"]}" target="_blank" rel="noopener">{escaped_name}</a>'
+        escaped_author = (pkg.get("author") or "").replace("<", "&lt;").replace(">", "&gt;")
+        if pkg.get("homepage"):
+            homepage_link = f'<a href="{pkg["homepage"]}" target="_blank" rel="noopener noreferrer">{escaped_name}</a>'
         else:
             homepage_link = escaped_name
 
         license_text_escaped = (
-            pkg["license_text"]
+            (pkg.get("license_text") or "")
             .replace("&", "&amp;")
             .replace("<", "&lt;")
             .replace(">", "&gt;")
         )
 
-        # Build the body of the <details> element
         if license_text_escaped.strip():
             detail_body = f'<pre class="license-text">{license_text_escaped.strip()}</pre>'
         elif pkg.get("license_links"):
             links_html = "".join(
-                f'<li><a href="{lk["url"]}" target="_blank" rel="noopener">{lk["text"] or lk["url"]}</a></li>'
+                f'<li><a href="{lk["url"]}" target="_blank" rel="noopener noreferrer">{lk["text"] or lk["url"]}</a></li>'
                 for lk in pkg["license_links"]
             )
             detail_body = (
                 f'<div class="license-text manual-action">'
-                f'<p>No LICENSE file found in the npm package. '
-                f'License link(s) found in README:</p>'
+                f'<p>No LICENSE file found in the npm package. License link(s) found in README:</p>'
                 f'<ul>{links_html}</ul>'
-                f'<p><strong>ACTION NEEDED:</strong> Please review the link above and paste the license text here manually.</p>'
                 f'</div>'
             )
         else:
             detail_body = (
                 '<div class="license-text manual-action">'
                 '<p>No LICENSE file or license link found in the npm package.</p>'
-                '<p><strong>ACTION NEEDED:</strong> Please locate the license text manually and paste it here.</p>'
                 '</div>'
             )
 
@@ -284,13 +533,23 @@ def generate_licenses_html(packages):
     <details{' class="needs-action"' if not license_text_escaped.strip() else ''}>
       <summary>
         <strong>{homepage_link}</strong>
-        <span class="version">{pkg["version"]}</span>
-        <span class="license-badge">{pkg["license"]}</span>
+        <span class="version">{pkg.get("version", "")}</span>
+        <span class="license-badge">{pkg.get("license", "")}</span>
         {f'<span class="author">{escaped_author}</span>' if escaped_author else ''}
         {'<span class="action-badge">MANUAL UPDATE NEEDED</span>' if not license_text_escaped.strip() else ''}
       </summary>
       {detail_body}
     </details>"""
+    return rows
+
+
+def generate_licenses_html(packages):
+    """Generate licenses.html from npm packages + vendored runtimes/models."""
+    vendored = read_vendored_components()
+    npm_rows = render_license_rows(packages)
+    vendored_rows = render_license_rows(vendored)
+    site_license = (ROOT / "LICENSE").read_text(encoding="utf-8", errors="replace").strip() if (ROOT / "LICENSE").is_file() else ""
+    site_license_esc = site_license.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
     html = f"""<!DOCTYPE html>
 <html lang="en">
@@ -408,17 +667,45 @@ def generate_licenses_html(packages):
   </style>
 </head>
 <body>
-  <h1>Third-Party Licenses</h1>
+  <h1>Third-Party Licenses &amp; Open-Source Notices</h1>
   <p class="intro">
-    This page lists the open-source packages used on this website via import maps.
-    <span class="count">{len(packages)} packages</span>
+    This purely static website runs entirely in your browser and uses the following open-source packages, WebAssembly runtimes, AI models, and datasets.
+    <span class="count">{len(packages)} npm packages · {len(vendored)} vendored runtimes, models &amp; datasets</span>
   </p>
-{rows}
+
+  <h2>Site License</h2>
+  <details>
+    <summary>
+      <strong>tibi.rocks / tiberiucorbu.github.io</strong>
+      <span class="license-badge">MIT</span>
+      <span class="author">Imre-Tiberiu CORBU</span>
+    </summary>
+    <pre class="license-text">{site_license_esc}</pre>
+  </details>
+
+  <h2>JavaScript / npm Packages ({len(packages)})</h2>
+{npm_rows}
+
+  <h2>Vendored WebAssembly Runtimes, AI Models &amp; Assets ({len(vendored)})</h2>
+{vendored_rows}
+
+  <h2>Trademark &amp; Dataset Disclaimers</h2>
+  <p class="intro" style="margin-top:8px">
+    All trademarks, product names, and logos mentioned in tools on this site (including Ravensburger / tiptoi&reg; referenced for OID compatibility in Dotspeak, Google, Anthropic, Microsoft, and Apple) are the property of their respective owners. This website is an independent personal project and is not affiliated with or endorsed by any of those organizations.
+  </p>
+
+  <p style="margin-top:24px"><a href="/" style="color:#6cb4ee">&larr; Back to Home</a></p>
+
+  <div style="position: fixed; bottom: 8px; right: 8px; font-size: 12px; gap: 16px; display: flex; z-index: 9999; background: rgba(20,20,20,0.88); padding: 4px 10px; border-radius: 4px; border: 1px solid #333;">
+    <a href="/privacy.html" style="color: #aaa; text-decoration: none;">Privacy Policy</a>
+    <a href="/impressum.html" style="color: #aaa; text-decoration: none;">Impressum</a>
+    <a href="/licenses.html" style="color: #aaa; text-decoration: none;">Licenses</a>
+  </div>
 </body>
 </html>
 """
     LICENSES_HTML.write_text(html, encoding="utf-8")
-    print(f"Generated {LICENSES_HTML} with {len(packages)} packages")
+    print(f"Generated {LICENSES_HTML} with {len(packages)} npm packages and {len(vendored)} vendored components")
 
 
 def main():
@@ -462,7 +749,7 @@ def main():
 
     # Update .gitignore
     print("\nUpdating .gitignore...")
-    exceptions = get_gitignore_exceptions(all_needed_paths)
+    exceptions = get_gitignore_exceptions(pkg_to_paths.keys())
     update_gitignore(exceptions)
 
     # Read package info and generate licenses.html

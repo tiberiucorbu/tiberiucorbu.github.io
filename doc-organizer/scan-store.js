@@ -11,10 +11,13 @@
 const DB_NAME = 'DocOrganizer';
 const DB_VERSION = 2; // Increment version for new store
 
+let _dbPromise = null;
+
 function openDb() {
-    return new Promise((resolve, reject) => {
+    if (_dbPromise) return _dbPromise;
+    _dbPromise = new Promise((resolve, reject) => {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
-        req.onupgradeneeded = (e) => {
+        req.onupgradeneeded = () => {
             const db = req.result;
             if (!db.objectStoreNames.contains('sets')) {
                 const store = db.createObjectStore('sets', {keyPath: 'id'});
@@ -25,9 +28,21 @@ function openDb() {
                 db.createObjectStore('config');
             }
         };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+            const db = req.result;
+            db.onclose = () => { _dbPromise = null; };
+            db.onversionchange = () => {
+                db.close();
+                _dbPromise = null;
+            };
+            resolve(db);
+        };
+        req.onerror = () => {
+            _dbPromise = null;
+            reject(req.error);
+        };
     });
+    return _dbPromise;
 }
 
 /** Generic config get/set */

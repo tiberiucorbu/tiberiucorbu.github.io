@@ -15,8 +15,9 @@ import {extractDateAtPosition} from './date-parser.js';
 import {generateIcs, downloadIcs} from './ics-generator.js';
 import {onModelStatus} from '/components/embedding-search/embedding-search.js';
 import {ensureOcrEngine, recognize as ocrRecognize, onOcrStatus, destroyEngine} from './ocr-engine.js';
-import {brain} from '/components/brain/brain.js';
+import {brain, loadModel, onBrainStatus, getSavedModelId, MODEL_PRESETS} from '/components/brain/brain.js';
 import '/components/brain/brain-selector.js';
+import '../pdf-adjust/pdf-adjust.js';
 import {cropDocument} from '/components/u2net/u2net.js';
 
 const BUILTIN_FIELD_TYPES = [
@@ -127,18 +128,73 @@ export class TemplateEditor extends LitElement {
             }
             .word-overlay {
                 position: absolute;
-                border: 1px solid rgba(255,255,255,0.12);
+                border: 1px dashed rgba(56, 189, 248, 0.55);
+                background: rgba(56, 189, 248, 0.08);
                 cursor: pointer;
-                transition: background 0.1s, border-color 0.1s;
+                transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
                 font-size: 0;
                 box-sizing: border-box;
+                border-radius: 2px;
             }
-            .word-overlay:hover { background: rgba(0,201,167,0.15); border-color: rgba(0,201,167,0.5); }
+            .word-overlay:hover {
+                background: rgba(0, 201, 167, 0.22);
+                border: 1.5px solid #00C9A7;
+            }
             .word-overlay.in-selection {
-                background: rgba(0,201,167,0.25); border: 2px solid #00C9A7;
+                background: rgba(0, 201, 167, 0.34) !important;
+                border: 2.5px solid #00C9A7 !important;
+                box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.65), 0 0 10px rgba(0, 201, 167, 0.9);
+                z-index: 10;
+            }
+            .word-overlay.in-selection::after {
+                content: '✓';
+                position: absolute;
+                top: -9px;
+                right: -9px;
+                width: 16px;
+                height: 16px;
+                border-radius: 50%;
+                background: #00C9A7;
+                color: #000;
+                font-size: 11px;
+                font-weight: 800;
+                line-height: 16px;
+                text-align: center;
+                box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+                pointer-events: none;
             }
             .word-overlay.assigned {
+                border-style: solid;
                 border-width: 2px;
+            }
+
+            /* Fullscreen Adjust dialog */
+            .adjust-dialog {
+                position: fixed;
+                inset: 0;
+                z-index: 2000;
+                background: rgba(0, 0, 0, 0.85);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 12px;
+                box-sizing: border-box;
+            }
+            .adjust-shell {
+                width: min(1100px, 100%);
+                height: min(92vh, 900px);
+                background: #0f172a;
+                border: 1px solid #334155;
+                border-radius: 10px;
+                overflow: hidden;
+                display: flex;
+                flex-direction: column;
+            }
+            .adjust-shell tc-pdf-adjust {
+                flex: 1;
+                min-height: 0;
+                display: block;
+                height: 100%;
             }
 
             /* Page nav */
@@ -369,6 +425,9 @@ export class TemplateEditor extends LitElement {
         _brainModelId: {state: true},
         _brainBusy: {state: true},
         _brainVisual: {state: true},
+        _brainReady: {state: true},
+        _adjustOpen: {state: true},
+        _adjustFile: {state: true},
     };
 
     constructor() {
@@ -406,6 +465,48 @@ export class TemplateEditor extends LitElement {
         this._brainModelId = null;
         this._brainBusy = false;
         this._brainVisual = false;
+        this._brainReady = false;
+        this._adjustOpen = false;
+        this._adjustFile = null;
+        this._sourceFile = null;
+    }
+
+    async _openAdjust() {
+        const page = this._pages[this._activePageIndex];
+        if (!page) return;
+        let file = this._sourceFile;
+        if (!file || !(file.type === 'application/pdf' || file.name?.toLowerCase().endsWith('.pdf'))) {
+            // Use current page image (e.g. after auto-crop or image upload)
+            try {
+                const resp = await fetch(page.url);
+                const blob = await resp.blob();
+                const name = this._sourceFile?.name || `page-${this._activePageIndex + 1}.png`;
+                file = new File([blob], name, { type: blob.type || 'image/png', lastModified: Date.now() });
+            } catch (err) {
+                this._status = `Adjust error: ${err.message}`;
+                return;
+            }
+        }
+        this._adjustFile = file;
+        this._adjustOpen = true;
+    }
+
+    _closeAdjust() {
+        this._adjustOpen = false;
+        this._adjustFile = null;
+    }
+
+    async _onAdjustSave(e) {
+        const outFile = e.detail?.file;
+        this._closeAdjust();
+        if (!outFile) return;
+        this._sourceFile = outFile;
+        if (outFile.type === 'application/pdf' || outFile.name?.toLowerCase().endsWith('.pdf')) {
+            await this._processPdf(outFile);
+        } else {
+            await this._processImage(outFile);
+        }
+        this._status = 'Adjusted document & re-ran OCR';
     }
 
     async _autoCrop() {
@@ -457,8 +558,17 @@ export class TemplateEditor extends LitElement {
         this._status = 'Brain is thinking...';
 
         try {
+            if (!this._brainReady) {
+                this._status = 'Initializing brain...';
+                await loadModel(this._brainModelId);
+                this._brainReady = true;
+            }
+
             const page = this._pages[this._activePageIndex];
-            const ocrText = page.words.map(w => w.text).join(' ');
+            const ocrText = (this._words || [])
+                .filter(w => (w.pageIndex ?? 0) === this._activePageIndex)
+                .map(w => w.text)
+                .join(' ') || this._ocrText || '';
             const prompt = `Extract document info in JSON format.
 Fields: issuer, expiry_date, total, amount, title.
 Use YYYY-MM-DD for dates if possible.
@@ -466,22 +576,18 @@ Document text:
 ${ocrText.slice(0, 1500)}`;
 
             let response;
-            if (this._brainVisual) {
-                // If visual, we could pass the image, but brain() expects Blob for visual
-                // For now, let's just use text even if visual-capable
-                response = await brain(prompt, this._brainModelId);
+            if (this._brainVisual && page?.url) {
+                const imgBlob = await (await fetch(page.url)).blob();
+                response = await brain(imgBlob, this._brainModelId, { prompt });
             } else {
-                response = await brain(prompt, this._brainModelId);
+                response = await brain(prompt, this._brainModelId, {});
             }
 
             console.log('[Brain Response]', response);
-            // Try to parse JSON from response
-            const jsonMatch = response.match(/\{[\s\S]*\}/);
+            const jsonMatch = String(response || '').match(/\{[\s\S]*\}/);
             if (jsonMatch) {
                 const data = JSON.parse(jsonMatch[0]);
                 this._status = 'Brain extracted info!';
-                // Map extracted data to fields
-                // ... implementation of field assignment ...
                 if (data.issuer) this._templateName = data.issuer;
                 if (data.expiry_date) this._manualDate = data.expiry_date;
             } else {
@@ -496,19 +602,46 @@ ${ocrText.slice(0, 1500)}`;
         }
     }
 
+    async _restoreBrainSelection() {
+        try {
+            const saved = await getSavedModelId();
+            if (!saved || this._brainModelId) return;
+            const preset = Object.values(MODEL_PRESETS).find(p => p.id === saved);
+            this._brainModelId = saved;
+            this._brainVisual = Boolean(preset?.visual);
+        } catch (err) {
+            console.warn('Could not restore brain model selection:', err);
+        }
+    }
+
     _onBrainModelChange(e) {
-        this._brainModelId = e.detail.modelId;
-        this._brainVisual = e.detail.visual;
+        const nextId = e.detail?.modelId || null;
+        if (nextId !== this._brainModelId) this._brainReady = false;
+        this._brainModelId = nextId;
+        this._brainVisual = Boolean(e.detail?.visual);
     }
 
     async _onLoadModel(e) {
+        const modelId = e.detail?.modelId || this._brainModelId;
+        if (!modelId) {
+            this._status = 'Pick a brain model first';
+            return;
+        }
+        this._brainModelId = modelId;
         this._brainBusy = true;
+        this._brainReady = false;
         this._status = 'Initializing brain...';
         try {
-            await brain('Warm up', e.detail.modelId);
-            this._status = 'Brain ready';
+            await loadModel(modelId);
+            const preset = Object.values(MODEL_PRESETS).find(p => p.id === modelId);
+            if (preset?.remote || preset?.builtin) {
+                await brain('Reply with OK', modelId, { max_new_tokens: 16 });
+            }
+            this._brainReady = true;
+            this._status = '✅ Brain ready';
         } catch (err) {
             console.error(err);
+            this._brainReady = false;
             this._status = `Brain error: ${err.message}`;
         } finally {
             this._brainBusy = false;
@@ -550,10 +683,15 @@ ${ocrText.slice(0, 1500)}`;
         super.connectedCallback();
         this._loadTemplates();
         this._loadHistory();
+        this._restoreBrainSelection();
+        this._unsubBrainStatus = onBrainStatus((msg) => {
+            if (msg) this._status = msg;
+        });
     }
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        this._unsubBrainStatus?.();
         this._resizeObs?.disconnect();
         this._pages.forEach(p => { if (p.url) URL.revokeObjectURL(p.url); });
     }
@@ -688,6 +826,7 @@ ${ocrText.slice(0, 1500)}`;
         const file = e.target.files?.[0];
         if (!file || this._processing) return;
         e.target.value = '';
+        this._sourceFile = file;
 
         if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
             await this._processPdf(file);
@@ -1114,11 +1253,14 @@ ${ocrText.slice(0, 1500)}`;
 
     _toggleGroupSelection(groupId, e) {
         e?.stopPropagation();
-        // Add to current selection (never deselect, never clear — user clicks Done when finished)
         const next = new Set(this._selectedGroupIds);
-        next.add(groupId);
+        if (next.has(groupId)) {
+            next.delete(groupId);
+        } else {
+            next.add(groupId);
+        }
         this._selectedGroupIds = next;
-        const text = this._selectionText;
+        const text = next.size ? this._selectionText : '';
         this._sliceStart = 0;
         this._sliceEnd = text.length;
         this._assignedRanges = [];
@@ -1629,7 +1771,7 @@ ${ocrText.slice(0, 1500)}`;
             dates: `${fmt(date)}/${fmt(nextDay)}`,
             details: this._buildDescription(),
         });
-        window.open(`https://calendar.google.com/calendar/render?${params}`, '_blank');
+        window.open(`https://calendar.google.com/calendar/render?${params}`, '_blank', 'noopener,noreferrer');
         this._saveToHistory(date, summary, via);
     }
 
@@ -1669,7 +1811,7 @@ ${ocrText.slice(0, 1500)}`;
             dates: `${fmt(date)}/${fmt(nextDay)}`,
             details: entry.description || '',
         });
-        window.open(`https://calendar.google.com/calendar/render?${params}`, '_blank');
+        window.open(`https://calendar.google.com/calendar/render?${params}`, '_blank', 'noopener,noreferrer');
     }
 
     _replayHistoryIcs(entry) {
@@ -1703,7 +1845,7 @@ ${ocrText.slice(0, 1500)}`;
             <!-- Brain selector -->
             <div class="template-selector" style="border-bottom: none; padding-bottom: 0;">
                 <tc-brain-selector
-                    compact
+                    ?disabled=${this._brainBusy}
                     @model-change=${this._onBrainModelChange}
                     @load-model=${this._onLoadModel}>
                 </tc-brain-selector>
@@ -1749,8 +1891,11 @@ ${ocrText.slice(0, 1500)}`;
                     <button class="btn-primary" @click=${this._extractViaBrain} ?disabled=${this._brainBusy || !this._brainModelId}>
                         🧠 Brain Extract
                     </button>
+                    <button class="btn-secondary" @click=${this._openAdjust} ?disabled=${this._processing} title="Crop, perspective deskew, rotate or edit pages">
+                        ✂️ Adjust
+                    </button>
                     <button class="btn-secondary" @click=${this._autoCrop} ?disabled=${this._processing}>
-                        ✂️ Auto-Crop
+                        ✨ Auto-Crop
                     </button>
                 ` : ''}
                 <input id="template-file-input" type="file" accept="image/*,.pdf,application/pdf" hidden
@@ -1909,12 +2054,15 @@ ${ocrText.slice(0, 1500)}`;
                     ` : ''}
                     <div class="actions-row">
                         <button class="btn-download" @click=${this._downloadIcs}
-                                ?disabled=${!expiryDate && !this._manualDate}>Download .ics</button>
+                                title="100% offline calendar file — no third-party data transfer"
+                                ?disabled=${!expiryDate && !this._manualDate}>Download .ics (offline)</button>
                         <button class="btn-gcal" @click=${this._addExpiryToCalendar}
-                                ?disabled=${!expiryDate && !this._manualDate}>Expiry to Calendar</button>
+                                title="External third party: opens calendar.google.com and transfers title, date &amp; details to Google"
+                                ?disabled=${!expiryDate && !this._manualDate}>Expiry → Google Calendar ↗</button>
                         ${issueDate ? html`
-                            <button class="btn-gcal" style="background:#1a73e8" @click=${this._addIssueDateToCalendar}>
-                                Issue date to Calendar</button>
+                            <button class="btn-gcal" style="background:#1a73e8" @click=${this._addIssueDateToCalendar}
+                                    title="External third party: opens calendar.google.com and transfers title, date &amp; details to Google">
+                                Issue → Google Calendar ↗</button>
                         ` : ''}
                     </div>
                 </div>
@@ -1992,12 +2140,15 @@ ${ocrText.slice(0, 1500)}`;
                     </div>
                     <div class="actions-row">
                         <button class="btn-download" @click=${this._downloadIcs}
-                                ?disabled=${!expiryDate && !this._manualDate}>Download .ics</button>
+                                title="100% offline calendar file — no third-party data transfer"
+                                ?disabled=${!expiryDate && !this._manualDate}>Download .ics (offline)</button>
                         <button class="btn-gcal" @click=${this._addExpiryToCalendar}
-                                ?disabled=${!expiryDate && !this._manualDate}>Expiry to Calendar</button>
+                                title="External third party: opens calendar.google.com and transfers title, date &amp; details to Google"
+                                ?disabled=${!expiryDate && !this._manualDate}>Expiry → Google Calendar ↗</button>
                         ${issueDate ? html`
-                            <button class="btn-gcal" style="background:#1a73e8" @click=${this._addIssueDateToCalendar}>
-                                Issue date to Calendar</button>
+                            <button class="btn-gcal" style="background:#1a73e8" @click=${this._addIssueDateToCalendar}
+                                    title="External third party: opens calendar.google.com and transfers title, date &amp; details to Google">
+                                Issue → Google Calendar ↗</button>
                         ` : ''}
                     </div>
                 </div>
@@ -2014,7 +2165,7 @@ ${ocrText.slice(0, 1500)}`;
                             <span class="hi-via">${h.via || '?'}</span>
                             <span class="hi-meta">${h.createdAt?.slice(0, 10)}</span>
                             <button class="btn-gcal" style="padding:3px 8px" @click=${() => this._replayHistory(h)}
-                                    title="Add to Google Calendar">Cal</button>
+                                    title="External third party: opens calendar.google.com with this event">GCal ↗</button>
                             <button class="btn-download" style="padding:3px 8px" @click=${() => this._replayHistoryIcs(h)}
                                     title="Download .ics">.ics</button>
                             <button class="btn-danger" style="padding:3px 6px" @click=${() => this._deleteHistory(h.id)}
@@ -2073,10 +2224,13 @@ ${ocrText.slice(0, 1500)}`;
 
                         return html`
                             <div class="field-panel">
-                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px">
-                                    <h3 style="margin:0">${this._selectedGroupIds.size} selected</h3>
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap">
+                                    <div style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap">
+                                        <h3 style="margin:0">${this._selectedGroupIds.size} selected</h3>
+                                        <span style="font-size:0.75em; color:#94a3b8">Click a highlighted block again to deselect</span>
+                                    </div>
                                     <button class="btn-secondary" style="padding:3px 10px; font-size:0.8em"
-                                            @click=${this._clearSelection}>Done</button>
+                                            @click=${this._clearSelection}>Clear / Done</button>
                                 </div>
 
                                 ${cropHtml}
@@ -2175,6 +2329,20 @@ ${ocrText.slice(0, 1500)}`;
                             `}
                         </div>
                     ` : ''}
+                </div>
+            ` : ''}
+
+            ${this._adjustOpen && this._adjustFile ? html`
+                <div class="adjust-dialog" @click=${e => { if (e.target === e.currentTarget) this._closeAdjust(); }}>
+                    <div class="adjust-shell" @click=${e => e.stopPropagation()}>
+                        <tc-pdf-adjust
+                            .file=${this._adjustFile}
+                            .pageNum=${(this._activePageIndex || 0) + 1}
+                            .embedded=${true}
+                            @pdf-adjust-save=${this._onAdjustSave}
+                            @pdf-adjust-close=${this._closeAdjust}>
+                        </tc-pdf-adjust>
+                    </div>
                 </div>
             ` : ''}
         `;

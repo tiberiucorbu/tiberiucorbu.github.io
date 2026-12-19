@@ -334,13 +334,15 @@ export class MealPlanner extends LitElement {
 
         let cookbooksDirHandle = await tryGetDirHandle(this._dirHandle, 'cookbooks');
         if (!cookbooksDirHandle) {
-            // First run: create structure and seed bbccouk
+            // First run: create structure and seed a small original open starter cookbook
             cookbooksDirHandle = await this._dirHandle.getDirectoryHandle('cookbooks', {create: true});
-            const bbcDir = await cookbooksDirHandle.getDirectoryHandle('bbccouk', {create: true});
-            this.status = 'Seeding bbccouk cookbook (downloading ~33 MB)...';
-            const res = await fetch('/meal-planner/bbccouk-recipes.json');
-            const blob = await res.blob();
-            await writeToHandle(bbcDir, 'bbccouk-recipes.json', blob);
+            const starterDir = await cookbooksDirHandle.getDirectoryHandle('starter', {create: true});
+            const starterRecipes = [
+                {title: 'Garlic Olive Oil Pasta', description: 'Quick pantry pasta with garlic, olive oil, and herbs.', ingredients: ['200 g spaghetti', '3 tbsp olive oil', '3 cloves garlic', 'parsley', 'salt & pepper'], instructions: ['Boil pasta in salted water until al dente.', 'Gently warm sliced garlic in olive oil.', 'Toss pasta with oil, parsley, and a splash of pasta water.'], serves: 2, preparation_time_minutes: 5, cooking_time_minutes: 12},
+                {title: 'Simple Vegetable Stir-Fry', description: 'Crisp seasonal vegetables sautéed with soy sauce and ginger.', ingredients: ['1 broccoli head', '2 carrots', '1 bell pepper', '2 tbsp soy sauce', '1 tsp grated ginger', '1 tbsp sesame oil'], instructions: ['Slice vegetables into bite-sized pieces.', 'Stir-fry over high heat in oil for 5–6 minutes.', 'Add ginger and soy sauce, toss for 1 minute, and serve with rice.'], serves: 2, preparation_time_minutes: 10, cooking_time_minutes: 8},
+                {title: 'Oat Banana Pancakes', description: 'Three-ingredient breakfast pancakes.', ingredients: ['2 ripe bananas', '2 eggs', '100 g rolled oats', 'pinch of cinnamon'], instructions: ['Blend bananas, eggs, oats, and cinnamon until smooth.', 'Cook small ladles in a lightly oiled pan 2 minutes per side.'], serves: 2, preparation_time_minutes: 5, cooking_time_minutes: 10},
+            ].map((r) => JSON.stringify(r)).join('\n') + '\n';
+            await writeToHandle(starterDir, 'recipes.json', new Blob([starterRecipes], {type: 'application/x-ndjson'}));
         }
         this._cookbooksDirHandle = cookbooksDirHandle;
 
@@ -653,7 +655,7 @@ export class MealPlanner extends LitElement {
                                         <ol>${this._expandedDetail.instructions.map(s => html`<li>${s}</li>`)}</ol>
                                     </div>
                                 ` : ''}
-                                ${this._expandedDetail.url ? html`<div class="detail-row"><a href="${this._expandedDetail.url}" target="_blank">View original recipe</a></div>` : ''}
+                                ${this._expandedDetail.url ? html`<div class="detail-row"><a href="${this._expandedDetail.url}" target="_blank" rel="noopener noreferrer" title="Opens external website (bbc.co.uk)">View original recipe ↗</a></div>` : ''}
                                 <tc-button variant="primary" class="btn-select" @click=${(e) => { e.stopPropagation(); this._selectRecipe(recipe); }}>Select for plan</tc-button>
                             </div>
                         ` : ''}

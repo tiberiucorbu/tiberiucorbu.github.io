@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" class="fullscreen">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Picture Book — illustrate a story with stickers, cutouts and text</title>
+    <meta name="description" content="Make an illustrated book page by page: stickers, emoji, your own pictures with background cutout, and formatted text. Export a PDF or an HTML document. Nothing is uploaded.">
+    <script src="/website-commons/adopt-styles.js" type="module"></script>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📖</text></svg>">
+    <script async src="/node_modules/es-module-shims/dist/es-module-shims.js"></script>
+    <script type="importmap">
+        {
+            "imports": {
+                "lit": "/node_modules/lit/index.js",
+                "lit-html": "/node_modules/lit-html/lit-html.js",
+                "lit-html/is-server.js": "/node_modules/lit-html/is-server.js",
+                "lit-element/lit-element.js": "/node_modules/lit-element/lit-element.js",
+                "@lit/reactive-element": "/node_modules/@lit/reactive-element/reactive-element.js",
+                "components/": "/components/",
+                "shared-assets/": "/shared-assets/",
+                "website-commons/": "/website-commons/"
+            }
+        }
+    </script>
+</head>
+<body class="fullscreen dark-theme">
+    <!-- The editor fills the window; the site's "fullscreen" layout removes the page margins. -->
+    <tc-picture-book></tc-picture-book>
+
+    <script src="/website-commons/website-commons.js" type="module"></script>
+    <script src="./picture-book.js" type="module"></script>
+
+  <div style="position: fixed; bottom: 4px; right: 6px; font-size: 11px; gap: 12px; display: flex; z-index: 9999; background: rgba(0,0,0,0.55); padding: 2px 8px; border-radius: 4px; backdrop-filter: blur(4px);">
+    <a href="/privacy.html" style="color: #aaa; text-decoration: none;">Privacy Policy</a>
+    <a href="/impressum.html" style="color: #aaa; text-decoration: none;">Impressum</a>
+    <a href="/licenses.html" style="color: #aaa; text-decoration: none;">Licenses</a>
+  </div>
+</body>
+</html>

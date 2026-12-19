@@ -35,5 +35,7 @@ export const technicalBadges = {
     'unstyled': { icon: '💀', label: 'Ugly' },
     'offline': { icon: '💾', label: 'Offline' },
     'new': { icon: '🔥', label: 'New' },
-    'AI': { icon: '🤖', label: 'AI' }
+    'AI': { icon: '🤖', label: 'AI' },
+    'game': { icon: '🎮', label: 'Game' },
+    'kids': { icon: '🎈', label: 'Preschool & Kids' }
 };

@@ -64,6 +64,10 @@ export class ToolItem extends LitElement {
         #info {
             grid-area : info;
         }
+
+        ::slotted(.no-js-card) {
+            display: none !important;
+        }
         
         a {
             text-decoration: none;

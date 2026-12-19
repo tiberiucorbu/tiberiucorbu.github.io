@@ -43,7 +43,7 @@ tiberiucorbu.github.io/
 ├── habit-tracker/          # Habit tracker
 ├── meal-planner/           # Meal planner with semantic search
 ├── title-extractor/        # Title extraction from text
-├── lamebook/               # People rating cards
+├── vibecheck/              # Entity attribute & metrics tracker
 ├── road-bingo/             # Road sign bingo card generator
 ├── water-blob/             # 3D lane defender game
 ├── lasers-and-atoms/       # Quantum optics puzzle (compiled Go, generated elsewhere)
@@ -111,7 +111,7 @@ the site is served exactly as it sits on disk.
 | [Audio Pipe](/audio-pipe) | Record and transcribe audio locally |
 | [Be More Agent](/be-more-agent) | Browser-local voice agent with a pluggable brain |
 | [Title Extractor](/title-extractor) | Pull a title out of any text with a local multilingual model |
-| [Lamebook](/lamebook) | Personal people rating cards and observations |
+| [VibeCheck](/vibecheck) | Entity attribute & metrics tracker for items, products and code modules |
 | [Water Blob](/water-blob) | Endless 3D lane defender |
 | [Lasers and Atoms](/lasers-and-atoms) | Quantum optics puzzle compiled from Go |
 | [Oripa Web](/oripa-web) | Origami crease pattern editor with a Go maths core |

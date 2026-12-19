@@ -14,18 +14,21 @@ async function _initTransformers() {
   if (transformers) return;
   _status('Loading AI Engine...', 0);
   try {
-    transformers = await import('/node_modules/@huggingface/transformers/dist/transformers.web.js');
+    transformers = await import('/node_modules/@huggingface/transformers/dist/transformers.min.js');
     pipeline = transformers.pipeline;
     env = transformers.env;
-    RawImage = transformers.RawImage;
+    RawImage = transformers.RawImage || { read: transformers.load_image };
     
     env.allowLocalModels = true;
-    env.localModelPath = '/models-dummy-path/';
+    env.localModelPath = '/models/';
     env.allowRemoteModels = false;
     env.useBrowserCache = false;
     env.useCustomCache = false;
     env.useWasmCache = false;
     env.backends.onnx.wasm.wasmPaths = '/node_modules/onnxruntime-web/dist/';
+    if (typeof navigator !== 'undefined' && navigator.hardwareConcurrency && env.backends?.onnx?.wasm) {
+      env.backends.onnx.wasm.numThreads = Math.min(4, Math.max(1, navigator.hardwareConcurrency));
+    }
   } catch (e) {
     console.error('[Worker] Failed to import transformers:', e);
     throw new Error('Transformers.js failed to load in worker: ' + e.message);
@@ -81,23 +84,76 @@ function _status(msg, progress) {
 
 async function _brain(textOrImage, modelId, rootHandle, options = {}) {
   const pipe = await _ensurePipeline(modelId, rootHandle, options);
-  _status('Generating...');
+  _status('Thinking...', 0);
   let input = textOrImage;
   
   if (textOrImage instanceof Blob || (textOrImage && textOrImage.buffer)) {
      input = await RawImage.read(textOrImage);
+  } else if (Array.isArray(textOrImage)) {
+     input = textOrImage;
+  } else if (options.messages && Array.isArray(options.messages)) {
+     input = options.messages;
   } else if (typeof textOrImage === 'string') {
-     // Wrap in chat template format so instruct models know when to stop!
-     input = [{ role: 'user', content: textOrImage }];
+     if (options.systemPrompt) {
+       input = [
+         { role: 'system', content: options.systemPrompt },
+         { role: 'user', content: textOrImage }
+       ];
+     } else {
+       // Wrap in chat template format so instruct models know when to stop!
+       input = [{ role: 'user', content: textOrImage }];
+     }
   }
   
+  const max_new_tokens = options.max_new_tokens || 60;
+  let tokenCount = 0;
+  let streamer;
+  if (transformers?.TextStreamer && pipe?.tokenizer) {
+    try {
+      streamer = new transformers.TextStreamer(pipe.tokenizer, {
+        skip_prompt: true,
+        skip_special_tokens: true,
+        callback_function: (chunk) => {
+          tokenCount++;
+          const pct = Math.min(99, Math.round((tokenCount / max_new_tokens) * 100));
+          _status(`Generating: ${tokenCount} tokens (${pct}%)`, pct);
+        }
+      });
+    } catch (e) {
+      console.warn('Could not initialize TextStreamer:', e);
+    }
+  }
+
   try {
-    const result = await pipe(input, {max_new_tokens: 128, temperature: 0.7, top_k: 40, do_sample: true, ...options});
-    _status('Ready');
+    const genOptions = {
+      max_new_tokens,
+      temperature: 0.7,
+      top_k: 40,
+      do_sample: true,
+      return_full_text: false,
+      ...options
+    };
+    if (streamer) genOptions.streamer = streamer;
+
+    const result = await pipe(input, genOptions);
+    _status('Ready', 100);
     // If we passed chat messages, the output is generated_text which might be an array of messages or a string.
     let text = result[0]?.generated_text ?? result[0]?.summary_text ?? '';
     if (Array.isArray(text) && text.length > 0) {
       text = text[text.length - 1]?.content || '';
+    }
+    if (typeof text === 'string') {
+      // If prompt tags or history leaked in raw string output, isolate the latest assistant message
+      if (text.includes('<|im_start|>assistant')) {
+        const parts = text.split('<|im_start|>assistant');
+        text = parts[parts.length - 1];
+      }
+      text = text
+        .replace(/<\|im_end\|>/g, '')
+        .replace(/<\|endoftext\|>/g, '')
+        .replace(/<\|im_start\|>/g, '')
+        .replace(/^[\s:]*assistant[\s:\n]*/i, '')
+        .trim();
     }
     return text;
   } catch (err) {
@@ -151,42 +207,52 @@ async function _ensurePipeline(modelId, rootHandle, workerOptions = {}) {
     throw new Error('This model requires WebGPU. Please check the GPU box and ensure your browser supports WebGPU.');
   }
 
-  // Override fetch for direct disk access
-  if (rootHandle) {
-    const defaultFetch = env.fetch || fetch;
-    env.fetch = async (url, options) => {
-      let urlStr = url;
-      if (url instanceof URL) urlStr = url.href;
-      else if (url instanceof Request) urlStr = url.url;
-      
-      if (typeof urlStr === 'string' && urlStr.includes('/models-dummy-path/')) {
-        try {
-          const relativePath = urlStr.split('/models-dummy-path/')[1];
-          const pathParts = relativePath.split('/').map(decodeURIComponent);
-          let dir = rootHandle;
-          for (let i = 0; i < pathParts.length - 1; i++) {
-            dir = await dir.getDirectoryHandle(pathParts[i]);
-          }
-          const fh = await dir.getFileHandle(pathParts[pathParts.length - 1]);
-          const file = await fh.getFile();
-          const headers = { 'Content-Type': file.name.endsWith('.json') ? 'application/json' : 'application/octet-stream', 'Content-Length': file.size.toString() };
-          if (options && (options.method === 'HEAD' || options.method === 'head')) {
-            return new Response(null, { headers });
-          }
-          
-          // Pass the File directly to Response.
-          // The browser natively maps the Blob to an ArrayBuffer when Transformers.js calls arrayBuffer(),
-          // bypassing JavaScript memory allocations and preventing OOM crashes during model load.
-          _status(`Reading from disk: ${file.name}`, 100);
-          return new Response(file, { headers });
-        } catch (e) {
-          console.error('Worker local fetch failed for', urlStr, e);
-          return new Response(null, { status: 404, statusText: 'Not Found' });
+  // Override fetch for direct disk access or HTTP /models/ fallback
+  const defaultFetch = env.fetch || fetch;
+  env.fetch = async (url, options) => {
+    let urlStr = url;
+    if (url instanceof URL) urlStr = url.href;
+    else if (url instanceof Request) urlStr = url.url;
+    
+    const isModelPath = typeof urlStr === 'string' && (urlStr.includes('/models/') || urlStr.includes('/models-dummy-path/'));
+
+    if (rootHandle && isModelPath) {
+      try {
+        const marker = urlStr.includes('/models-dummy-path/') ? '/models-dummy-path/' : '/models/';
+        const relativePath = urlStr.split(marker)[1];
+        const pathParts = relativePath.split('/').map(decodeURIComponent);
+        let dir = rootHandle;
+        for (let i = 0; i < pathParts.length - 1; i++) {
+          dir = await dir.getDirectoryHandle(pathParts[i]);
         }
+        const fh = await dir.getFileHandle(pathParts[pathParts.length - 1]);
+        const file = await fh.getFile();
+        const headers = { 'Content-Type': file.name.endsWith('.json') ? 'application/json' : 'application/octet-stream', 'Content-Length': file.size.toString() };
+        if (options && (options.method === 'HEAD' || options.method === 'head')) {
+          return new Response(null, { headers });
+        }
+        
+        _status(`Reading from disk: ${file.name}`, 100);
+        return new Response(file, { headers });
+      } catch (e) {
+        // Fall through to server fetch
       }
-      return defaultFetch(url, options);
-    };
-  }
+    }
+
+    if (isModelPath) {
+      try {
+        const cleanUrl = urlStr.replace('/models-dummy-path/', '/models/');
+        const fileName = cleanUrl.split('/').pop();
+        if (fileName) _status(`Reading ${fileName}...`, 100);
+        const resp = await defaultFetch(cleanUrl, options);
+        if (resp.ok) return resp;
+      } catch (err) {
+        console.warn('Worker server fetch failed for', urlStr, err);
+      }
+    }
+
+    return defaultFetch(url, options);
+  };
 
   let lastProgressTime = 0;
   
@@ -293,6 +359,7 @@ async function _downloadModel(modelId, rootHandle, {hfToken} = {}) {
 
 // Helpers
 const GEN_FILES = ['config.json', 'generation_config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_q4.onnx'];
+const QWEN_FILES = ['config.json', 'generation_config.json', 'tokenizer.json', 'tokenizer_config.json', 'vocab.json', 'merges.txt', 'special_tokens_map.json', 'added_tokens.json', 'onnx/model_q4.onnx'];
 const PHI_FILES = ['config.json', 'generation_config.json', 'tokenizer.json', 'tokenizer_config.json', 'tokenizer.model', 'onnx/model_q4f16.onnx', 'onnx/model_q4f16.onnx_data'];
 const BERT_FILES = ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model.onnx'];
 const VISUAL_FILES = ['config.json', 'generation_config.json', 'tokenizer.json', 'tokenizer_config.json', 'preprocessor_config.json', 'special_tokens_map.json', 'quantize_config.json', 'onnx/encoder_model_quantized.onnx', 'onnx/decoder_model_quantized.onnx', 'onnx/decoder_with_past_model_quantized.onnx'];
@@ -302,7 +369,8 @@ function _getModelFiles(modelId) {
   if (mid.includes('florence')) return ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'preprocessor_config.json', 'onnx/decoder_model_merged_quantized.onnx', 'onnx/encoder_model_quantized.onnx', 'onnx/embed_tokens.onnx', 'onnx/vision_encoder_quantized.onnx'];
   if (mid.includes('nougat') || mid.includes('donut') || mid.includes('vit-gpt2')) return VISUAL_FILES;
   if (mid.includes('phi-3.5')) return PHI_FILES;
-  if (mid.includes('deepseek') || mid.includes('phi-3') || mid.includes('qwen')) return GEN_FILES;
+  if (mid.includes('qwen')) return QWEN_FILES;
+  if (mid.includes('deepseek') || mid.includes('phi-3')) return GEN_FILES;
   if (mid.includes('bert')) return BERT_FILES;
   return GEN_FILES;
 }

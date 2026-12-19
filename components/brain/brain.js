@@ -3,6 +3,7 @@
  */
 
 export const MODEL_PRESETS = {
+  'chrome-ai':     {id: 'chrome-ai', label: 'Chrome Built-in AI (Gemini Nano)', builtin: true},
   'gemma-4':       {id: 'onnx-community/gemma-4-e2b-it-ONNX', label: 'Gemma 4 (WebGPU)'},
   'qwen-0.5b':     {id: 'onnx-community/Qwen2.5-0.5B-Instruct-ONNX', label: 'Qwen 2.5 0.5B (Fastest)'},
   'deepseek-r1':   {id: 'onnx-community/DeepSeek-R1-Distill-Qwen-1.5B-ONNX', label: 'DeepSeek R1 1.5B'},
@@ -21,6 +22,7 @@ export const MODEL_PRESETS = {
 };
 
 const GEN_FILES = ['config.json', 'generation_config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_q4.onnx'];
+const QWEN_FILES = ['config.json', 'generation_config.json', 'tokenizer.json', 'tokenizer_config.json', 'vocab.json', 'merges.txt', 'special_tokens_map.json', 'added_tokens.json', 'onnx/model_q4.onnx'];
 const PHI_FILES = ['config.json', 'generation_config.json', 'tokenizer.json', 'tokenizer_config.json', 'tokenizer.model', 'onnx/model_q4f16.onnx', 'onnx/model_q4f16.onnx_data'];
 const GEMMA_FILES = ['config.json', 'generation_config.json', 'tokenizer.json', 'tokenizer_config.json', 'preprocessor_config.json', 'processor_config.json', 'onnx/embed_tokens_q4.onnx', 'onnx/embed_tokens_q4.onnx_data', 'onnx/vision_encoder_q4.onnx', 'onnx/vision_encoder_q4.onnx_data', 'onnx/decoder_model_merged_q4.onnx', 'onnx/decoder_model_merged_q4.onnx_data'];
 const BERT_FILES = ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model.onnx'];
@@ -31,7 +33,8 @@ function _getModelFiles(modelId) {
   if (preset?.visual) return VISUAL_FILES;
   if (modelId.includes('Phi-3.5')) return PHI_FILES;
   if (modelId.includes('gemma-4')) return GEMMA_FILES;
-  if (modelId.includes('DeepSeek') || modelId.includes('Phi-3') || modelId.includes('Qwen')) return GEN_FILES;
+  if (modelId.includes('Qwen') || modelId.includes('qwen')) return QWEN_FILES;
+  if (modelId.includes('DeepSeek') || modelId.includes('Phi-3')) return GEN_FILES;
   return GEN_FILES; // Default to gen files if unknown
 }
 
@@ -81,27 +84,76 @@ function _callWorker(type, payload) {
   });
 }
 
+export async function loadModel(modelId, options = {}) {
+  const preset = Object.values(MODEL_PRESETS).find(p => p.id === modelId);
+  if (modelId === 'chrome-ai' || preset?.builtin) {
+    _activeModelId = modelId;
+    const avail = await checkChromeAIAvailability();
+    if (avail === 'no' || avail === 'unavailable') {
+      throw new Error('Chrome Built-in AI (Gemini Nano) is unavailable on this device.');
+    }
+    if (avail === 'after-download' || avail === 'downloadable') {
+      _status('Downloading / initializing Gemini Nano in Chrome...');
+      await downloadModel('chrome-ai');
+      return;
+    }
+    _status('Gemini Nano ready');
+    return;
+  }
+  if (preset?.remote) {
+    _activeModelId = modelId;
+    _status('Remote model ready');
+    return;
+  }
+  const rootHandle = options.rootHandle || await _acquireRootHandle();
+  await _callWorker('load', {
+    modelId,
+    rootHandle,
+    options: {
+      useGpu: localStorage.getItem('brain-use-gpu') === 'true',
+      ...options
+    }
+  });
+  _activeModelId = modelId;
+}
+
 export async function brain(textOrImage, modelId, options = {}) {
   const preset = Object.values(MODEL_PRESETS).find(p => p.id === modelId);
   
+  if (modelId === 'chrome-ai' || preset?.builtin) {
+    _activeModelId = modelId;
+    return _brainChromeAI(textOrImage, options);
+  }
+
   if (preset?.remote) {
     return _brainRemote(textOrImage, modelId, options);
   }
 
-  // Check if we need to load the pipeline (which updates status)
+  // Ensure pipeline is loaded
   if (_activeModelId !== modelId) {
-    const rootHandle = options.rootHandle || await _getRootHandle();
-    await _callWorker('load', { modelId, rootHandle, options: { useGpu: localStorage.getItem('brain-use-gpu') === 'true' } });
-    _activeModelId = modelId;
+    await loadModel(modelId, options);
   }
 
-  const rootHandle = options.rootHandle || await _getRootHandle();
-  return await _callWorker('brain', { textOrImage, modelId, rootHandle, options });
+  const rootHandle = options.rootHandle || await _acquireRootHandle();
+  return await _callWorker('brain', {
+    textOrImage,
+    modelId,
+    rootHandle,
+    options: {
+      useGpu: localStorage.getItem('brain-use-gpu') === 'true',
+      ...options
+    }
+  });
 }
 
 export async function embed(textOrTexts, modelId, options = {}) {
+  let embedModelId = modelId;
+  const preset = Object.values(MODEL_PRESETS).find(p => p.id === modelId);
+  if (modelId === 'chrome-ai' || preset?.remote || preset?.builtin || !modelId?.includes('bert')) {
+    embedModelId = MODEL_PRESETS['bert-base'].id;
+  }
   const rootHandle = options.rootHandle || await _getRootHandle();
-  return await _callWorker('embed', { textOrTexts, modelId, rootHandle });
+  return await _callWorker('embed', { textOrTexts, modelId: embedModelId, rootHandle });
 }
 
 async function _brainRemote(textOrImage, modelId, options) {
@@ -202,7 +254,105 @@ async function _brainRemote(textOrImage, modelId, options) {
   }
 }
 
+function _getChromeLanguageModel() {
+  if (typeof window !== 'undefined') {
+    if (window.ai?.languageModel) return window.ai.languageModel;
+    if (window.LanguageModel) return window.LanguageModel;
+  }
+  if (typeof ai !== 'undefined' && ai.languageModel) return ai.languageModel;
+  if (typeof LanguageModel !== 'undefined') return LanguageModel;
+  return null;
+}
+
+export async function checkChromeAIAvailability() {
+  const lm = _getChromeLanguageModel();
+  if (!lm) return 'unavailable';
+  try {
+    if (typeof lm.capabilities === 'function') {
+      const caps = await lm.capabilities();
+      return caps.available; // 'readily' | 'after-download' | 'no'
+    }
+    if (typeof lm.availability === 'function') {
+      return await lm.availability();
+    }
+  } catch (e) {
+    console.warn('[Brain] Failed to check Chrome AI availability:', e);
+  }
+  return 'unavailable';
+}
+
+async function _brainChromeAI(textOrImage, options = {}) {
+  _status('Checking Chrome Built-in AI...');
+  const lm = _getChromeLanguageModel();
+  if (!lm) {
+    throw new Error('Chrome Built-in AI (Gemini Nano) is not supported in this browser. Please use Chrome 128+ and enable chrome://flags/#prompt-api-for-gemini-nano');
+  }
+
+  const availability = await checkChromeAIAvailability();
+  if (availability === 'no' || availability === 'unavailable') {
+    throw new Error('Chrome Built-in AI is unavailable on this device (check chrome://flags/#prompt-api-for-gemini-nano and chrome://components for Optimization Guide On Device Model).');
+  }
+
+  _status('Thinking with Gemini Nano...');
+  const sessionOptions = {};
+  if (options.systemPrompt) sessionOptions.systemPrompt = options.systemPrompt;
+  if (options.temperature !== undefined) sessionOptions.temperature = options.temperature;
+  if (options.topK !== undefined) sessionOptions.topK = options.topK;
+
+  sessionOptions.monitor = (m) => {
+    m.addEventListener('downloadprogress', (e) => {
+      const pct = e.total ? Math.round((e.loaded / e.total) * 100) : 0;
+      _status(`Downloading Gemini Nano: ${pct}%`, pct);
+    });
+  };
+
+  const session = await lm.create(sessionOptions);
+  try {
+    let promptText = typeof textOrImage === 'string' ? textOrImage : '';
+    if (Array.isArray(textOrImage)) {
+      promptText = textOrImage.map(m => `${m.role === 'user' ? 'User' : m.role === 'assistant' ? 'Assistant' : 'System'}: ${m.content}`).join('\n');
+    }
+    if (textOrImage instanceof Blob) {
+      try {
+        const result = await session.prompt([
+          { type: 'text', text: options.prompt || 'Analyze this document.' },
+          { type: 'image', image: textOrImage }
+        ]);
+        _status('Ready');
+        return result;
+      } catch (imgErr) {
+        throw new Error('Multimodal image input not supported by this Chrome version: ' + imgErr.message);
+      }
+    }
+    const result = await session.prompt(promptText);
+    _status('Ready');
+    return result;
+  } finally {
+    session.destroy?.();
+  }
+}
+
 export async function downloadModel(modelId, options = {}) {
+  if (modelId === 'chrome-ai') {
+    const lm = _getChromeLanguageModel();
+    if (!lm) {
+      throw new Error('Chrome Built-in AI is not supported in this browser. Please enable chrome://flags/#prompt-api-for-gemini-nano');
+    }
+    _status('Preparing Gemini Nano...', 0);
+    const session = await lm.create({
+      monitor(m) {
+        m.addEventListener('downloadprogress', (e) => {
+          const pct = e.total ? Math.round((e.loaded / e.total) * 100) : 0;
+          _status(`Downloading Gemini Nano: ${pct}%`, pct);
+        });
+      }
+    });
+    await session.prompt('Warm up');
+    session.destroy?.();
+    _status('Gemini Nano is ready!');
+    return;
+  }
+
   const rootHandle = await _acquireRootHandle();
   if (!rootHandle) throw new Error('No folder selected');
   console.log('Calling worker download...');
@@ -211,9 +361,24 @@ export async function downloadModel(modelId, options = {}) {
 }
 
 export async function hasLocalModel(modelId) {
-  const rootHandle = await _getRootHandle();
-  if (!rootHandle) return false;
+  if (!modelId) return false;
+  const preset = Object.values(MODEL_PRESETS).find(p => p.id === modelId);
+  if (preset?.remote) return true;
+  if (modelId === 'chrome-ai' || preset?.builtin) {
+    const avail = await checkChromeAIAvailability();
+    return avail === 'readily' || avail === 'available';
+  }
+
+  // 1. Check if model is served via local HTTP server (/models/...)
   try {
+    const resp = await fetch(`/models/${modelId}/config.json`, { method: 'HEAD' });
+    if (resp.ok) return true;
+  } catch (e) {}
+
+  // 2. Check local directory handle or OPFS (non-interactive on restore)
+  try {
+    const rootHandle = await _acquireRootHandle({interactive: false});
+    if (!rootHandle) return false;
     const dir = await _navigateSubdir(rootHandle, modelId);
     const files = _getModelFiles(modelId);
     for (const file of files) {
@@ -224,29 +389,38 @@ export async function hasLocalModel(modelId) {
 }
 
 export async function pickRootDirectory() {
+  if (!window.showDirectoryPicker) {
+    throw new Error('Folder picker not supported in this browser. Local models can still be served via the /models folder or downloaded to browser storage (OPFS).');
+  }
   const handle = await window.showDirectoryPicker({mode: 'readwrite'});
   await _idbPut('root-dir', handle);
   return handle;
 }
 
-async function _acquireRootHandle() {
-  console.log('Acquiring root handle...');
-  let h = await _getRootHandle();
-  console.log('Got from IDB:', h);
-  if (h) {
-    console.log('Querying permission...');
-    let perm = await h.queryPermission({mode: 'readwrite'});
-    console.log('Permission:', perm);
-    if (perm === 'prompt') {
-      try { perm = await h.requestPermission({mode: 'readwrite'}); } catch(e) { console.error(e); }
+async function _acquireRootHandle({interactive = true} = {}) {
+  try {
+    let h = await _getRootHandle();
+    if (h && typeof h.queryPermission === 'function') {
+      let perm = await h.queryPermission({mode: 'readwrite'});
+      if (perm === 'prompt' && interactive) {
+        try { perm = await h.requestPermission({mode: 'readwrite'}); } catch(e) { console.error(e); }
+      }
+      if (perm === 'granted') return h;
     }
-    if (perm === 'granted') return h;
+  } catch (err) {
+    console.warn('Could not query root handle permission:', err);
   }
-  console.log('Falling back to OPFS...');
-  h = await navigator.storage.getDirectory();
-  console.log('Got OPFS handle');
-  await _idbPut('root-dir', h);
-  return h;
+
+  if (typeof navigator !== 'undefined' && navigator.storage?.getDirectory) {
+    try {
+      const h = await navigator.storage.getDirectory();
+      if (interactive) await _idbPut('root-dir', h);
+      return h;
+    } catch (e) {
+      console.warn('OPFS not accessible:', e);
+    }
+  }
+  return null;
 }
 
 export function getGpuPreference() { return localStorage.getItem('brain-use-gpu') === 'true'; }

@@ -3,7 +3,8 @@ import '/website-commons/js/button.js';
 import {
   MODEL_PRESETS, downloadModel, hasLocalModel, resetBrain,
   getSavedModelId, saveSelectedModelId, onBrainStatus,
-  getGpuPreference, saveGpuPreference, clearBrainCache, pickRootDirectory
+  getGpuPreference, saveGpuPreference, clearBrainCache, pickRootDirectory,
+  checkChromeAIAvailability
 } from './brain.js';
 
 export class BrainSelector extends LitElement {
@@ -23,6 +24,7 @@ export class BrainSelector extends LitElement {
     _geminiModel: {state: true},
     _useGpu: {state: true},
     _gpuMemory: {state: true},
+    _chromeAiStatus: {state: true},
     disabled: {type: Boolean},
     compact: {type: Boolean},
   };
@@ -69,6 +71,7 @@ export class BrainSelector extends LitElement {
     this._geminiModel = savedGeminiModel;
 
     this._useGpu = getGpuPreference();
+    this._chromeAiStatus = 'unknown';
     this.disabled = false;
     this.compact = false;
 
@@ -84,11 +87,38 @@ export class BrainSelector extends LitElement {
   }
 
   async _restore() {
-    const saved = await getSavedModelId();
-    const match = Object.entries(MODEL_PRESETS).find(([, v]) => v.id === saved);
-    if (match) { this._preset = match[0]; this._modelId = saved; }
-    else { this._preset = 'custom'; this._customId = saved; this._modelId = saved; }
-    this._hasLocal = await hasLocalModel(this._modelId);
+    if (!this._hfToken) {
+      try {
+        const resp = await fetch('/models/hf-token');
+        if (resp.ok) {
+          const t = (await resp.text()).trim();
+          if (t && t.startsWith('hf_')) {
+            this._hfToken = t;
+            localStorage.setItem('brain-hf-token', t);
+          }
+        }
+      } catch (e) {}
+    }
+
+    let saved = null;
+    try {
+      saved = await getSavedModelId();
+    } catch (e) {
+      console.warn('Could not restore saved brain model:', e);
+    }
+    if (saved) {
+      const match = Object.entries(MODEL_PRESETS).find(([, v]) => v.id === saved);
+      if (match) { this._preset = match[0]; this._modelId = saved; }
+      else { this._preset = 'custom'; this._customId = saved; this._modelId = saved; }
+    }
+    try {
+      if (this._preset === 'chrome-ai') {
+        this._chromeAiStatus = await checkChromeAIAvailability();
+      }
+      this._hasLocal = await hasLocalModel(this._modelId);
+    } catch (e) {
+      console.warn('Could not check brain model availability:', e);
+    }
     this._emitChange();
   }
 
@@ -116,8 +146,23 @@ export class BrainSelector extends LitElement {
     resetBrain();
     this._modelId = newId;
     await saveSelectedModelId(newId);
+    if (this._preset === 'chrome-ai') {
+      this._chromeAiStatus = await checkChromeAIAvailability();
+    }
     this._hasLocal = await hasLocalModel(newId);
     this._emitChange();
+  }
+
+  async _checkChrome() {
+    this._busy = true;
+    try {
+      this._chromeAiStatus = await checkChromeAIAvailability();
+      this._hasLocal = this._chromeAiStatus === 'readily' || this._chromeAiStatus === 'available';
+      this._status = `Gemini Nano status: ${this._chromeAiStatus}`;
+      this._emitChange();
+    } finally {
+      this._busy = false;
+    }
   }
 
   async _detectGpu() {
@@ -214,10 +259,11 @@ export class BrainSelector extends LitElement {
     const locked = this.disabled || this._busy;
     const preset = MODEL_PRESETS[this._preset];
     const isRemote = !!preset?.remote;
+    const isBuiltin = !!preset?.builtin;
 
     return html`
       <div class="row">
-        ${!isRemote ? html`
+        ${!isRemote && !isBuiltin ? html`
           <tc-button variant="icon" @click=${this._pickRoot} ?disabled=${locked} title="Select Models Root Folder">📁</tc-button>
         ` : ''}
         
@@ -251,7 +297,18 @@ export class BrainSelector extends LitElement {
           <input type="text" placeholder="gemini-1.5-pro" .value=${this._geminiModel} @input=${this._onGeminiModelChange} ?disabled=${locked} style="max-width:120px">
         ` : ''}
 
-        ${!isRemote ? html`
+        ${isBuiltin ? html`
+          ${this._chromeAiStatus === 'readily' || this._chromeAiStatus === 'available' || this._hasLocal ? html`
+            <tc-button variant="primary" @click=${this._load} ?disabled=${locked}>🚀 Connect to Gemini Nano</tc-button>
+            <span style="color:#00C9A7; font-size:11px">⚡ Gemini Nano Ready</span>
+          ` : (this._chromeAiStatus === 'after-download' || this._chromeAiStatus === 'downloadable' || this._chromeAiStatus === 'downloading') ? html`
+            <tc-button variant="secondary" @click=${this._download} ?disabled=${locked}>⬇ Trigger Download (~1.5GB)</tc-button>
+            <span style="color:#2196F3; font-size:11px">Status: ${this._chromeAiStatus}</span>
+          ` : html`
+            <span style="color:#ff9800; font-size:11px" title="Requires Chrome 128+ with Prompt API enabled">⚠️ ${this._chromeAiStatus || 'Needs Chrome with Prompt API'}</span>
+            <tc-button variant="secondary" @click=${this._checkChrome} ?disabled=${locked}>🔄 Check</tc-button>
+          `}
+        ` : !isRemote ? html`
           <input type="password" placeholder="HF Token" .value=${this._hfToken} @input=${this._onTokenChange} ?disabled=${locked} class="token-input">
           
           <label class="gpu-label" ?disabled=${locked} title=${this._gpuMemory}>
@@ -278,7 +335,22 @@ export class BrainSelector extends LitElement {
 
         ${isRemote && (this._preset === 'claude' || this._preset === 'gemini') ? html`
           <div class="privacy-warning" style="width: 100%; font-size: 11px; color: #ff9800; margin-top: 4px;">
-            ⚠️ <b>Privacy Notice:</b> By using a cloud provider, your prompts and data are sent directly from your browser to their servers using your API key. The developer collects zero data.
+            ⚠️ <b>Third-Party Cloud Notice:</b> Prompts and attached data are sent directly from your browser to ${this._preset === 'claude' ? 'Anthropic (api.anthropic.com)' : 'Google (generativelanguage.googleapis.com)'} using your own API key. See <a href="/privacy.html" target="_blank" rel="noopener" style="color:#00C9A7">Privacy Policy</a>.
+          </div>
+        ` : ''}
+
+        ${!isRemote && !isBuiltin && !this._hasLocal ? html`
+          <div style="width: 100%; font-size: 11px; color: #aaa; margin-top: 4px;">
+            ℹ️ <b>Model Download Notice:</b> Clicking “Download to Disk” fetches model files directly from <code>huggingface.co</code> into your local storage; once saved, inference runs 100 % locally.
+          </div>
+        ` : ''}
+
+        ${isBuiltin && this._chromeAiStatus !== 'readily' && !this._hasLocal ? html`
+          <div style="width: 100%; font-size: 11px; color: #ffb74d; margin-top: 4px;">
+            ℹ️ <b>Chrome Built-in AI Requirements:</b> Desktop Chrome (v128+) with flags enabled:
+            <code>chrome://flags/#prompt-api-for-gemini-nano</code> (Enabled) and
+            <code>chrome://flags/#optimization-guide-on-device-model</code> (Enabled BypassPrefRequirement).
+            <i>Note: Mobile / Android Chrome is not supported yet by Google.</i>
           </div>
         ` : ''}
       </div>

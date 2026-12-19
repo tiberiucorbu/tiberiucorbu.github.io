@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dotspeak — talking-sticker books</title>
+    <meta name="description" content="Make talking stickers for OID pens: pick an emoji or picture, record a sound, print the sheet, get the matching .gme file. Runs entirely in your browser.">
+    <script src="/website-commons/adopt-styles.js" type="module"></script>
+    <script async src="/node_modules/es-module-shims/dist/es-module-shims.js"></script>
+    <script type="importmap">
+        {
+            "imports": {
+                "lit": "/node_modules/lit/index.js",
+                "lit-html": "/node_modules/lit-html/lit-html.js",
+                "lit-html/is-server.js": "/node_modules/lit-html/is-server.js",
+                "lit-element/lit-element.js": "/node_modules/lit-element/lit-element.js",
+                "@lit/reactive-element": "/node_modules/@lit/reactive-element/reactive-element.js",
+                "@huggingface/transformers": "/node_modules/@huggingface/transformers/dist/transformers.web.js",
+                "onnxruntime-web/webgpu": "/node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs",
+                "onnxruntime-common": "/node_modules/onnxruntime-common/dist/esm/index.js",
+                "components/": "/components/",
+                "shared-assets/": "/shared-assets/",
+                "website-commons/": "/website-commons/"
+            }
+        }
+    </script>
+</head>
+<body class="dark-theme">
+    <header>
+        <h1>Dotspeak</h1>
+        <p>Talking-sticker books for OID pens: glyph + voice + printable sheet + matching .gme</p>
+    </header>
+
+    <main>
+        <tc-dotspeak></tc-dotspeak>
+    </main>
+
+    <script src="/website-commons/website-commons.js" type="module"></script>
+    <script src="./dotspeak.js" type="module"></script>
+
+  <div style="position: fixed; bottom: 4px; right: 6px; font-size: 11px; gap: 12px; display: flex; z-index: 9999; background: rgba(0,0,0,0.55); padding: 2px 8px; border-radius: 4px; backdrop-filter: blur(4px);">
+    <a href="/privacy.html" style="color: #aaa; text-decoration: none;">Privacy Policy</a>
+    <a href="/impressum.html" style="color: #aaa; text-decoration: none;">Impressum</a>
+    <a href="/licenses.html" style="color: #aaa; text-decoration: none;">Licenses</a>
+  </div>
+</body>
+</html>

@@ -26,6 +26,9 @@ MODULES=(
   "oripa|oripa-web/math-core|./cmd/wasm|oripa-web/main.wasm"
 )
 
+# dotspeak/dotspeak.wasm is deliberately absent too: its Go source lives only in the sibling
+# `dotspeak` project, which publishes the .wasm + wasm_exec.js pair with its ./deploy-web.sh.
+#
 # lasers-and-atoms/game.wasm is deliberately absent from this table. It is built
 # and published by a sibling project (see lasers-and-atoms/CLAUDE.md); this repo
 # only carries the artifact.

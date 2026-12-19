@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" class="game">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Kids Routine Planner — Day & Week Visual Planner</title>
+  <meta name="description" content="Simple, playful day and week routine planner for kids with emoji activities and star rewards.">
+  <script src="/website-commons/adopt-styles.js" type="module"></script>
+  <link rel="icon"
+        href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📅</text></svg>">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0284C7">
+  <style>
+    html.game, html.game body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      max-height: 100dvh;
+      min-height: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: manipulation;
+      display: block;
+      gap: 0;
+    }
+  </style>
+  <script async src="/node_modules/es-module-shims/dist/es-module-shims.js"></script>
+  <script type="importmap">
+      {
+          "imports": {
+              "lit": "/node_modules/lit/index.js",
+              "lit-html": "/node_modules/lit-html/lit-html.js",
+              "lit-html/is-server.js": "/node_modules/lit-html/is-server.js",
+              "lit-element/lit-element.js": "/node_modules/lit-element/lit-element.js",
+              "@lit/reactive-element": "/node_modules/@lit/reactive-element/reactive-element.js",
+              "components/": "/components/",
+              "shared-assets/": "/shared-assets/",
+              "website-commons/": "/website-commons/"
+          }
+      }
+  </script>
+</head>
+<body class="game">
+  <tc-kids-planner></tc-kids-planner>
+
+  <script src="/website-commons/website-commons.js" type="module"></script>
+  <script src="./planner.js?v=20261003_7" type="module"></script>
+
+  <div style="position: fixed; bottom: 4px; right: 6px; font-size: 11px; gap: 12px; display: flex; z-index: 9999; background: rgba(0,0,0,0.5); padding: 2px 8px; border-radius: 4px; backdrop-filter: blur(4px);">
+    <a href="/privacy.html" style="color: #aaa; text-decoration: none;">Privacy Policy</a>
+    <a href="/impressum.html" style="color: #aaa; text-decoration: none;">Impressum</a>
+  </div>
+</body>
+</html>
