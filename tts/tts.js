@@ -308,6 +308,7 @@ export class TcTts extends LitElement {
         return html`
             <div class="box">
                 ${this.embedded ? nothing : html`<h2>Text to speech</h2>`}
+                <p class="note" style="margin:0;">🤖 AI-synthesized voice audio (EU AI Act Art. 50) — runs locally in your browser after optional model download.</p>
                 <label class="f">Text
                     <textarea .value=${this.text} @input=${(ev) => { this.text = ev.target.value; this._result = null; }}
                               placeholder="What should it say?"></textarea></label>
@@ -343,7 +344,7 @@ export class TcTts extends LitElement {
                 ${this._status ? html`<div class="status">${this._status}</div>` : nothing}
                 ${this._error ? html`<div class="error">${this._error}</div>` : nothing}
                 ${this._url ? html`<audio controls src=${this._url}></audio>` : nothing}
-                ${this._url ? html`<p class="note"><a style="color:var(--accent)" href=${this._url} download="speech.wav">⬇ Download the WAV</a></p>` : nothing}
+                ${this._url ? html`<p class="note"><a style="color:var(--accent)" href=${this._url} download="speech.wav">⬇ Download the WAV</a> · AI-synthesized audio</p>` : nothing}
             </div>`;
     }
 }

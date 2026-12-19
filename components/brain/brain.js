@@ -432,7 +432,7 @@ export function resetBrain() {
   _activeModelId = null; 
   _loading = false; 
 }
-export async function clearBrainCache() { resetBrain(); await caches.delete('tjs-models'); _status('Cache cleared'); }
+export async function clearBrainCache() { resetBrain(); await Promise.all([caches.delete(TJS_CACHE_NAME), caches.delete('tjs-models')]); _status('Cache cleared'); }
 export async function getSavedModelId() { return (await _idbGet('selected-model')) || MODEL_PRESETS['deepseek-r1'].id; }
 export async function saveSelectedModelId(id) { await _idbPut('selected-model', id); }
 

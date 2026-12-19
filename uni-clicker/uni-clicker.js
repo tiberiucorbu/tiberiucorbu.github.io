@@ -1188,9 +1188,9 @@ export class UniClicker extends LitElement {
                         </div>
                     </div>
                     <div class="status-squad-row">
-                        <span class="squad-badge" title="Nyan Cats">🐱 ${this.formatNumber(this.amountNyanCats)}</span>
-                        <span class="squad-badge" title="Super Nyan Cats">🔥 ${this.formatNumber(this.amountSuperNyanCats)}</span>
-                        <span class="squad-badge" title="Ultra Nyan Cats">⚡ ${this.formatNumber(this.amountUltraNyanCats)}</span>
+                        <span class="squad-badge" title="Rainbow Cats">🐱 ${this.formatNumber(this.amountNyanCats)}</span>
+                        <span class="squad-badge" title="Super Rainbow Cats">🔥 ${this.formatNumber(this.amountSuperNyanCats)}</span>
+                        <span class="squad-badge" title="Ultra Rainbow Cats">⚡ ${this.formatNumber(this.amountUltraNyanCats)}</span>
                         <span class="squad-badge" title="Cat Efficiency">✨ ${this.nyanCatEfficiency}x</span>
                         ${this.amountBooster > 0 ? html`
                             <span class="squad-badge booster" title="Catnip Rush active!">🌿 ${Math.ceil(this.amountBooster)}s</span>
@@ -1298,7 +1298,7 @@ export class UniClicker extends LitElement {
                                    @click=${this.buyNyanCat}>
                             <div class="shop-btn-content">
                                 <div class="shop-btn-row">
-                                    <span class="shop-btn-label">🐱 Hire Nyan Cat</span>
+                                    <span class="shop-btn-label">🐱 Hire Rainbow Cat</span>
                                     <span class="shop-cost">🦄 ${this.formatNumber(this.priceNyanCat)}</span>
                                 </div>
                                 <div class="shop-btn-desc">Auto-clicks +1 🦄 / sec</div>
@@ -1311,7 +1311,7 @@ export class UniClicker extends LitElement {
                                    @click=${this.buyNyanCatEfficiency}>
                             <div class="shop-btn-content">
                                 <div class="shop-btn-row">
-                                    <span class="shop-btn-label">✨ Nyan Cat Efficiency</span>
+                                    <span class="shop-btn-label">✨ Rainbow Cat Efficiency</span>
                                     <span class="shop-cost">🦄 ${this.formatNumber(this.priceNyanCatEfficiency)}</span>
                                 </div>
                                 <div class="shop-btn-desc">Multiplies all cat income by 1.25x</div>
@@ -1324,7 +1324,7 @@ export class UniClicker extends LitElement {
                                    @click=${this.upgradeSuperNyanCat}>
                             <div class="shop-btn-content">
                                 <div class="shop-btn-row">
-                                    <span class="shop-btn-label">🔥 Super Nyan Cat</span>
+                                    <span class="shop-btn-label">🔥 Super Rainbow Cat</span>
                                     <span class="shop-cost">🦄 ${this.formatNumber(this.priceSuperNyanCat)}</span>
                                 </div>
                                 <div class="shop-btn-desc">Evolves 1 cat into Super (+5/s)</div>
@@ -1337,7 +1337,7 @@ export class UniClicker extends LitElement {
                                    @click=${this.upgradeUltraNyanCat}>
                             <div class="shop-btn-content">
                                 <div class="shop-btn-row">
-                                    <span class="shop-btn-label">⚡ Ultra Nyan Cat</span>
+                                    <span class="shop-btn-label">⚡ Ultra Rainbow Cat</span>
                                     <span class="shop-cost">🦄 ${this.formatNumber(this.priceUltraNyanCat)}</span>
                                 </div>
                                 <div class="shop-btn-desc">Evolves Super into Ultra (+15/s)</div>

@@ -687,7 +687,7 @@ export class TcVorschuleSentence extends LitElement {
         <div class="wizard-card">
           <div style="font-size: 2.5rem; line-height: 1;">🎧</div>
           <h1 class="wizard-title">
-            ${isDe ? 'Satz-Baumeister (Sprachstand)' : 'Sentence Builder'}
+            ${isDe ? 'Satz-Baumeister' : 'Sentence Builder'}
           </h1>
           <p class="wizard-desc">
             ${isDe

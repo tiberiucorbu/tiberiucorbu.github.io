@@ -35,8 +35,8 @@
         <h2>1. Verantwortlicher (Art. 13 Abs. 1 lit. a DSGVO)</h2>
         <p>
             Imre-Tiberiu CORBU<br>
-            Hubert-Beckers-Str. 12<br>
-            80997 München<br>
+            Theodor-Fischer-Str. 11<br>
+            80999 München<br>
             Deutschland<br>
             E-Mail: <a href="mailto:tiberiu.corbu@gmail.com">tiberiu.corbu@gmail.com</a>
         </p>
@@ -58,7 +58,7 @@
             <a href="https://docs.github.com/en/site-policy/privacy-policies/github-data-protection-addendum" target="_blank" rel="noopener noreferrer">GitHub Data Protection Addendum</a>.
         </p>
         <p>
-            <strong>Hinweis zur Auftragsverarbeitung:</strong> Nach Auffassung des Bayerischen Landesamts für Datenschutzaufsicht (BayLDA) stellt das reine Hosting statischer Websites ohne Datenfluss an den Betreiber und ohne Tracking keine Auftragsverarbeitung im Sinne des Art. 28 DSGVO dar; wir haben keinen direkten Zugriff auf die Server-Logfiles von GitHub.
+            <strong>Hinweis zur Auftragsverarbeitung:</strong> Nach Auffassung des Bayerischen Landesamts für Datenschutzaufsicht (BayLDA) stellt das reine Hosting statischer Websites ohne Datenfluss an den Betreiber und ohne Tracking keine Auftragsverarbeitung im Sinne des Art. 28 DSGVO dar; wir haben keinen direkten Zugriff auf die Server-Logfiles von GitHub. Ergänzend gilt für das GitHub-Konto das Standard-Data-Protection-Addendum (DPA) von GitHub.
         </p>
 
         <h2>3. Lokale Speicherung im Browser (§ 25 Abs. 2 Nr. 2 TDDDG)</h2>
@@ -76,12 +76,12 @@
             <tbody>
                 <tr>
                     <td><code>LocalStorage</code></td>
-                    <td>Darstellungs- und Tool-Einstellungen (Theme, Sprache, Stimmen-/TTS-Parameter, Dotspeak-Druckkalibrierung, Buch-Charaktere &amp; Labels, benutzerdefinierte Vorlagen sowie optional eigene BYOK-API-Schlüssel).</td>
+                    <td>Darstellungs- und Tool-Einstellungen (Theme, Sprache, Stimmen-/TTS-Parameter, Dotspeak-Druckkalibrierung, Buch-Charaktere &amp; Labels, Highscores z. B. <code>water-blob:best</code>, Pet-Status <code>be-more-agent-pet</code>, benutzerdefinierte Vorlagen sowie optional eigene BYOK-API-Schlüssel und <code>brain-hf-token</code>).</td>
                     <td>Bis zur manuellen Löschung im Tool oder Browser</td>
                 </tr>
                 <tr>
                     <td><code>IndexedDB</code></td>
-                    <td>Lokale Arbeitsdaten einzelner Tools (z. B. Picture Books inkl. Bildern/Aufnahmen, Dotspeak-Sticker-Glyphs, Sticker-Bibliothek, Doc Organizer, Activity Tracker, Expiry-Scanner-Verlauf).</td>
+                    <td>Lokale Arbeitsdaten einzelner Tools (Picture Books inkl. Bildern/Aufnahmen, Dotspeak-Sticker-Glyphs, Sticker-Bibliothek, Doc Organizer, Expiry-Scanner-Verlauf, lokale Brain-Datenbank <code>brain</code> sowie gespeicherte Ordner-Handles <code>tc-folder-store</code>).</td>
                     <td>Bis zur manuellen Löschung im Tool oder Browser</td>
                 </tr>
                 <tr>
@@ -131,18 +131,23 @@
             <tbody>
                 <tr>
                     <td>Piper Offline-Stimmen herunterladen (TTS, Dotspeak, Kinderspiele)</td>
-                    <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA) &amp; ggf. <strong>jsDelivr / ProspectOne</strong> (<code>cdn.jsdelivr.net</code>, EU/Global)</td>
-                    <td>Lädt gewählte <code>rhasspy/piper-voices</code> ONNX-Stimmen (und ggf. das eSpeak-ng-Phonemizer-Wörterbuch) einmalig in den lokalen OPFS-Speicher. Danach 100 % offline.</td>
+                    <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA) &amp; <strong>jsDelivr / ProspectOne</strong> (<code>cdn.jsdelivr.net</code>, EU/Global)</td>
+                    <td>Lädt gewählte <code>rhasspy/piper-voices</code> ONNX-Stimmen (von Hugging Face) sowie beim ersten Einsatz das eSpeak-ng-Phonemizer-Wörterbuch (von jsDelivr) einmalig in den lokalen OPFS-Speicher. Danach 100 % offline.</td>
                 </tr>
                 <tr>
                     <td>Phonon 31M Modell herunterladen (Englisch TTS)</td>
                     <td><strong>Fusor / Phonon CDN</strong> (<code>phonon-wasm.fusor.build</code>, USA/Global)</td>
-                    <td>Fallback-Download der Phonon-Gewichte (~46 MB), falls nicht lokal gehostet. Nach Download 100 % offline im OPFS.</td>
+                    <td>Lädt die Phonon-Modellgewichte (~46 MB) beim ersten Download in den lokalen OPFS-Speicher. Danach 100 % offline.</td>
                 </tr>
                 <tr>
                     <td>Lokale LLM-Modelle herunterladen (Brain Selector → „Download to Disk“)</td>
                     <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA)</td>
                     <td>Lädt das von Ihnen gewählte Open-Weights-Modell in den lokalen Speicher/Ordner. Danach erfolgt die Inferenz 100 % lokal.</td>
+                </tr>
+                <tr>
+                    <td>Chrome Built-in AI (Brain Selector → „Chrome Built-in AI / Gemini Nano“)</td>
+                    <td><strong>Google LLC</strong> (Chrome-Browser-Infrastruktur, USA)</td>
+                    <td>Nur wenn Sie diese Option ausdrücklich wählen, lädt Ihr Chrome-Browser das On-Device-Modell (Gemini Nano) direkt über Google herunter; Prompts werden anschließend lokal im Browser verarbeitet.</td>
                 </tr>
             </tbody>
         </table>
@@ -158,8 +163,8 @@
 
         <h3>5.3 Browser-Sprachdienste (Web Speech API)</h3>
         <ul>
-            <li><strong>Spracherkennung (<code>SpeechRecognition</code>):</strong> Wenn Sie in Dotspeak („🎙 Auto-label speech“), Audio-Pipe oder Be-More-Agent die Browser-Spracherkennung aktivieren, kann Ihr Browser (z. B. Google Chrome) die Mikrofonaufnahme zur Transkription an Server des Browser-Herstellers (z. B. Google LLC, USA) senden. Deaktivieren Sie diese Option, wenn Sie vollständig offline bleiben möchten.</li>
-            <li><strong>Browser-Sprachausgabe (<code>speechSynthesis</code>):</strong> In den Kinderspielen können Sie zwischen lokalen Systemstimmen, Online-„Natural“-Stimmen des Browser-/OS-Herstellers (z. B. Google/Microsoft/Apple — ggf. Online-Verarbeitung durch den Anbieter) und <strong>Offline AI (Piper/Phonon)</strong> (100 % lokal nach Download) wählen.</li>
+            <li><strong>Spracherkennung (<code>SpeechRecognition</code>):</strong> Standardmäßig <strong>deaktiviert</strong>. Erst wenn Sie die Spracherkennung ausdrücklich einschalten (Dotspeak „🎙 Auto-label speech“, Audio-Pipe „Live Transcription“ oder Be-More-Agent Mikrofon-Button), kann Ihr Browser (z. B. Google Chrome) die Mikrofonaufnahme zur Transkription an Server des Browser-Herstellers (z. B. Google LLC, USA) senden.</li>
+            <li><strong>Browser-Sprachausgabe (<code>speechSynthesis</code>):</strong> Die Kinderspiele nutzen standardmäßig ausschließlich <strong>lokale Gerätestimmen</strong> (<code>localService</code>). Nur wenn Sie ausdrücklich auf Online-/„Natural“-Stimmen Ihres Browser-/OS-Herstellers (z. B. Google/Microsoft/Apple) umschalten, kann Text online verarbeitet werden. Alternativ steht <strong>Offline AI (Piper/Phonon)</strong> (100 % lokal nach Download) zur Verfügung.</li>
         </ul>
 
         <h3>5.4 Externe Aktions-Buttons und Links</h3>
@@ -169,7 +174,15 @@
             <li><strong>Externe Websites:</strong> Links auf der Startseite (z. B. GitHub, Twitch, Radio Paradise, Nicecream.fm, FluxFM) sind einfache Hyperlinks; erst beim Anklicken verlassen Sie diese Website. Es werden keine externen Bilder, iFrames oder Social-Plugins eingebunden.</li>
         </ul>
 
-        <h2>6. Ihre Rechte nach der DSGVO (Art. 15–22, 77 DSGVO)</h2>
+        <h2>6. Weitere Pflichtangaben (Art. 13 Abs. 2 lit. e &amp; f, Art. 22 DSGVO)</h2>
+        <p>
+            <strong>Pflicht zur Bereitstellung personenbezogener Daten (Art. 13 Abs. 2 lit. e DSGVO):</strong> Die Bereitstellung personenbezogener Daten ist weder gesetzlich noch vertraglich vorgeschrieben. Die Übermittlung Ihrer IP-Adresse an GitHub Pages ist lediglich technisch erforderlich, um die Website auszuliefern. Alle optionalen Drittanbieter-Funktionen (Modell-Downloads, BYOK-KI-APIs, Browser-STT, externe Links) sind freiwillig; bei Nichtnutzung stehen die übrigen lokalen Offline-Funktionen uneingeschränkt zur Verfügung.
+        </p>
+        <p>
+            <strong>Keine automatisierte Entscheidungsfindung / kein Profiling (Art. 13 Abs. 2 lit. f, Art. 22 DSGVO):</strong> Eine automatisierte Entscheidungsfindung einschließlich Profiling gemäß Art. 22 Abs. 1 und 4 DSGVO findet auf dieser Website nicht statt.
+        </p>
+
+        <h2>7. Ihre Rechte nach der DSGVO (Art. 15–22, 77 DSGVO)</h2>
         <p>Sie haben gegenüber dem Verantwortlichen folgende Rechte hinsichtlich der Sie betreffenden personenbezogenen Daten:</p>
         <ul>
             <li><strong>Auskunftsrecht</strong> (Art. 15 DSGVO)</li>
@@ -204,8 +217,8 @@
         <h2>1. Controller (Art. 13(1)(a) GDPR)</h2>
         <p>
             Imre-Tiberiu CORBU<br>
-            Hubert-Beckers-Str. 12<br>
-            80997 München<br>
+            Theodor-Fischer-Str. 11<br>
+            80999 München<br>
             Germany<br>
             Email: <a href="mailto:tiberiu.corbu@gmail.com">tiberiu.corbu@gmail.com</a>
         </p>
@@ -227,7 +240,7 @@
             <a href="https://docs.github.com/en/site-policy/privacy-policies/github-data-protection-addendum" target="_blank" rel="noopener noreferrer">GitHub Data Protection Addendum</a>.
         </p>
         <p>
-            <strong>Note on static hosting:</strong> According to guidance from the Bavarian Data Protection Authority (BayLDA), purely static websites without personal data flowing to the site operator and without tracking do not require a Data Processing Agreement under Art. 28 GDPR. We have no direct access to GitHub's server logs.
+            <strong>Note on static hosting:</strong> According to guidance from the Bavarian Data Protection Authority (BayLDA), purely static websites without personal data flowing to the site operator and without tracking do not require a Data Processing Agreement under Art. 28 GDPR. We have no direct access to GitHub's server logs. In addition, GitHub's standard Data Protection Addendum (DPA) applies to the GitHub account.
         </p>
 
         <h2>3. Local Browser Storage (§ 25(2) No. 2 TDDDG)</h2>
@@ -245,12 +258,12 @@
             <tbody>
                 <tr>
                     <td><code>LocalStorage</code></td>
-                    <td>UI and tool preferences (theme, language, TTS voice tuning, Dotspeak print calibration, book characters &amp; labels, custom templates, optional user-supplied BYOK API keys).</td>
+                    <td>UI and tool preferences (theme, language, TTS voice tuning, Dotspeak print calibration, book characters &amp; labels, highscores such as <code>water-blob:best</code>, pet state <code>be-more-agent-pet</code>, custom templates, optional user-supplied BYOK API keys and <code>brain-hf-token</code>).</td>
                     <td>Until deleted by the user</td>
                 </tr>
                 <tr>
                     <td><code>IndexedDB</code></td>
-                    <td>Local tool workspaces (Picture Books &amp; assets, Dotspeak glyphs, sticker library, Doc Organizer, Activity Tracker, Expiry Scanner history).</td>
+                    <td>Local tool workspaces (Picture Books &amp; assets, Dotspeak glyphs, sticker library, Doc Organizer, Expiry Scanner history, local <code>brain</code> database, and saved folder handles in <code>tc-folder-store</code>).</td>
                     <td>Until deleted by the user</td>
                 </tr>
                 <tr>
@@ -298,18 +311,23 @@
             <tbody>
                 <tr>
                     <td>Download Piper offline voices (TTS, Dotspeak, Kid Games)</td>
-                    <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA) &amp; fallback <strong>jsDelivr</strong> (<code>cdn.jsdelivr.net</code>, EU/Global)</td>
-                    <td>Downloads selected <code>rhasspy/piper-voices</code> ONNX weights (and eSpeak-ng data fallback) once into browser OPFS. 100 % offline afterwards.</td>
+                    <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA) &amp; <strong>jsDelivr / ProspectOne</strong> (<code>cdn.jsdelivr.net</code>, EU/Global)</td>
+                    <td>Downloads selected <code>rhasspy/piper-voices</code> ONNX weights (from Hugging Face) and eSpeak-ng phonemizer data (from jsDelivr) once into browser OPFS. 100 % offline afterwards.</td>
                 </tr>
                 <tr>
                     <td>Download Phonon 31M English model</td>
                     <td><strong>Fusor / Phonon CDN</strong> (<code>phonon-wasm.fusor.build</code>, USA/Global)</td>
-                    <td>Fallback download (~46 MB) when not self-hosted locally. 100 % offline in OPFS afterwards.</td>
+                    <td>Downloads the Phonon model weights (~46 MB) into browser OPFS on first use. 100 % offline afterwards.</td>
                 </tr>
                 <tr>
                     <td>Download local LLM models (Brain Selector → “Download to Disk”)</td>
                     <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA)</td>
                     <td>Downloads user-selected open-weight model files into local storage. Inference runs 100 % locally afterwards.</td>
+                </tr>
+                <tr>
+                    <td>Chrome Built-in AI (Brain Selector → “Chrome Built-in AI / Gemini Nano”)</td>
+                    <td><strong>Google LLC</strong> (Chrome browser infrastructure, USA)</td>
+                    <td>Only when explicitly selected, Chrome downloads the on-device Gemini Nano model directly from Google; prompts are then processed locally in your browser.</td>
                 </tr>
             </tbody>
         </table>
@@ -325,8 +343,8 @@
 
         <h3>5.3 Browser Web Speech API</h3>
         <ul>
-            <li><strong>Speech-to-Text (<code>SpeechRecognition</code>):</strong> When you enable browser speech recognition (Dotspeak “🎙 Auto-label speech”, Audio-Pipe, Be-More-Agent), browsers such as Chrome send microphone audio to the browser vendor's servers (e.g. Google LLC, USA). Leave this disabled to stay 100 % offline.</li>
-            <li><strong>Browser Speech Synthesis (<code>speechSynthesis</code>):</strong> In the kid games, online/neural browser voices may transmit text to your browser/OS vendor (Google/Microsoft/Apple). Choose <strong>Offline AI (Piper/Phonon)</strong> for 100 % local speech after download.</li>
+            <li><strong>Speech-to-Text (<code>SpeechRecognition</code>):</strong> <strong>Disabled by default.</strong> Only when you explicitly opt in (Dotspeak “🎙 Auto-label speech”, Audio-Pipe “Live Transcription”, or Be-More-Agent Mic button) may browsers such as Chrome send microphone audio to the browser vendor's servers (e.g. Google LLC, USA).</li>
+            <li><strong>Browser Speech Synthesis (<code>speechSynthesis</code>):</strong> Kid games default to <strong>local device voices only</strong> (<code>localService</code>). Online/neural browser voices (Google/Microsoft/Apple) are only used if you explicitly select them. Alternatively, choose <strong>Offline AI (Piper/Phonon)</strong> for 100 % local speech after download.</li>
         </ul>
 
         <h3>5.4 External Action Buttons &amp; Links</h3>
@@ -336,7 +354,15 @@
             <li><strong>External Hyperlinks:</strong> Links on the homepage (GitHub, Twitch, Radio Paradise, Nicecream.fm, FluxFM) are plain links; no external images, iframes, or tracking widgets are embedded.</li>
         </ul>
 
-        <h2>6. Your Rights Under GDPR (Art. 15–22, 77 GDPR)</h2>
+        <h2>6. Additional Mandatory Information (Art. 13(2)(e)–(f), Art. 22 GDPR)</h2>
+        <p>
+            <strong>Requirement to provide personal data (Art. 13(2)(e) GDPR):</strong> Providing personal data is neither a statutory nor a contractual requirement. Transmitting your IP address to GitHub Pages is solely technically necessary to deliver the static pages. All optional third-party features (model downloads, BYOK cloud AI, browser STT, external links) are voluntary; declining them leaves all offline browser tools fully usable.
+        </p>
+        <p>
+            <strong>No automated decision-making or profiling (Art. 13(2)(f), Art. 22 GDPR):</strong> No automated decision-making including profiling pursuant to Art. 22(1) and (4) GDPR takes place on this website.
+        </p>
+
+        <h2>7. Your Rights Under GDPR (Art. 15–22, 77 GDPR)</h2>
         <p>You have the right to access (Art. 15), rectify (Art. 16), erase (Art. 17), restrict processing (Art. 18), data portability (Art. 20), object to processing based on legitimate interest (Art. 21), and withdraw consent at any time (Art. 7(3)). You can erase all locally stored data directly in your browser at any time.</p>
         <p>
             <strong>Right to lodge a complaint (Art. 77 GDPR):</strong> You have the right to complain to a supervisory authority, in particular the competent authority for our location:<br>

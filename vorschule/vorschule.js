@@ -218,7 +218,7 @@ export class TcVorschule extends LitElement {
       <div class="hub-container">
         <div class="hub-title">
           <h1>${isDe ? '🦉 Vorschul-Held' : '🦉 Preschool Hero'}</h1>
-          <p>${isDe ? 'Wissenschaftliche Kindergarten- & Schuleignungs-Spiele' : 'Scientific kindergarten & school readiness activities'}</p>
+          <p>${isDe ? 'Spielerische Kindergarten- & Vorschul-Übungen' : 'Playful kindergarten & preschool practice games'}</p>
         </div>
 
         <div class="games-grid">
@@ -226,7 +226,7 @@ export class TcVorschule extends LitElement {
             <span class="game-icon">🔄</span>
             <div class="game-info">
               <span class="game-name">${isDe ? 'Regel-Wechsler (DCCS)' : 'Rule Switcher (DCCS)'}</span>
-              <span class="game-desc">${isDe ? 'Kognitive Flexibilität & Set-Shifting nach Dr. Zelazo' : 'Cognitive flexibility & set shifting'}</span>
+              <span class="game-desc">${isDe ? 'Kognitive Flexibilität & Regelwechsel (inspiriert von DCCS)' : 'Cognitive flexibility & set shifting (inspired by DCCS)'}</span>
             </div>
           </a>
 
@@ -242,7 +242,7 @@ export class TcVorschule extends LitElement {
             <span class="game-icon">🎧</span>
             <div class="game-info">
               <span class="game-name">${isDe ? 'Satz-Reise' : 'Sentence Journey'}</span>
-              <span class="game-desc">${isDe ? 'Sprachstandserhebung & Verbales Satzgedächtnis' : 'Language development & verbal memory'}</span>
+              <span class="game-desc">${isDe ? 'Sprachgefühl & verbales Satzgedächtnis spielerisch üben' : 'Playful language & verbal memory practice'}</span>
             </div>
           </a>
 
@@ -278,6 +278,12 @@ export class TcVorschule extends LitElement {
             </div>
           </a>
         </div>
+
+        <p style="margin-top: 28px; font-size: 0.85rem; color: #64748b; text-align: center; max-width: 680px; margin-left: auto; margin-right: auto; line-height: 1.5;">
+          ${isDe
+            ? 'Hinweis: Alle Spiele sind rein spielerische Alltagsübungen (inspiriert von entwicklungspsychologischen Aufgabenformaten) und kein standardisierter medizinischer, psychologischer oder schulärztlicher Diagnosetest.'
+            : 'Note: All activities are playful everyday practice games inspired by developmental psychology concepts — not a standardized medical, psychological, or school-readiness diagnostic assessment.'}
+        </p>
       </div>
     `;
   }

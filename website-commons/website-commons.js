@@ -3,7 +3,7 @@ import '/components/toast/toast.js';
 const toast = document.createElement('tc-toast-manager');
 document.body.appendChild(toast);
 
-// Ensure every page exposes Privacy Policy, Impressum (§ 5 DDG) and Third-Party Licenses links.
+// Ensure every page exposes Privacy Policy, Impressum (§ 18 MStV) and Third-Party Licenses links.
 function ensureLegalBar() {
     if (!document.body) return;
     const existingPrivacy = document.querySelector('a[href="/privacy.html"]');

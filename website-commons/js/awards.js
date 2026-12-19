@@ -1,9 +1,9 @@
 
 export const awards = {
     1: {
-        label: 'Brain Diarrhea',
-        icon: '💩',
-        risk: 'Might spontaneously combust or delete your browser history.'
+        label: 'Brain Static',
+        icon: '🌀',
+        risk: 'Might spontaneously combust or surprise your browser.'
     },
     2: {
         label: 'Shower Thinking',
@@ -11,9 +11,9 @@ export const awards = {
         risk: 'Logic is as slippery as a wet bar of soap.'
     },
     3: {
-        label: 'Get Shit Done',
+        label: 'Gets Stuff Done',
         icon: '🛠️',
-        risk: 'Built with caffeine and pure spite. UI is optional.'
+        risk: 'Built with caffeine and pure determination. UI is optional.'
     },
     4: {
         label: 'Actually Useful',
