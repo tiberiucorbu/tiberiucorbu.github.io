@@ -1,1 +1,6 @@
-/home/tiber/Sync/prompts/doc-organizer/prompts.json
+{
+  "visual_prompt": "Extract doc info to JSON.\nSchema:\n{\n  \"category\": \"string\",\n  \"subcategory\": \"string\",\n  \"what\": \"string\",\n  \"who\": \"string\",\n  \"to_whom\": \"string\",\n  \"amount\": \"string\",\n  \"ids\": \"string\",\n  \"expiry_date\": \"YYYY-MM-DD\",\n  \"due_date\": \"YYYY-MM-DD\",\n  \"date\": \"YYYY-MM-DD\",\n  \"additional\": \"string\"\n}",
+  "text_step1": "Extract basic details from text: date, what, who, to_whom, amount, ids. Text: {{text}}",
+  "text_step2": "Context: {{step1}}\nChoose best category from list:\n{{catList}}\nIdentify expiry_date and due_date if any.",
+  "text_step3": "Based on:\n{{step1}}\n{{step2}}\nGenerate JSON:\n{\"category\":\"\", \"subcategory\":\"\", \"date\":\"\", \"what\":\"\", \"who\":\"\", \"to_whom\":\"\", \"amount\":\"\", \"ids\":\"\", \"expiry_date\":\"\", \"due_date\":\"\", \"additional\":\"\"}"
+}
