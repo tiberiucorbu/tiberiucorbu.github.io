@@ -729,7 +729,7 @@ def generate_licenses_html(packages):
   <h2>Site License</h2>
   <details>
     <summary>
-      <strong>tibi.rocks / tiberiucorbu.github.io</strong>
+      <strong>tiberiucorbu.github.io</strong>
       <span class="license-badge">MIT</span>
       <span class="author">Imre-Tiberiu CORBU</span>
     </summary>
