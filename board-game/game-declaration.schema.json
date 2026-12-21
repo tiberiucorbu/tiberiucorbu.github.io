@@ -14,7 +14,7 @@
         "description": { "type": "string", "description": "Brief summary of game rules and goal" },
         "gridType": { "type": "string", "enum": ["hex", "square", "track", "card_stack"] },
         "trackType": { "type": "string" },
-        "pawnsPerPlayer": { "type": "number", "default": 1, "description": "Number of pawns/bunnies/frogs per player in step games" },
+        "pawnsPerPlayer": { "type": "number", "default": 1, "description": "Number of pawns/grasshoppers/frogs per player in step games" },
         "hexOrientation": { "type": "string", "enum": ["pointy", "flat"], "default": "pointy" },
         "hexRadius": { "type": "number", "default": 46 },
         "squareSize": { "type": "number", "default": 64 }
@@ -148,7 +148,7 @@
             "count": { "type": "number", "default": 1 },
             "faces": {
               "type": "array",
-              "description": "Custom dice faces, e.g. [1, 2, 3, 4] or [1, 2, 3, '🥕']"
+              "description": "Custom dice faces, e.g. [1, 2, 3, 4] or [1, 2, 3, '🌻']"
             }
           }
         },
@@ -220,6 +220,8 @@
         },
         "fixedSteps": { "type": "number", "default": 2 },
         "wallJumping": { "type": "boolean", "default": false, "description": "Whether pawns can jump over 1-tile walls/mountains during pathfinding" },
+        "startsOffBoard": { "type": "boolean", "default": false, "description": "Whether all pawns start outside the board in reserve and hop onto circle 0 on their first step" },
+        "hopOverOccupied": { "type": "boolean", "default": false, "description": "No two pawns may share a circle; landing on an occupied circle hops over seated pawn(s) to the next free circle" },
         "combat": {
           "type": "object",
           "properties": {
