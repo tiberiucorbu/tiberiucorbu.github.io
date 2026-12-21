@@ -723,57 +723,57 @@ const CARD_DUNGEON_JSON = {
   }
 };
 
-// PRESET 4: LOTTI KAROTTI (FUNNY BUNNY STEP RACE WITH ROTATING CARROT DIAL & TRAPDOORS)
-const LOTTI_KAROTTI_JSON = {
+// PRESET 4: GRASSHOPPER HILL (HOPPING GRASSHOPPER RACE WITH ROTATING SUNFLOWER DIAL & TRAPDOORS)
+const GRASSHOPPER_HILL_JSON = {
   meta: {
-    id: "lotti_karotti",
-    title: "🥕 Lotti Karotti: Funny Bunny Mountain",
-    description: "Race your bunnies up the spiral green mountain to the Giant Golden Carrot! Throw dice for 1-4 steps or draw Bunny cards. When the Carrot Dial turns, secret trapdoors open under bubbles on the hill: if your bunny lands on an open hole or the dial opens beneath you, PLOPP – it falls through into the burrow! First bunny to reach the summit carrot wins!",
+    id: "grasshopper_hill",
+    title: "🦗 Grasshopper Hill: Meadow Race",
+    description: "Race your grasshoppers from outside the meadow up the spiral green hill to the Giant Golden Sunflower! No two grasshoppers can share a circle — if a spot is taken, you leapfrog over to the next free circle! When the Sunflower Dial spins, secret burrows open beneath the hill: land on an open hole or get caught when one opens and PLOPP — you fall through! First grasshopper to reach the Golden Sunflower wins!",
     gridType: "track",
     trackType: "spiral",
     pawnsPerPlayer: 3
   },
   board: {
     tiles: [
-      { stepIndex: 0, x: -240, y: 180, label: "Start Base", type: "start", fill: "#15803d", icon: "🌱" },
-      { stepIndex: 1, x: -175, y: 205, label: "Burrow 1", type: "hole", isHole: true, fill: "#166534", icon: "🐾" },
+      { stepIndex: 0, x: -240, y: 180, label: "Meadow Entry", type: "path", fill: "#15803d", icon: "🌱" },
+      { stepIndex: 1, x: -175, y: 205, label: "Burrow 2", type: "hole", isHole: true, fill: "#166534", icon: "🌿" },
       { stepIndex: 2, x: -110, y: 220, label: "Mushroom", type: "jump", jumpSteps: 2, fill: "#b45309", icon: "🍄" },
-      { stepIndex: 3, x: -40, y: 225, label: "Burrow 3", type: "hole", isHole: true, fill: "#166534", icon: "🐾" },
-      { stepIndex: 4, x: 30, y: 220, label: "Burrow 4", type: "hole", isHole: true, fill: "#166534", icon: "🐾" },
+      { stepIndex: 3, x: -40, y: 225, label: "Burrow 4", type: "hole", isHole: true, fill: "#166534", icon: "🌿" },
+      { stepIndex: 4, x: 30, y: 220, label: "Burrow 5", type: "hole", isHole: true, fill: "#166534", icon: "🌿" },
       { stepIndex: 5, x: 100, y: 205, label: "Mud Slide", type: "slide", slideSteps: 2, fill: "#7c2d12", icon: "🍌" },
-      { stepIndex: 6, x: 170, y: 175, label: "Burrow 6", type: "hole", isHole: true, fill: "#166534", icon: "🐾" },
+      { stepIndex: 6, x: 170, y: 175, label: "Burrow 7", type: "hole", isHole: true, fill: "#166534", icon: "🌿" },
       { stepIndex: 7, x: 230, y: 135, label: "Safe Stone", type: "safe", fill: "#334155", icon: "🛡️" },
-      { stepIndex: 8, x: 260, y: 75, label: "Burrow 8", type: "hole", isHole: true, fill: "#166534", icon: "🐾" },
+      { stepIndex: 8, x: 260, y: 75, label: "Burrow 9", type: "hole", isHole: true, fill: "#166534", icon: "🌿" },
       { stepIndex: 9, x: 260, y: 5, label: "Mushroom", type: "jump", jumpSteps: 2, fill: "#b45309", icon: "🍄" },
-      { stepIndex: 10, x: 235, y: -65, label: "Burrow 10", type: "hole", isHole: true, fill: "#166534", icon: "🐾" },
+      { stepIndex: 10, x: 235, y: -65, label: "Burrow 11", type: "hole", isHole: true, fill: "#166534", icon: "🌿" },
       { stepIndex: 11, x: 185, y: -125, label: "Safe Stone", type: "safe", fill: "#334155", icon: "🛡️" },
-      { stepIndex: 12, x: 115, y: -175, label: "Burrow 12", type: "hole", isHole: true, fill: "#166534", icon: "🐾" },
+      { stepIndex: 12, x: 115, y: -175, label: "Burrow 13", type: "hole", isHole: true, fill: "#166534", icon: "🌿" },
       { stepIndex: 13, x: 35, y: -205, label: "Mud Slide", type: "slide", slideSteps: 2, fill: "#7c2d12", icon: "🍌" },
-      { stepIndex: 14, x: -45, y: -205, label: "Burrow 14", type: "hole", isHole: true, fill: "#166534", icon: "🐾" },
+      { stepIndex: 14, x: -45, y: -205, label: "Burrow 15", type: "hole", isHole: true, fill: "#166534", icon: "🌿" },
       { stepIndex: 15, x: -125, y: -175, label: "Dial Gear", type: "dial_spin", triggerDial: true, fill: "#6b21a8", icon: "🔄" },
-      { stepIndex: 16, x: -195, y: -125, label: "Burrow 16", type: "hole", isHole: true, fill: "#166534", icon: "🐾" },
+      { stepIndex: 16, x: -195, y: -125, label: "Burrow 17", type: "hole", isHole: true, fill: "#166534", icon: "🌿" },
       { stepIndex: 17, x: -235, y: -55, label: "Mushroom", type: "jump", jumpSteps: 2, fill: "#b45309", icon: "🍄" },
-      { stepIndex: 18, x: -225, y: 20, label: "Burrow 18", type: "hole", isHole: true, fill: "#166534", icon: "🐾" },
+      { stepIndex: 18, x: -225, y: 20, label: "Burrow 19", type: "hole", isHole: true, fill: "#166534", icon: "🌿" },
       { stepIndex: 19, x: -180, y: 90, label: "Safe Stone", type: "safe", fill: "#334155", icon: "🛡️" },
-      { stepIndex: 20, x: -110, y: 125, label: "Burrow 20", type: "hole", isHole: true, fill: "#166534", icon: "🐾" },
+      { stepIndex: 20, x: -110, y: 125, label: "Burrow 21", type: "hole", isHole: true, fill: "#166534", icon: "🌿" },
       { stepIndex: 21, x: -35, y: 140, label: "Mud Slide", type: "slide", slideSteps: 2, fill: "#7c2d12", icon: "🍌" },
-      { stepIndex: 22, x: 40, y: 125, label: "Burrow 22", type: "hole", isHole: true, fill: "#166534", icon: "🐾" },
-      { stepIndex: 23, x: 105, y: 90, label: "Peak Steps", type: "path", fill: "#15803d", icon: "🐾" },
-      { stepIndex: 24, x: 0, y: -95, label: "Golden Carrot", type: "finish", fill: "#f59e0b", icon: "🥕" }
+      { stepIndex: 22, x: 40, y: 125, label: "Burrow 23", type: "hole", isHole: true, fill: "#166534", icon: "🌿" },
+      { stepIndex: 23, x: 105, y: 90, label: "Peak Step", type: "path", fill: "#15803d", icon: "🌿" },
+      { stepIndex: 24, x: 0, y: -95, label: "Golden Sunflower", type: "finish", fill: "#f59e0b", icon: "🌻" }
     ],
     dial: {
-      id: "carrot_dial",
-      label: "Giant Carrot Dial",
-      icon: "🥕",
+      id: "sunflower_dial",
+      label: "Giant Sunflower Dial",
+      icon: "🌻",
       cx: 0,
       cy: -10,
       radius: 46,
       currentStep: 0,
       states: [
-        { name: "Phase I (North Burrows)", openHoles: [3, 10, 18], message: "🥕 CLICK-CLACK! Secret burrows opened under bubbles 3, 10, and 18!" },
-        { name: "Phase II (East Burrows)", openHoles: [6, 14, 22], message: "🥕 CLICK-CLACK! Secret burrows opened under bubbles 6, 14, and 22!" },
-        { name: "Phase III (South Burrows)", openHoles: [1, 8, 16], message: "🥕 CLICK-CLACK! Secret burrows opened under bubbles 1, 8, and 16!" },
-        { name: "Phase IV (Summit Burrows)", openHoles: [4, 12, 20], message: "🥕 CLICK-CLACK! Secret burrows opened under bubbles 4, 12, and 20!" }
+        { name: "Phase I (North Burrows)", openHoles: [3, 10, 18], message: "🌻 CLICK-CLACK! Secret burrows opened under circles 4, 11, and 19!" },
+        { name: "Phase II (East Burrows)", openHoles: [6, 14, 22], message: "🌻 CLICK-CLACK! Secret burrows opened under circles 7, 15, and 23!" },
+        { name: "Phase III (South Burrows)", openHoles: [1, 8, 16], message: "🌻 CLICK-CLACK! Secret burrows opened under circles 2, 9, and 17!" },
+        { name: "Phase IV (Summit Burrows)", openHoles: [4, 12, 20], message: "🌻 CLICK-CLACK! Secret burrows opened under circles 5, 13, and 21!" }
       ]
     }
   },
@@ -781,32 +781,34 @@ const LOTTI_KAROTTI_JSON = {
     dice: {
       sides: 6,
       count: 1,
-      faces: [1, 2, 3, 4, "🥕", "🥕"]
+      faces: [1, 2, 3, 4, "🌻", "🌻"]
     },
     decks: [
       {
-        id: "lotti_cards",
-        name: "Bunny Card Deck",
+        id: "hopper_cards",
+        name: "Grasshopper Card Deck",
         isMovementDeck: true,
         cards: [
-          { id: "hop_1", name: "Hop 1 Step 🐰", icon: "🐰", movementSteps: 1, description: "Hop 1 bubble up the mountain." },
-          { id: "hop_1_b", name: "Hop 1 Step 🐰", icon: "🐰", movementSteps: 1, description: "Hop 1 bubble up the mountain." },
-          { id: "hop_2", name: "Hop 2 Steps 🐰🐰", icon: "🐰🐰", movementSteps: 2, description: "Hop 2 bubbles up the mountain." },
-          { id: "hop_2_b", name: "Hop 2 Steps 🐰🐰", icon: "🐰🐰", movementSteps: 2, description: "Hop 2 bubbles up the mountain." },
-          { id: "hop_3", name: "Hop 3 Steps 🐰🐰🐰", icon: "🐰🐰🐰", movementSteps: 3, description: "Hop 3 bubbles up the mountain." },
-          { id: "carrot_turn", name: "CLICK-CLACK! Turn Carrot 🥕", icon: "🥕", movementSteps: 0, dialTurn: true, description: "Turn the Giant Carrot! Rotating burrows open and close!" },
-          { id: "carrot_turn_b", name: "CLICK-CLACK! Turn Carrot 🥕", icon: "🥕", movementSteps: 0, dialTurn: true, description: "Turn the Giant Carrot! Rotating burrows open and close!" }
+          { id: "hop_1", name: "Hop 1 Circle 🦗", icon: "🦗", movementSteps: 1, description: "Hop 1 circle up the hill (leapfrog over occupied circles)." },
+          { id: "hop_1_b", name: "Hop 1 Circle 🦗", icon: "🦗", movementSteps: 1, description: "Hop 1 circle up the hill (leapfrog over occupied circles)." },
+          { id: "hop_2", name: "Hop 2 Circles 🦗🦗", icon: "🦗🦗", movementSteps: 2, description: "Hop 2 circles up the hill (leapfrog over occupied circles)." },
+          { id: "hop_2_b", name: "Hop 2 Circles 🦗🦗", icon: "🦗🦗", movementSteps: 2, description: "Hop 2 circles up the hill (leapfrog over occupied circles)." },
+          { id: "hop_3", name: "Hop 3 Circles 🦗🦗🦗", icon: "🦗🦗🦗", movementSteps: 3, description: "Hop 3 circles up the hill (leapfrog over occupied circles)." },
+          { id: "sunflower_turn", name: "CLICK-CLACK! Spin Sunflower 🌻", icon: "🌻", movementSteps: 0, dialTurn: true, description: "Spin the Giant Sunflower! Secret burrows open and close!" },
+          { id: "sunflower_turn_b", name: "CLICK-CLACK! Spin Sunflower 🌻", icon: "🌻", movementSteps: 0, dialTurn: true, description: "Spin the Giant Sunflower! Secret burrows open and close!" }
         ]
       }
     ]
   },
   rules: {
     movement: "card_draw",
+    startsOffBoard: true,
+    hopOverOccupied: true,
     turnPhases: ["draw", "move", "action", "end"],
     winCondition: {
       type: "reach_finish_first",
       target: 24,
-      description: "First bunny to reach the Golden Carrot (Step 24) wins the mountain race!"
+      description: "First grasshopper to reach the Golden Sunflower wins the meadow race!"
     }
   }
 };
@@ -1613,9 +1615,9 @@ export class TcBoardGame extends LitElement {
       box-shadow: 0 20px 42px rgba(0, 0, 0, 0.75), 0 6px 16px rgba(0, 0, 0, 0.4);
     }
 
-    .solitaire-card.carrot-card {
+    .solitaire-card.dial-card {
       background: linear-gradient(180deg, #fffcf7 0%, #fff7ed 100%);
-      border: 2px solid #ea580c;
+      border: 2px solid #d97706;
     }
 
     .solitaire-inner-border {
@@ -1626,7 +1628,7 @@ export class TcBoardGame extends LitElement {
       pointer-events: none;
     }
 
-    .solitaire-card.carrot-card .solitaire-inner-border {
+    .solitaire-card.dial-card .solitaire-inner-border {
       border-color: rgba(234, 88, 12, 0.35);
     }
 
@@ -1660,7 +1662,7 @@ export class TcBoardGame extends LitElement {
       margin-bottom: 2px;
     }
 
-    .solitaire-card.carrot-card .solitaire-rank {
+    .solitaire-card.dial-card .solitaire-rank {
       color: #c2410c;
     }
 
@@ -1761,23 +1763,24 @@ export class TcBoardGame extends LitElement {
       margin-top: 2px;
     }
 
-    .solitaire-card-title.carrot {
-      color: #c2410c;
+    .solitaire-card-title.dial {
+      color: #b45309;
     }
 
     .solitaire-card-desc {
-      font-size: 9.5px;
+      font-size: 10px;
       color: #475569;
-      line-height: 1.25;
-      margin-bottom: 2px;
+      line-height: 1.3;
+      margin-bottom: 4px;
     }
 
     .solitaire-card-btn {
       width: 100%;
-      padding: 8px 10px;
-      border-radius: 8px;
+      min-height: 42px;
+      padding: 10px 12px;
+      border-radius: 10px;
       font-weight: 900;
-      font-size: 11px;
+      font-size: 12.5px;
       cursor: pointer;
       border: none;
       box-shadow: 0 4px 10px rgba(0,0,0,0.25);
@@ -1785,7 +1788,7 @@ export class TcBoardGame extends LitElement {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 4px;
+      gap: 6px;
     }
 
     .solitaire-card-btn.hop {
@@ -1798,13 +1801,13 @@ export class TcBoardGame extends LitElement {
       transform: translateY(-1px);
     }
 
-    .solitaire-card-btn.carrot {
-      background: linear-gradient(135deg, #ea580c, #c2410c);
+    .solitaire-card-btn.dial {
+      background: linear-gradient(135deg, #d97706, #b45309);
       color: #ffffff;
     }
 
-    .solitaire-card-btn.carrot:hover {
-      background: linear-gradient(135deg, #c2410c, #9a3412);
+    .solitaire-card-btn.dial:hover {
+      background: linear-gradient(135deg, #b45309, #92400e);
       transform: translateY(-1px);
     }
 
@@ -1869,38 +1872,72 @@ export class TcBoardGame extends LitElement {
 
     .view-controls {
       position: absolute;
-      bottom: 12px;
+      bottom: 14px;
       right: 12px;
       display: flex;
       flex-direction: column;
+      align-items: center;
       gap: 6px;
-      z-index: 5;
+      padding: 6px;
+      border-radius: 14px;
+      background: rgba(11, 15, 22, 0.82);
+      border: 1.5px solid #334155;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(8px);
+      z-index: 8;
     }
 
     .icon-btn {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      background: rgba(22, 28, 38, 0.85);
-      border: 1px solid #334155;
-      color: #fff;
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.95);
+      border: 1.5px solid #475569;
+      color: #ffffff;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      font-size: 15px;
-      backdrop-filter: blur(4px);
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1;
+      touch-action: manipulation;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
     }
 
     .icon-btn:hover {
-      background: #2a374a;
+      background: #334155;
+      border-color: #00c9a7;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+      background: #0f766e;
+    }
+
+    .zoom-readout {
+      min-width: 44px;
+      padding: 4px 2px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #334155;
+      color: #facc15;
+      font-size: 11px;
+      font-weight: 900;
+      text-align: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .zoom-readout:hover {
+      border-color: #facc15;
     }
 
     /* BOTTOM HUD & ACTIONS BAR */
     .bottom-bar {
       background: #161c26;
       border-top: 1px solid #232d3d;
-      padding: 8px 12px;
+      padding: 8px 12px 24px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -1908,6 +1945,58 @@ export class TcBoardGame extends LitElement {
       z-index: 10;
       box-shadow: 0 -4px 16px rgba(0,0,0,0.4);
       flex-shrink: 0;
+    }
+
+    .track-pawns-row {
+      gap: 8px;
+      overflow-x: auto;
+      max-width: 56%;
+    }
+
+    .pawn-chip-btn {
+      min-height: 40px;
+      padding: 6px 11px;
+      font-size: 12.5px;
+      border-radius: 12px;
+      touch-action: manipulation;
+    }
+
+    .respawn-btn {
+      min-height: 40px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .track-dial-btn {
+      min-height: 48px;
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+
+    .dial-status-pill {
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 10px;
+      padding: 6px 12px;
+      min-height: 42px;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .end-turn-btn {
+      min-height: 48px;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 800;
+      white-space: nowrap;
     }
 
     .inventory-group {
@@ -1963,15 +2052,16 @@ export class TcBoardGame extends LitElement {
       background: linear-gradient(135deg, #00c9a7 0%, #0284c7 100%);
       border: 2px solid #ffffff;
       border-radius: 12px;
-      padding: 4px 12px 4px 6px;
+      padding: 6px 14px 6px 8px;
       cursor: pointer;
       user-select: none;
       color: #03141f;
       box-shadow: 0 0 16px rgba(0, 201, 167, 0.6), 0 4px 10px rgba(0,0,0,0.5);
       animation: pulseThrowDice 1.5s infinite;
       transition: all 0.2s ease;
-      height: 42px;
+      min-height: 48px;
       box-sizing: border-box;
+      touch-action: manipulation;
     }
 
     .roll-dice-btn:hover {
@@ -3508,6 +3598,208 @@ export class TcBoardGame extends LitElement {
       70% { transform: scale(1.2); }
       100% { transform: scale(1); opacity: 1; }
     }
+
+    /* MOBILE-FRIENDLY TOUCH SIZING */
+    @media (max-width: 768px) {
+      header {
+        padding: 8px 10px;
+      }
+
+      header .btn {
+        min-height: 40px;
+        padding: 8px 14px;
+        font-size: 13px;
+        border-radius: 10px;
+      }
+
+      .game-title {
+        font-size: 14px;
+      }
+
+      .mode-pill {
+        display: none;
+      }
+
+      .turn-banner {
+        height: auto !important;
+        min-height: 52px;
+        padding: 6px 10px !important;
+      }
+
+      .turn-steps-chips {
+        display: none;
+      }
+
+      .turn-player-name {
+        font-size: 14px !important;
+      }
+
+      .turn-step-guide {
+        font-size: 11.5px !important;
+      }
+
+      .board-action-prompt {
+        top: 10px;
+        padding: 11px 18px;
+        font-size: 14px;
+        min-height: 46px;
+        border-radius: 24px;
+        max-width: calc(100% - 24px);
+        white-space: normal;
+        text-align: center;
+      }
+
+      .view-controls {
+        bottom: 12px;
+        right: 10px;
+        gap: 8px;
+        padding: 7px;
+      }
+
+      .icon-btn {
+        width: 50px;
+        height: 50px;
+        font-size: 26px;
+        border-radius: 12px;
+      }
+
+      .zoom-readout {
+        min-width: 50px;
+        padding: 5px 2px;
+        font-size: 12px;
+      }
+
+      .bottom-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        padding: 10px 10px max(28px, env(safe-area-inset-bottom));
+      }
+
+      .track-pawns-row,
+      .bottom-bar .inventory-group {
+        max-width: 100% !important;
+        width: 100%;
+        gap: 8px !important;
+        padding-bottom: 2px;
+      }
+
+      .pawn-chip-btn,
+      .bottom-bar .inv-chip {
+        min-height: 44px;
+        padding: 8px 12px;
+        font-size: 13px;
+      }
+
+      .respawn-btn {
+        min-height: 44px;
+        padding: 8px 14px;
+        font-size: 13.5px;
+      }
+
+      .bottom-bar .action-controls {
+        width: 100%;
+        justify-content: stretch;
+        gap: 8px !important;
+        flex-wrap: wrap;
+      }
+
+      .roll-dice-btn {
+        flex: 1 1 160px;
+        min-height: 54px;
+        justify-content: center;
+        padding: 8px 16px;
+        border-radius: 14px;
+      }
+
+      .btn-primary-title {
+        font-size: 15px;
+      }
+
+      .btn-sub-hint {
+        font-size: 11.5px;
+      }
+
+      .track-dial-btn,
+      .end-turn-btn,
+      .bottom-bar .btn {
+        min-height: 54px !important;
+        padding: 10px 16px !important;
+        font-size: 14.5px !important;
+        border-radius: 12px;
+        justify-content: center;
+      }
+
+      .end-turn-btn {
+        flex: 0 1 auto;
+        min-width: 126px;
+      }
+
+      .dial-status-pill {
+        min-height: 54px;
+        padding: 8px 12px;
+        font-size: 13px;
+      }
+
+      .solitaire-card {
+        width: 232px;
+        height: auto;
+        min-height: 295px;
+        padding: 12px;
+      }
+
+      .solitaire-card-title {
+        font-size: 15px;
+      }
+
+      .solitaire-card-desc {
+        font-size: 11.5px;
+      }
+
+      .solitaire-card-btn {
+        min-height: 48px;
+        padding: 12px 14px;
+        font-size: 14px;
+      }
+
+      .toast-log {
+        left: 10px;
+        right: 74px;
+        bottom: 12px;
+        max-width: none;
+        transform: none;
+        font-size: 12px;
+        padding: 7px 12px;
+      }
+
+      .preset-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .preset-card {
+        padding: 12px 14px;
+      }
+
+      .preset-card-title {
+        font-size: 15px;
+      }
+
+      .count-btn {
+        min-height: 46px;
+        min-width: 58px;
+        font-size: 15px;
+      }
+
+      .player-name-input {
+        min-height: 44px;
+        font-size: 15px;
+      }
+
+      .start-game-btn {
+        min-height: 56px;
+        font-size: 17px;
+      }
+    }
   `;
 
   constructor() {
@@ -3579,6 +3871,8 @@ export class TcBoardGame extends LitElement {
 
     this._isDragging = false;
     this._dragStart = { x: 0, y: 0 };
+    this._activePointers = new Map();
+    this._pinchStart = null;
   }
 
   disconnectedCallback() {
@@ -3604,8 +3898,65 @@ export class TcBoardGame extends LitElement {
     return this.gameConfig?.meta?.gridType === "track";
   }
 
-  get isLotti() {
-    return this.isTrackGame && (this.gameConfig?.meta?.id === "lotti_karotti" || this.selectedPresetId === "lotti");
+  get isHoppers() {
+    return this.isTrackGame && (this.gameConfig?.meta?.id === "grasshopper_hill" || this.selectedPresetId === "hoppers");
+  }
+
+  get startsOffBoard() {
+    return this.isTrackGame && !!this.gameConfig?.rules?.startsOffBoard;
+  }
+
+  get hopOverOccupied() {
+    return this.isTrackGame && !!this.gameConfig?.rules?.hopOverOccupied;
+  }
+
+  getStepBadge(tile) {
+    if (!tile) return "";
+    if (tile.type === "finish") return "GOAL";
+    if (this.startsOffBoard) return `${tile.stepIndex + 1}`;
+    return tile.type === "start" ? "START" : `${tile.stepIndex}`;
+  }
+
+  getStepLabel(stepIndex) {
+    const tiles = this.gameConfig?.board?.tiles || [];
+    const maxStep = tiles.length - 1;
+    if (stepIndex < 0) return "OUTSIDE";
+    if (stepIndex >= maxStep) return "GOAL";
+    if (this.startsOffBoard) return `Circle ${stepIndex + 1}`;
+    return stepIndex === 0 ? "START" : `Step ${stepIndex}`;
+  }
+
+  getOccupantsAtStep(stepIndex, excludePawnId = null) {
+    const found = [];
+    for (const pl of (this.gameConfig?.players || [])) {
+      for (const pw of (pl.pawns || [])) {
+        if (pw.status === "active" && pw.step === stepIndex && pw.id !== excludePawnId) {
+          found.push({ player: pl, pawn: pw });
+        }
+      }
+    }
+    return found;
+  }
+
+  computeTrackMove(pawn, steps) {
+    const tiles = this.gameConfig?.board?.tiles || [];
+    const maxStep = Math.max(0, tiles.length - 1);
+    const startStep = pawn.status === "reserve" ? (this.startsOffBoard ? -1 : 0) : pawn.step;
+    const baseStep = Math.min(maxStep, startStep + steps);
+    let targetStep = baseStep;
+    const hoppedOver = [];
+
+    if (this.hopOverOccupied) {
+      while (targetStep < maxStep) {
+        const occ = this.getOccupantsAtStep(targetStep, pawn.id);
+        if (occ.length === 0) break;
+        hoppedOver.push({ step: targetStep, occupants: occ });
+        targetStep++;
+      }
+    }
+
+    const tile = tiles.find(t => t.stepIndex === targetStep) || tiles[targetStep] || null;
+    return { startStep, baseStep, targetStep, hoppedOver, tile };
   }
 
   get isLilyPond() {
@@ -3633,7 +3984,7 @@ export class TcBoardGame extends LitElement {
   }
 
   // Synthesized audio effects
-  playCarrotDialSound() {
+  playDialClickSound() {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
@@ -4062,13 +4413,13 @@ export class TcBoardGame extends LitElement {
       ];
     } else if (presetId === "cards") {
       this.gameConfig = JSON.parse(JSON.stringify(CARD_DUNGEON_JSON));
-    } else if (presetId === "lotti") {
-      this.gameConfig = JSON.parse(JSON.stringify(LOTTI_KAROTTI_JSON));
+    } else if (presetId === "hoppers") {
+      this.gameConfig = JSON.parse(JSON.stringify(GRASSHOPPER_HILL_JSON));
       this.setupPlayers = [
-        { id: "p1", name: "Ruby Bunnies", color: "#ef4444", icon: "🐰" },
-        { id: "p2", name: "Aqua Bunnies", color: "#06b6d4", icon: "🐰" },
-        { id: "p3", name: "Sunny Bunnies", color: "#f59e0b", icon: "🐰" },
-        { id: "p4", name: "Amethyst Bunnies", color: "#a855f7", icon: "🐰" }
+        { id: "p1", name: "Ruby Hoppers", color: "#ef4444", icon: "🦗" },
+        { id: "p2", name: "Aqua Hoppers", color: "#06b6d4", icon: "🦗" },
+        { id: "p3", name: "Sunny Hoppers", color: "#f59e0b", icon: "🦗" },
+        { id: "p4", name: "Amethyst Hoppers", color: "#a855f7", icon: "🦗" }
       ];
     } else if (presetId === "bridges") {
       this.gameConfig = JSON.parse(JSON.stringify(LILY_POND_BRIDGES_JSON));
@@ -4097,7 +4448,8 @@ export class TcBoardGame extends LitElement {
     const spawnPoints = this.gameConfig.spawnPoints || [];
     const maxHp = this.gameConfig.rules?.maxHp || 3;
     const isTrack = this.isTrackGame;
-    const pawnsPerPlayer = this.gameConfig.meta.pawnsPerPlayer || (isTrack ? (this.isLotti ? 3 : 2) : 1);
+    const pawnsPerPlayer = this.gameConfig.meta.pawnsPerPlayer || (isTrack ? (this.isHoppers ? 3 : 2) : 1);
+    const offBoardStart = isTrack && !!this.gameConfig.rules?.startsOffBoard;
 
     for (let i = 0; i < this.playerCount; i++) {
       const p = this.setupPlayers[i];
@@ -4105,12 +4457,13 @@ export class TcBoardGame extends LitElement {
       const pawns = [];
       if (isTrack) {
         for (let k = 0; k < pawnsPerPlayer; k++) {
+          const startsActive = !offBoardStart && k === 0;
           pawns.push({
             id: `p${i}_pawn${k}`,
             name: `${p.name} #${k + 1}`,
             shortName: `${p.name[0] || 'P'}${k + 1}`,
-            step: k === 0 ? 0 : -1,
-            status: k === 0 ? "active" : "reserve"
+            step: startsActive ? 0 : -1,
+            status: startsActive ? "active" : "reserve"
           });
         }
       }
@@ -4870,7 +5223,7 @@ export class TcBoardGame extends LitElement {
         this.diceRolling = false;
 
         // Special dial trigger dice face
-        if (this.diceValue === "🥕" || this.diceValue === "🌊" || this.diceValue === "🌉" || this.diceValue === "🔄") {
+        if (this.diceValue === "🌻" || this.diceValue === "🌊" || this.diceValue === "🌉" || this.diceValue === "🔄") {
           this.addLog(`${this.activePlayer.name} rolled [${this.diceValue}]! The dial rotates!`);
           this.turnDial("dice");
           this.turnPhase = "action";
@@ -4963,18 +5316,14 @@ export class TcBoardGame extends LitElement {
 
       const chosenPawn = (this.selectedPawnIndex !== null && p.pawns?.[this.selectedPawnIndex]);
       if (chosenPawn && (chosenPawn.status === 'active' || chosenPawn.status === 'reserve')) {
-        const cur = chosenPawn.status === 'reserve' ? 0 : chosenPawn.step;
-        const targetStep = Math.min(maxStep, cur + steps);
-        const t = tiles.find(tile => tile.stepIndex === targetStep);
-        if (t) validTargets.push(t);
+        const move = this.computeTrackMove(chosenPawn, steps);
+        if (move.tile) validTargets.push(move.tile);
       } else {
         (p.pawns || []).forEach(pawn => {
           if (pawn.status === "reserve" || pawn.status === "active") {
-            const cur = pawn.status === "reserve" ? 0 : pawn.step;
-            const targetStep = Math.min(maxStep, cur + steps);
-            const t = tiles.find(tile => tile.stepIndex === targetStep);
-            if (t && !validTargets.some(vt => vt.stepIndex === t.stepIndex)) {
-              validTargets.push(t);
+            const move = this.computeTrackMove(pawn, steps);
+            if (move.tile && !validTargets.some(vt => vt.stepIndex === move.tile.stepIndex)) {
+              validTargets.push(move.tile);
             }
           }
         });
@@ -5237,16 +5586,13 @@ export class TcBoardGame extends LitElement {
       const p = this.activePlayer;
       const pawn = p.pawns?.[index];
       const steps = typeof this.diceValue === "number" ? this.diceValue : (parseInt(this.diceValue) || 1);
-      const tiles = this.gameConfig.board.tiles || [];
-      const maxStep = tiles.length - 1;
       if (pawn && (pawn.status === "reserve" || pawn.status === "active")) {
-        const cur = pawn.status === "reserve" ? 0 : pawn.step;
-        const targetStep = Math.min(maxStep, cur + steps);
-        const t = tiles.find(tile => tile.stepIndex === targetStep);
-        this.validMoves = t ? [t] : [];
-        const fromLabel = pawn.status === "reserve" ? "START" : `Step ${pawn.step}`;
-        const toLabel = targetStep === 0 ? "START" : `Step ${targetStep}`;
-        this.addLog(`👉 Selected ${pawn.name} (${fromLabel})! Ready to hop to ${toLabel}.`);
+        const move = this.computeTrackMove(pawn, steps);
+        this.validMoves = move.tile ? [move.tile] : [];
+        const fromLabel = pawn.status === "reserve" ? (this.startsOffBoard ? "OUTSIDE" : "START") : this.getStepLabel(pawn.step);
+        const toLabel = this.getStepLabel(move.targetStep);
+        const leapNote = move.hoppedOver.length > 0 ? ` (leapfrogs ${move.hoppedOver.length} occupied circle${move.hoppedOver.length > 1 ? 's' : ''}!)` : '';
+        this.addLog(`👉 Selected ${pawn.name} (${fromLabel})! Ready to hop to ${toLabel}${leapNote}.`);
       }
     }
     this.requestUpdate();
@@ -5259,22 +5605,35 @@ export class TcBoardGame extends LitElement {
     this.validMoves = [];
     this.drawnMovementCard = null;
 
-    const tiles = this.gameConfig.board?.tiles || [];
-    const maxStep = tiles.length - 1;
+    const move = this.computeTrackMove(pawn, steps);
+    const { startStep, targetStep, hoppedOver } = move;
 
-    let startStep = pawn.status === "reserve" ? 0 : pawn.step;
     pawn.status = "active";
-    pawn.step = startStep;
+    if (!this.startsOffBoard && startStep === 0 && pawn.step < 0) {
+      pawn.step = 0;
+    }
     this.requestUpdate();
 
-    const targetStep = Math.min(maxStep, startStep + steps);
-    this.addLog(`🐰 ${player.name}'s ${pawn.name} is hopping ${steps} step${steps > 1 ? 's' : ''} to Step ${targetStep}...`);
+    const hopperIcon = this.isHoppers ? "🦗" : "🐸";
+    const fromText = startStep < 0 ? "from outside the board" : `from ${this.getStepLabel(startStep)}`;
+    this.addLog(`${hopperIcon} ${player.name}'s ${pawn.name} hops ${steps} ${fromText} toward ${this.getStepLabel(targetStep)}...`);
 
-    for (let s = startStep + 1; s <= targetStep; s++) {
+    const firstStep = startStep + 1;
+    for (let s = firstStep; s <= targetStep; s++) {
       pawn.step = s;
-      this.playHopSound(s);
+      const isLeapOver = hoppedOver.some(h => h.step === s - 1);
+      if (isLeapOver) {
+        this.playBoingSound();
+      } else {
+        this.playHopSound(s);
+      }
       this.requestUpdate();
       await new Promise(r => setTimeout(r, 340));
+    }
+
+    if (hoppedOver.length > 0) {
+      const jumpedNames = hoppedOver.flatMap(h => h.occupants.map(o => o.pawn.shortName)).join(", ");
+      this.addLog(`${hopperIcon} LEAPFROG! Hopped over ${jumpedNames} ➔ landed on ${this.getStepLabel(targetStep)}!`);
     }
 
     this.isHopping = false;
@@ -5284,20 +5643,21 @@ export class TcBoardGame extends LitElement {
   }
 
   async movePawnToStep(player, pawn, targetStep) {
-    const cur = pawn.status === "reserve" ? 0 : pawn.step;
+    const cur = pawn.status === "reserve" ? (this.startsOffBoard ? -1 : 0) : pawn.step;
     const steps = Math.max(1, targetStep - cur);
     await this.executeTrackHop(player, pawn, steps);
   }
 
   async resolveTrackLanding(player, pawn, landStep) {
     const tiles = this.gameConfig.board?.tiles || [];
+    const maxStep = tiles.length - 1;
     const tile = tiles.find(t => t.stepIndex === landStep) || tiles[landStep];
 
-    // 1. OPEN HOLE / BURROW (Lotti Karotti)
+    // 1. OPEN HOLE / BURROW (Grasshopper Hill)
     if (this.openHoles.includes(landStep)) {
       this.fallingPawnId = pawn.id;
       this.playPlopHoleSound();
-      this.addLog(`🕳️ PLOPP! Trapdoor was OPEN on Step ${landStep}! ${player.name}'s ${pawn.name} fell into the burrow!`);
+      this.addLog(`🕳️ PLOPP! Trapdoor was OPEN on ${this.getStepLabel(landStep)}! ${player.name}'s ${pawn.name} fell into the burrow!`);
       this.requestUpdate();
       await new Promise(r => setTimeout(r, 650));
       pawn.status = "lost";
@@ -5311,7 +5671,7 @@ export class TcBoardGame extends LitElement {
     if (tile?.bridgeId && !this.activeBridges.includes(tile.bridgeId)) {
       this.fallingPawnId = pawn.id;
       this.playSplashSound();
-      this.addLog(`💦 SPLASH! Bridge is RETRACTED on Step ${landStep}! ${player.name}'s ${pawn.name} fell into the pond!`);
+      this.addLog(`💦 SPLASH! Bridge is RETRACTED on ${this.getStepLabel(landStep)}! ${player.name}'s ${pawn.name} fell into the pond!`);
       this.requestUpdate();
       await new Promise(r => setTimeout(r, 650));
       pawn.status = "lost";
@@ -5324,8 +5684,13 @@ export class TcBoardGame extends LitElement {
     // 3. JUMP EFFECT (Mushroom bounce / Frog leap forward)
     if (tile?.jumpSteps) {
       this.playBoingSound();
-      const jumpedStep = Math.min(tiles.length - 1, pawn.step + tile.jumpSteps);
-      this.addLog(`🍄 BOING! ${pawn.name} bounced +${tile.jumpSteps} steps forward to Step ${jumpedStep}!`);
+      let jumpedStep = Math.min(maxStep, pawn.step + tile.jumpSteps);
+      if (this.hopOverOccupied) {
+        while (jumpedStep < maxStep && this.getOccupantsAtStep(jumpedStep, pawn.id).length > 0) {
+          jumpedStep++;
+        }
+      }
+      this.addLog(`🍄 BOING! ${pawn.name} bounced +${tile.jumpSteps} forward to ${this.getStepLabel(jumpedStep)}!`);
       this.hoppingPawnId = pawn.id;
       this.requestUpdate();
       await new Promise(r => setTimeout(r, 380));
@@ -5336,7 +5701,7 @@ export class TcBoardGame extends LitElement {
       if (this.openHoles.includes(jumpedStep)) {
         this.fallingPawnId = pawn.id;
         this.playPlopHoleSound();
-        this.addLog(`🕳️ PLOPP! Bounced right into an OPEN burrow on Step ${jumpedStep}!`);
+        this.addLog(`🕳️ PLOPP! Bounced right into an OPEN burrow on ${this.getStepLabel(jumpedStep)}!`);
         this.requestUpdate();
         await new Promise(r => setTimeout(r, 650));
         pawn.status = "lost";
@@ -5348,7 +5713,7 @@ export class TcBoardGame extends LitElement {
       if (tiles.find(t => t.stepIndex === jumpedStep)?.bridgeId && !this.activeBridges.includes(tiles.find(t => t.stepIndex === jumpedStep).bridgeId)) {
         this.fallingPawnId = pawn.id;
         this.playSplashSound();
-        this.addLog(`💦 SPLASH! Bounced onto retracted bridge on Step ${jumpedStep}! Into the pond!`);
+        this.addLog(`💦 SPLASH! Bounced onto retracted bridge on ${this.getStepLabel(jumpedStep)}! Into the pond!`);
         this.requestUpdate();
         await new Promise(r => setTimeout(r, 650));
         pawn.status = "lost";
@@ -5362,11 +5727,40 @@ export class TcBoardGame extends LitElement {
     // 4. SLIDE EFFECT (Mud slide / Banana peel)
     if (tile?.slideSteps) {
       this.playDamageSound();
-      const slidStep = Math.max(0, pawn.step - tile.slideSteps);
-      this.addLog(`🍌 WHOOSH! Slipped, sliding back to Step ${slidStep}!`);
+      let slidStep = pawn.step - tile.slideSteps;
+      if (this.hopOverOccupied) {
+        while (slidStep >= 0 && this.getOccupantsAtStep(slidStep, pawn.id).length > 0) {
+          slidStep--;
+        }
+      } else {
+        slidStep = Math.max(0, slidStep);
+      }
+
       await new Promise(r => setTimeout(r, 300));
-      pawn.step = slidStep;
+      if (slidStep < 0 && this.startsOffBoard) {
+        pawn.status = "reserve";
+        pawn.step = -1;
+        this.addLog(`🍌 WHOOSH! Slipped all the way back outside the hill!`);
+        this.requestUpdate();
+        this.turnPhase = "action";
+        return;
+      }
+      pawn.step = Math.max(0, slidStep);
+      this.addLog(`🍌 WHOOSH! Slipped back to ${this.getStepLabel(pawn.step)}!`);
       this.requestUpdate();
+
+      if (this.openHoles.includes(pawn.step)) {
+        this.fallingPawnId = pawn.id;
+        this.playPlopHoleSound();
+        this.addLog(`🕳️ PLOPP! Slid right into an OPEN burrow on ${this.getStepLabel(pawn.step)}!`);
+        this.requestUpdate();
+        await new Promise(r => setTimeout(r, 650));
+        pawn.status = "lost";
+        this.fallingPawnId = null;
+        this.turnPhase = "action";
+        this.requestUpdate();
+        return;
+      }
     }
 
     // 5. DIAL SPIN TILE EFFECT (Stepped on gear)
@@ -5392,7 +5786,7 @@ export class TcBoardGame extends LitElement {
     const dial = this.gameConfig.board?.dial;
     if (!dial || !dial.states || dial.states.length === 0) return;
 
-    this.playCarrotDialSound();
+    this.playDialClickSound();
     this.dialStep = (this.dialStep + 1) % dial.states.length;
     this.dialRotation = (this.dialRotation || 0) + (360 / dial.states.length);
     dial.currentStep = this.dialStep;
@@ -5403,7 +5797,7 @@ export class TcBoardGame extends LitElement {
 
     const dialName = dial.label || "Dial";
     const srcText = source === "dice" ? "🎲 Rolled Dial Icon" : source === "tile" ? "🔄 Stepped on Gear" : source === "card" ? "🃏 Action Card" : "👆 Clicked Dial";
-    this.addLog(`${dial.icon || "🥕"} ${dialName} rotated (${srcText})! Now ${state.name}. ${state.message || ""}`);
+    this.addLog(`${dial.icon || "🌻"} ${dialName} rotated (${srcText})! Now ${state.name}. ${state.message || ""}`);
     this.requestUpdate();
 
     // Check all active pawns across all players to see if any fell into a newly opened hole or retracted bridge!
@@ -5413,7 +5807,7 @@ export class TcBoardGame extends LitElement {
           if (this.openHoles.includes(pawn.step)) {
             this.fallingPawnId = pawn.id;
             this.playPlopHoleSound();
-            this.addLog(`🕳️ PLOPP! The trapdoor opened beneath ${p.name}'s ${pawn.name} on Step ${pawn.step}! It fell down the burrow!`);
+            this.addLog(`🕳️ PLOPP! The trapdoor opened beneath ${p.name}'s ${pawn.name} on ${this.getStepLabel(pawn.step)}! It fell down the burrow!`);
             this.requestUpdate();
             await new Promise(r => setTimeout(r, 650));
             pawn.status = "lost";
@@ -5468,19 +5862,17 @@ export class TcBoardGame extends LitElement {
       let chosenPawn = null;
       if (this.selectedPawnIndex !== null && p.pawns?.[this.selectedPawnIndex]) {
         const candidate = p.pawns[this.selectedPawnIndex];
-        const cur = candidate.status === "reserve" ? 0 : candidate.step;
-        const candTarget = cur + steps;
-        if (candTarget === targetStep || (candTarget >= targetStep && targetStep === this.gameConfig.board.tiles.length - 1)) {
-          chosenPawn = candidate;
+        if (candidate.status === "active" || candidate.status === "reserve") {
+          if (this.computeTrackMove(candidate, steps).targetStep === targetStep) {
+            chosenPawn = candidate;
+          }
         }
       }
 
       if (!chosenPawn) {
         chosenPawn = (p.pawns || []).find(pawn => {
           if (pawn.status === "active" || pawn.status === "reserve") {
-            const cur = pawn.status === "reserve" ? 0 : pawn.step;
-            const cand = cur + steps;
-            return cand === targetStep || (cand >= targetStep && targetStep === this.gameConfig.board.tiles.length - 1);
+            return this.computeTrackMove(pawn, steps).targetStep === targetStep;
           }
           return false;
         });
@@ -6270,39 +6662,117 @@ export class TcBoardGame extends LitElement {
   }
 
   // ==========================================
-  // VIEWPORT PAN & ZOOM
+  // VIEWPORT PAN & ZOOM (WITH PINCH-TO-ZOOM)
   // ==========================================
 
+  _getSvgPanScale(targetEl) {
+    const svgEl = this.shadowRoot?.querySelector('svg.board-svg') || targetEl?.closest?.('.viewport-container')?.querySelector?.('svg.board-svg');
+    if (!svgEl) return 1;
+    const rect = svgEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return 1;
+    return Math.max(800 / rect.width, 600 / rect.height);
+  }
+
+  zoomBy(factor) {
+    this.zoom = Math.max(0.4, Math.min(3.2, Number((this.zoom * factor).toFixed(3))));
+  }
+
+  focusActivePawn() {
+    if (this.isTrackGame) {
+      const p = this.activePlayer;
+      const tiles = this.gameConfig.board?.tiles || [];
+      const pawn = (this.selectedPawnIndex !== null && p?.pawns?.[this.selectedPawnIndex]) ||
+                   (p?.pawns || []).find(pw => pw.status === 'active') ||
+                   (p?.pawns || []).find(pw => pw.status === 'reserve');
+      if (pawn) {
+        let fx = -240, fy = 180;
+        if (pawn.status === 'reserve' && this.startsOffBoard) {
+          fx = -280;
+          fy = 220;
+        } else {
+          const step = pawn.status === 'reserve' ? 0 : pawn.step;
+          const tile = tiles.find(t => t.stepIndex === step) || tiles[0];
+          if (tile) { fx = tile.x; fy = tile.y; }
+        }
+        const targetZoom = 1.45;
+        this.zoom = targetZoom;
+        this.pan = { x: -fx * targetZoom, y: -fy * targetZoom };
+        return;
+      }
+    }
+    this.resetView();
+  }
+
   handlePointerDown(e) {
-    if (e.target.closest(".tile-polygon.valid-move") || e.target.closest(".tile-group") || e.target.closest(".dial-container") || e.target.closest(".pawn-meeple") || e.target.closest("button") || e.target.closest(".roll-dice-btn") || e.target.closest(".board-action-prompt")) return;
+    if (e.target.closest(".view-controls") || e.target.closest("button") || e.target.closest(".roll-dice-btn") || e.target.closest(".board-action-prompt")) return;
+
+    this._activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (this._activePointers.size === 2) {
+      this._isDragging = false;
+      const pts = Array.from(this._activePointers.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+      const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      this._pinchStart = { dist, mid, zoom: this.zoom, pan: { ...this.pan }, scale: this._getSvgPanScale(e.currentTarget) };
+      return;
+    }
+
+    if (e.target.closest(".tile-polygon.valid-move") || e.target.closest(".tile-group") || e.target.closest(".dial-container") || e.target.closest(".pawn-meeple")) return;
     this._isDragging = true;
     this._dragStart = { x: e.clientX, y: e.clientY };
+    this._dragScale = this._getSvgPanScale(e.currentTarget);
     this._initialPan = { ...this.pan };
   }
 
   handlePointerMove(e) {
+    if (this._activePointers.has(e.pointerId)) {
+      this._activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    if (this._activePointers.size === 2 && this._pinchStart) {
+      const pts = Array.from(this._activePointers.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+      const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      const ratio = dist / this._pinchStart.dist;
+      const newZoom = Math.max(0.4, Math.min(3.2, this._pinchStart.zoom * ratio));
+      const panScale = this._pinchStart.scale || 1;
+      this.zoom = newZoom;
+      this.pan = {
+        x: this._pinchStart.pan.x + (mid.x - this._pinchStart.mid.x) * panScale,
+        y: this._pinchStart.pan.y + (mid.y - this._pinchStart.mid.y) * panScale
+      };
+      return;
+    }
+
     if (!this._isDragging) return;
-    const dx = e.clientX - this._dragStart.x;
-    const dy = e.clientY - this._dragStart.y;
+    const scale = this._dragScale || 1;
+    const dx = (e.clientX - this._dragStart.x) * scale;
+    const dy = (e.clientY - this._dragStart.y) * scale;
     this.pan = {
       x: this._initialPan.x + dx,
       y: this._initialPan.y + dy
     };
   }
 
-  handlePointerUp() {
+  handlePointerUp(e) {
+    if (e?.pointerId !== undefined) {
+      this._activePointers.delete(e.pointerId);
+    }
+    if (this._activePointers.size < 2) {
+      this._pinchStart = null;
+    }
     this._isDragging = false;
   }
 
   handleWheel(e) {
     e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.1 : 0.9;
-    this.zoom = Math.max(0.35, Math.min(2.5, this.zoom * factor));
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    this.zoomBy(factor);
   }
 
   resetView() {
     this.pan = { x: 0, y: 0 };
-    this.zoom = this.isSafari ? 1.05 : 0.9;
+    this.zoom = this.isSafari ? 1.05 : (this.isTrackGame ? 0.95 : 0.9);
   }
 
   // ==========================================
@@ -6375,12 +6845,14 @@ export class TcBoardGame extends LitElement {
   }
 
   renderReservePawns() {
-    const isLotti = this.isLotti;
-    const icon = isLotti ? "🐰" : "🐸";
+    const isHoppers = this.isHoppers;
+    const icon = isHoppers ? "🦗" : "🐸";
     return this.gameConfig.players?.map((p, pIdx) => {
       const reserves = (p.pawns || []).filter(pw => pw.status === "reserve");
       if (reserves.length === 0) return null;
       const isCurrent = pIdx === this.activePlayerIndex;
+      const selectedPawn = isCurrent && this.selectedPawnIndex !== null ? p.pawns?.[this.selectedPawnIndex] : null;
+      const isSelectedReserve = isCurrent && selectedPawn?.status === "reserve";
       return svg`
         <g
           transform="translate(${18 + pIdx * 34}, 36)"
@@ -6392,7 +6864,8 @@ export class TcBoardGame extends LitElement {
             }
           }}"
         >
-          <circle r="12" fill="${p.color}" stroke="${isCurrent ? '#fff' : '#000'}" stroke-width="${isCurrent ? 2.5 : 1}" />
+          ${isSelectedReserve ? svg`<circle r="16" fill="none" stroke="#facc15" stroke-width="2.5" stroke-dasharray="4,3" />` : null}
+          <circle r="12" fill="${p.color}" stroke="${isSelectedReserve ? '#facc15' : isCurrent ? '#fff' : '#000'}" stroke-width="${isCurrent ? 2.5 : 1}" />
           <text x="0" y="4" font-size="11" text-anchor="middle">${icon}</text>
           <rect x="-8" y="14" width="16" height="11" rx="4" fill="#0f172a" stroke="${p.color}" stroke-width="0.8" />
           <text x="0" y="22" font-size="8" font-weight="900" fill="#facc15" text-anchor="middle">x${reserves.length}</text>
@@ -6402,8 +6875,8 @@ export class TcBoardGame extends LitElement {
   }
 
   renderLostPawns() {
-    const isLotti = this.isLotti;
-    const badge = isLotti ? "🕳️" : "💦";
+    const isHoppers = this.isHoppers;
+    const badge = isHoppers ? "🕳️" : "💦";
     return this.gameConfig.players?.map((p, pIdx) => {
       const lost = (p.pawns || []).filter(pw => pw.status === "lost");
       if (lost.length === 0) return null;
@@ -6429,22 +6902,29 @@ export class TcBoardGame extends LitElement {
                      (p.pawns || []).find(pw => pw.status === 'reserve');
     if (!chosenPawn) return null;
 
+    const isOffBoardStart = this.startsOffBoard && chosenPawn.status === 'reserve';
     const curStep = chosenPawn.status === 'reserve' ? 0 : chosenPawn.step;
-    const fromTile = tiles.find(t => t.stepIndex === curStep) || tiles[0];
+    const fromPoint = isOffBoardStart
+      ? { x: -347 + this.activePlayerIndex * 34, y: 236 }
+      : (tiles.find(t => t.stepIndex === curStep) || tiles[0]);
     const toTile = this.validMoves[0];
-    if (!fromTile || !toTile) return null;
+    if (!fromPoint || !toTile) return null;
 
-    const midX = (fromTile.x + toTile.x) / 2;
-    const midY = Math.min(fromTile.y, toTile.y) - 50;
+    const steps = typeof this.diceValue === "number" ? this.diceValue : (parseInt(this.diceValue) || 1);
+    const moveInfo = this.computeTrackMove(chosenPawn, steps);
+    const isLeapfrog = moveInfo.hoppedOver.length > 0;
+
+    const midX = (fromPoint.x + toTile.x) / 2;
+    const midY = Math.min(fromPoint.y, toTile.y) - 55;
 
     return svg`
       <g class="trajectory-group" pointer-events="none">
         <!-- Parabolic Arched Hop Trajectory -->
         <path
-          d="M ${fromTile.x},${fromTile.y} Q ${midX},${midY} ${toTile.x},${toTile.y}"
+          d="M ${fromPoint.x},${fromPoint.y} Q ${midX},${midY} ${toTile.x},${toTile.y}"
           fill="none"
-          stroke="#facc15"
-          stroke-width="3"
+          stroke="${isLeapfrog ? '#38bdf8' : '#facc15'}"
+          stroke-width="3.5"
           stroke-dasharray="6,4"
           stroke-linecap="round"
           style="animation: dashHop 0.8s linear infinite; filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.7));"
@@ -6453,8 +6933,8 @@ export class TcBoardGame extends LitElement {
         <circle cx="${toTile.x}" cy="${toTile.y}" r="28" fill="none" stroke="#00c9a7" stroke-width="2.5" stroke-dasharray="5,4" style="animation: spinRing 3s linear infinite;" />
         <!-- Target Banner -->
         <g class="bouncing-arrow" transform="translate(${toTile.x}, ${toTile.y - 34})">
-          <rect x="-32" y="-14" width="64" height="15" rx="5" fill="#00c9a7" stroke="#ffffff" stroke-width="0.8" />
-          <text x="0" y="-3" font-size="8.5" font-weight="900" fill="#042f2e" text-anchor="middle">🎯 LAND HERE</text>
+          <rect x="${isLeapfrog ? -40 : -32}" y="-14" width="${isLeapfrog ? 80 : 64}" height="15" rx="5" fill="#00c9a7" stroke="#ffffff" stroke-width="0.8" />
+          <text x="0" y="-3" font-size="8.5" font-weight="900" fill="#042f2e" text-anchor="middle">${isLeapfrog ? '🦗 LEAPFROG!' : '🎯 LAND HERE'}</text>
           <polygon points="-5,1 5,1 0,6" fill="#00c9a7" />
         </g>
       </g>
@@ -6462,7 +6942,7 @@ export class TcBoardGame extends LitElement {
   }
 
   renderActivePawnsOnTrack() {
-    const isLotti = this.isLotti;
+    const isHoppers = this.isHoppers;
     const tiles = this.gameConfig.board?.tiles || [];
 
     const pawnsByStep = {};
@@ -6519,20 +6999,27 @@ export class TcBoardGame extends LitElement {
             <!-- Pedestal Stand -->
             <ellipse cx="0" cy="9" rx="12" ry="5" fill="${item.player.color}" stroke="${isSelected ? '#facc15' : '#ffffff'}" stroke-width="${isSelected ? 2 : 1.2}" />
 
-            <!-- 3D Character Figurine (Bunny or Frog) -->
-            ${isLotti ? svg`
-              <path d="M -9,9 C -11,1 -8,-6 0,-7 C 8,-6 11,1 9,9 Z" fill="${item.player.color}" stroke="#ffffff" stroke-width="1.5" />
-              <ellipse cx="0" cy="3" rx="4.5" ry="5" fill="rgba(255,255,255,0.4)" />
-              <circle cx="0" cy="-14" r="9" fill="${item.player.color}" stroke="#ffffff" stroke-width="1.5" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.3))" />
-              <!-- Long Bunny Ears -->
-              <path d="M -4,-21 C -7,-33 -1,-35 -2,-21 Z" fill="${item.player.color}" stroke="#ffffff" stroke-width="1.2" />
-              <path d="M -3.8,-22 C -5.8,-30 -1.8,-31 -2.3,-22 Z" fill="#f472b6" />
-              <path d="M 4,-21 C 1,-35 7,-33 2,-21 Z" fill="${item.player.color}" stroke="#ffffff" stroke-width="1.2" />
-              <path d="M 3.8,-22 C 1.8,-30 5.8,-31 2.3,-22 Z" fill="#f472b6" />
-              <!-- Eyes & Nose -->
-              <circle cx="-3" cy="-14" r="1.4" fill="#0f172a" />
-              <circle cx="3" cy="-14" r="1.4" fill="#0f172a" />
-              <polygon points="-1.5,-10 1.5,-10 0,-8.5" fill="#f472b6" />
+            <!-- 3D Character Figurine (Grasshopper or Frog) -->
+            ${isHoppers ? svg`
+              <!-- Springy Grasshopper Hind Legs -->
+              <path d="M -6,7 L -14,-5 L -10,8" fill="none" stroke="${item.player.color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M 6,7 L 14,-5 L 10,8" fill="none" stroke="${item.player.color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+              <!-- Thorax & Wing Shell -->
+              <ellipse cx="0" cy="2" rx="8.5" ry="9" fill="${item.player.color}" stroke="#ffffff" stroke-width="1.5" />
+              <ellipse cx="0" cy="3" rx="4.5" ry="6" fill="rgba(255,255,255,0.38)" />
+              <!-- Grasshopper Head -->
+              <circle cx="0" cy="-11" r="8" fill="${item.player.color}" stroke="#ffffff" stroke-width="1.5" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.3))" />
+              <!-- Antennae -->
+              <path d="M -3,-18 Q -10,-28 -13,-24" fill="none" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round" />
+              <path d="M 3,-18 Q 10,-28 13,-24" fill="none" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round" />
+              <circle cx="-13" cy="-24" r="1.8" fill="#fef08a" />
+              <circle cx="13" cy="-24" r="1.8" fill="#fef08a" />
+              <!-- Big Bright Eyes & Smile -->
+              <circle cx="-3.5" cy="-12" r="2.6" fill="#ffffff" stroke="#0f172a" stroke-width="0.9" />
+              <circle cx="-3.5" cy="-12" r="1.2" fill="#0f172a" />
+              <circle cx="3.5" cy="-12" r="2.6" fill="#ffffff" stroke="#0f172a" stroke-width="0.9" />
+              <circle cx="3.5" cy="-12" r="1.2" fill="#0f172a" />
+              <path d="M -2.5,-7.5 Q 0,-5.5 2.5,-7.5" fill="none" stroke="#0f172a" stroke-width="1.2" stroke-linecap="round" />
             ` : svg`
               <ellipse cx="0" cy="4" rx="11" ry="8" fill="${item.player.color}" stroke="#ffffff" stroke-width="1.5" />
               <ellipse cx="0" cy="4" rx="6" ry="5" fill="rgba(255,255,255,0.35)" />
@@ -7166,7 +7653,7 @@ export class TcBoardGame extends LitElement {
     return svg`
       <g transform="translate(${400 + this.pan.x}, ${300 + this.pan.y}) scale(${this.zoom})">
         <!-- Thematic Scenery Background -->
-        ${this.isLotti ? svg`
+        ${this.isHoppers ? svg`
           <ellipse cx="0" cy="15" rx="380" ry="260" fill="#14532d" opacity="0.45" />
           <ellipse cx="0" cy="0" rx="290" ry="200" fill="#15803d" opacity="0.45" />
           <ellipse cx="0" cy="-20" rx="195" ry="140" fill="#16a34a" opacity="0.5" />
@@ -7214,6 +7701,7 @@ export class TcBoardGame extends LitElement {
         ${tiles.map(tile => {
           const isOpenHole = this.openHoles.includes(tile.stepIndex);
           const isValid = this.validMoves.some(m => m.stepIndex === tile.stepIndex);
+          const badgeLabel = this.getStepBadge(tile);
 
           if (isOpenHole) {
             return svg`
@@ -7222,13 +7710,12 @@ export class TcBoardGame extends LitElement {
                 <ellipse cx="${tile.x}" cy="${tile.y + 3}" rx="18" ry="12" fill="#000" />
                 <text x="${tile.x}" y="${tile.y - 12}" font-size="8" font-weight="900" fill="#ef4444" text-anchor="middle">🕳️ HOLE</text>
                 <text x="${tile.x}" y="${tile.y + 6}" font-size="15" text-anchor="middle">🕳️</text>
-                <text x="${tile.x}" y="${tile.y + 19}" font-size="9" font-weight="900" fill="#fca5a5" text-anchor="middle">${tile.type === 'start' ? 'START' : tile.stepIndex}</text>
+                <text x="${tile.x}" y="${tile.y + 19}" font-size="9" font-weight="900" fill="#fca5a5" text-anchor="middle">${badgeLabel}</text>
               </g>
             `;
           }
 
-          const badgeLabel = tile.type === 'start' ? 'START' : tile.type === 'finish' ? 'GOAL' : `${tile.stepIndex}`;
-          const badgeWidth = tile.type === 'start' ? 36 : tile.type === 'finish' ? 30 : 22;
+          const badgeWidth = badgeLabel === 'START' ? 36 : badgeLabel === 'GOAL' ? 30 : 22;
 
           return svg`
             <g class="tile-group" style="cursor: pointer;" @click="${() => this.handleTileClick(tile)}">
@@ -7262,11 +7749,14 @@ export class TcBoardGame extends LitElement {
             <text x="-32" y="3" font-size="8" font-weight="900" fill="#94a3b8" text-anchor="middle">IV</text>
 
             <g transform="rotate(${this.dialRotation || 0})" style="transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);">
-              ${this.isLotti ? svg`
-                <path d="M -7,6 L 7,6 L 0,-34 Z" fill="#ea580c" stroke="#fff" stroke-width="1.2" />
-                <path d="M -5,6 Q -10,16 -12,20 Q -4,14 0,8 Q 4,14 12,20 Q 10,16 5,6 Z" fill="#22c55e" />
-                <circle cx="0" cy="0" r="10" fill="#c2410c" stroke="#fff" stroke-width="1.5" />
-                <text x="0" y="4" font-size="11" text-anchor="middle">🥕</text>
+              ${this.isHoppers ? svg`
+                <!-- Spinning Golden Sunflower Dial -->
+                <path d="M -6,0 L 0,-34 L 6,0 Z" fill="#facc15" stroke="#fff" stroke-width="1" />
+                <path d="M -6,0 L 0,34 L 6,0 Z" fill="#eab308" stroke="#fff" stroke-width="0.9" />
+                <path d="M 0,-6 L 34,0 L 0,6 Z" fill="#eab308" stroke="#fff" stroke-width="0.9" />
+                <path d="M 0,-6 L -34,0 L 0,6 Z" fill="#eab308" stroke="#fff" stroke-width="0.9" />
+                <circle cx="0" cy="0" r="12" fill="#78350f" stroke="#fef08a" stroke-width="1.8" />
+                <text x="0" y="4" font-size="12" text-anchor="middle">🌻</text>
               ` : svg`
                 <rect x="-4" y="-34" width="8" height="68" rx="3" fill="#0284c7" stroke="#fff" stroke-width="1" />
                 <rect x="-34" y="-4" width="68" height="8" rx="3" fill="#0284c7" stroke="#fff" stroke-width="1" />
@@ -7286,8 +7776,8 @@ export class TcBoardGame extends LitElement {
 
         <!-- Starting Reserve Bench & Fallen Burrow -->
         <g transform="translate(-365, 210)">
-          <rect x="0" y="0" width="165" height="64" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5" opacity="0.9" />
-          <text x="82" y="15" font-size="9" font-weight="900" fill="#94a3b8" text-anchor="middle">🐰 STARTING RESERVE</text>
+          <rect x="0" y="0" width="165" height="64" rx="10" fill="#0f172a" stroke="${this.startsOffBoard ? '#22c55e' : '#334155'}" stroke-width="1.8" opacity="0.92" />
+          <text x="82" y="15" font-size="9" font-weight="900" fill="${this.startsOffBoard ? '#86efac' : '#94a3b8'}" text-anchor="middle">${this.isHoppers ? '🦗 START OUTSIDE BOARD' : '🐸 STARTING RESERVE'}</text>
           ${this.renderReservePawns()}
         </g>
 
@@ -7594,13 +8084,13 @@ export class TcBoardGame extends LitElement {
   renderSolitaireCard(card) {
     if (!card) return null;
     const isDialCard = !!card.dialTurn;
-    const isLotti = this.isLotti;
+    const isHoppers = this.isHoppers;
     const rank = isDialCard ? "K" : (card.movementSteps || 1);
-    const suit = isDialCard ? (isLotti ? "🥕" : "🌊") : (isLotti ? "🐰" : "🐸");
+    const suit = isDialCard ? (isHoppers ? "🌻" : "🌊") : (isHoppers ? "🦗" : "🐸");
     const steps = card.movementSteps || 1;
 
     return html`
-      <div class="solitaire-card ${isDialCard ? 'carrot-card' : ''}" @click="${(e) => { e.stopPropagation(); this.handleCardModalClick(); }}">
+      <div class="solitaire-card ${isDialCard ? 'dial-card' : ''}" @click="${(e) => { e.stopPropagation(); this.handleCardModalClick(); }}">
         <div class="solitaire-inner-border"></div>
 
         <!-- Top-Left Corner Index -->
@@ -7618,7 +8108,7 @@ export class TcBoardGame extends LitElement {
           ${isDialCard ? html`
             <div class="solitaire-court-frame">
               <span class="court-crown">👑</span>
-              <span class="court-icon">${card.icon || (isLotti ? '🥕' : '🌊')}</span>
+              <span class="court-icon">${card.icon || (isHoppers ? '🌻' : '🌊')}</span>
               <span class="court-gears">⚙️</span>
             </div>
           ` : html`
@@ -7637,15 +8127,15 @@ export class TcBoardGame extends LitElement {
           `}
 
           <div>
-            <div class="solitaire-card-title ${isDialCard ? 'carrot' : ''}">${card.name}</div>
+            <div class="solitaire-card-title ${isDialCard ? 'dial' : ''}">${card.name}</div>
             <div class="solitaire-card-desc">${card.description}</div>
           </div>
 
           <button
-            class="solitaire-card-btn ${isDialCard ? 'carrot' : 'hop'}"
+            class="solitaire-card-btn ${isDialCard ? 'dial' : 'hop'}"
             @click="${(e) => { e.stopPropagation(); this.handleCardModalClick(); }}"
           >
-            ${isDialCard ? (isLotti ? '🔄 TURN CARROT NOW 🥕' : '🔄 TURN WHEEL NOW 🌊') : `🐰 HOP ${steps} ${steps === 1 ? 'STEP' : 'STEPS'} NOW ➔`}
+            ${isDialCard ? (isHoppers ? '🔄 SPIN SUNFLOWER NOW 🌻' : '🔄 TURN WHEEL NOW 🌊') : `${suit} HOP ${steps} ${steps === 1 ? 'STEP' : 'STEPS'} NOW ➔`}
           </button>
         </div>
 
@@ -7695,8 +8185,8 @@ export class TcBoardGame extends LitElement {
         <div class="lobby-container">
           <div class="lobby-card">
             <div class="lobby-header">
-              <h1>${this.selectedPresetId === 'nebula' ? '🛸 Nebula Neighbors: Space Card Drafting' : this.selectedPresetId === 'lotti' ? '🥕 Lotti Karotti: Bunny Mountain' : this.selectedPresetId === 'bridges' ? '🐸 Lily Pond & Shifting Bridges' : this.selectedPresetId === 'safari' ? '🦁 The Rule-Shifter Safari' : '⚔️ Champions Hex Arena'}</h1>
-              <p>${this.selectedPresetId === 'nebula' ? 'Double-Sided Alien Drafting • 4 Galactic Dominion Trophies • Space Junk Attacks • Ages 4+' : this.selectedPresetId === 'lotti' ? 'Step Dice 1-4 • Rotating Carrot Dial • Secret Trapdoor Burrows' : this.selectedPresetId === 'bridges' ? 'Step Game • Retractable Bridges • Water Wheel Dial Sequence' : this.selectedPresetId === 'safari' ? 'DCCS Executive Function • Sorting Chests • Ages 5+' : 'Martial Combat • Safe Havens • Gold & Markets • Pandora\'s Box'}</p>
+              <h1>${this.selectedPresetId === 'nebula' ? '🛸 Nebula Neighbors: Space Card Drafting' : this.selectedPresetId === 'hoppers' ? '🦗 Grasshopper Hill: Meadow Race' : this.selectedPresetId === 'bridges' ? '🐸 Lily Pond & Shifting Bridges' : this.selectedPresetId === 'safari' ? '🦁 The Rule-Shifter Safari' : '⚔️ Champions Hex Arena'}</h1>
+              <p>${this.selectedPresetId === 'nebula' ? 'Double-Sided Alien Drafting • 4 Galactic Dominion Trophies • Space Junk Attacks • Ages 4+' : this.selectedPresetId === 'hoppers' ? 'Start Outside • Leapfrog Occupied Circles • Spinning Sunflower Dial • Trapdoors' : this.selectedPresetId === 'bridges' ? 'Step Game • Retractable Bridges • Water Wheel Dial Sequence' : this.selectedPresetId === 'safari' ? 'DCCS Executive Function • Sorting Chests • Ages 5+' : 'Martial Combat • Safe Havens • Gold & Markets • Pandora\'s Box'}</p>
             </div>
 
             <!-- 1. Select Game Preset -->
@@ -7708,9 +8198,9 @@ export class TcBoardGame extends LitElement {
                   <span class="preset-card-badge">Double-Sided Drafting • Stack Memory • Ages 4+</span>
                 </div>
 
-                <div class="preset-card ${this.selectedPresetId === 'lotti' ? 'selected' : ''}" @click="${() => this.selectPreset('lotti')}">
-                  <div class="preset-card-title">🥕 Lotti Karotti: Bunny Mountain</div>
-                  <span class="preset-card-badge">Step Dice 1-4 • Rotating Carrot Dial • Trapdoors</span>
+                <div class="preset-card ${this.selectedPresetId === 'hoppers' ? 'selected' : ''}" @click="${() => this.selectPreset('hoppers')}">
+                  <div class="preset-card-title">🦗 Grasshopper Hill: Meadow Race</div>
+                  <span class="preset-card-badge">Start Outside • Leapfrog Rule • Sunflower Dial • Trapdoors</span>
                 </div>
 
                 <div class="preset-card ${this.selectedPresetId === 'bridges' ? 'selected' : ''}" @click="${() => this.selectPreset('bridges')}">
@@ -7770,7 +8260,7 @@ export class TcBoardGame extends LitElement {
 
             <!-- 3. Players Customization -->
             <div>
-              <div class="section-title">3. ${this.selectedPresetId === 'nebula' ? 'Star Commanders' : this.selectedPresetId === 'lotti' ? 'Bunny Racers' : this.selectedPresetId === 'bridges' ? 'Frog Explorers' : this.selectedPresetId === 'safari' ? 'Safari Guides & Rangers' : 'Warriors & Names'}</div>
+              <div class="section-title">3. ${this.selectedPresetId === 'nebula' ? 'Star Commanders' : this.selectedPresetId === 'hoppers' ? 'Grasshopper Racers' : this.selectedPresetId === 'bridges' ? 'Frog Explorers' : this.selectedPresetId === 'safari' ? 'Safari Guides & Rangers' : 'Warriors & Names'}</div>
               <div class="players-list">
                 ${this.setupPlayers.slice(0, this.playerCount).map((player, idx) => html`
                   <div class="player-row">
@@ -7794,12 +8284,12 @@ export class TcBoardGame extends LitElement {
                 <div><strong>🔍 Inspect & Deploy:</strong> Inspect both sides! If it is an Alien, place it face-up onto your personal scoring stack (burying previous cards).</div>
                 <div><strong>☄️ Space Junk Attacks:</strong> Space Junk cannot stay in your friendly stack! Slap it face-up onto your opponent's scoring stack. Whoever collects the most Space Junk loses 1 earned Trophy!</div>
                 <div><strong>⏱️ Sudden-Death Finish:</strong> The exact moment either central draw deck runs out, the game ends immediately! Unpack stacks and calculate final trophies!</div>
-              ` : this.selectedPresetId === 'lotti' ? html`
-                <div><strong>🥕 Bunny Summit Goal:</strong> Race your bunnies up the spiral green hill to reach the Giant Golden Carrot first!</div>
-                <div><strong>🎲 Movement (Dice or Cards):</strong> Throw 1-4 step dice or draw Bunny Hop cards to advance across stepping bubbles.</div>
-                <div><strong>🍄 Jump & 🍌 Mud Slide:</strong> Bounce forward +2 steps on Super Mushrooms! Avoid slippery mud slides (-2 steps).</div>
-                <div><strong>🕳️ Carrot Dial & Trapdoors:</strong> When the Carrot turns (via 🥕 roll, 🥕 card, or dial button), burrows shift! Any bunny standing on an open hole falls through (PLOPP!) and is lost!</div>
-                <div><strong>🌱 Reserve & Respawn:</strong> Each player starts with 3 bunnies. If all fall into burrows, respawn a bunny to stay in the race!</div>
+              ` : this.selectedPresetId === 'hoppers' ? html`
+                <div><strong>🌻 Summit Goal:</strong> Race your grasshoppers up the spiral meadow hill to reach the Giant Golden Sunflower first!</div>
+                <div><strong>🌱 Start Outside &amp; Leapfrog Rule:</strong> All 3 grasshoppers start outside the board. No two grasshoppers can share the same circle — if your landing circle is occupied, you hop right over to the next free circle!</div>
+                <div><strong>🍄 Jump &amp; 🍌 Mud Slide:</strong> Bounce forward +2 circles on Super Mushrooms! Avoid slippery mud slides (-2 circles).</div>
+                <div><strong>🕳️ Sunflower Dial &amp; Trapdoors:</strong> When the Sunflower spins (via 🌻 card or gear), burrows shift! Any grasshopper standing on an open hole falls through (PLOPP!) and is lost!</div>
+                <div><strong>🦗 Reserve &amp; Respawn:</strong> Each player has 3 grasshoppers. If one falls into a burrow, bring in another from outside or respawn to stay in the race!</div>
               ` : this.selectedPresetId === 'bridges' ? html`
                 <div><strong>🪷 Lotus Sanctuary Goal:</strong> Cross the lily pond along floating pads to reach the Lotus Shrine!</div>
                 <div><strong>🪵 Shifting Bridges:</strong> Wooden bridges cross deep river channels. Cross safely when bridges are EXTENDED!</div>
@@ -7820,7 +8310,7 @@ export class TcBoardGame extends LitElement {
             </div>
 
             <button class="start-game-btn" @click="${() => this.startGame()}">
-              ${this.selectedPresetId === 'nebula' ? '🛸 LAUNCH SPACE DRAFT' : this.selectedPresetId === 'lotti' ? '🥕 START BUNNY RACE' : this.selectedPresetId === 'bridges' ? '🐸 START POND EXPEDITION' : this.selectedPresetId === 'safari' ? '🦁 START SAFARI EXPEDITION' : '🚀 START BATTLE'}
+              ${this.selectedPresetId === 'nebula' ? '🛸 LAUNCH SPACE DRAFT' : this.selectedPresetId === 'hoppers' ? '🦗 START GRASSHOPPER RACE' : this.selectedPresetId === 'bridges' ? '🐸 START POND EXPEDITION' : this.selectedPresetId === 'safari' ? '🦁 START SAFARI EXPEDITION' : '🚀 START BATTLE'}
             </button>
           </div>
         </div>
@@ -7842,7 +8332,7 @@ export class TcBoardGame extends LitElement {
                   <span style="font-size: 11px; margin-left: 4px; color: #38bdf8; font-weight: 700;">(Guide)</span>
                 ` : this.isTrackGame ? html`
                   <span style="font-size: 11px; margin-left: 4px; color: #facc15; font-weight: 800;">
-                    (${this.isLotti ? '🐰 Bunny Racers' : '🐸 Frog Explorers'})
+                    (${this.isHoppers ? '🦗 Grasshoppers' : '🐸 Frog Explorers'})
                   </span>
                 ` : html`
                   <span style="font-size: 12px; margin-left: 4px;">${'❤️'.repeat(Math.max(0, p.hp || 0))}${'🖤'.repeat(Math.max(0, 3 - (p.hp || 0)))}</span>
@@ -7856,14 +8346,14 @@ export class TcBoardGame extends LitElement {
                   : this.isSafari
                   ? (this.turnPhase === 'move' ? `Rolled ${this.diceValue}! Tap glowing savanna path to walk` : `Deliver "${this.safariActiveCard?.de || ''}" to matching chest`)
                   : this.isTrackGame
-                    ? (this.turnPhase === 'roll' ? '👉 TAP "🎲 THROW DICE" BELOW (1-4 or 🥕)'
+                    ? (this.turnPhase === 'roll' ? `👉 TAP "🎲 THROW DICE" BELOW (1-4 or ${this.isHoppers ? '🌻' : '🌊'})`
                       : this.turnPhase === 'draw' ? '👉 TAP "🃏 DRAW CARD" BELOW'
                       : this.turnPhase === 'move' ? (() => {
                           const selP = (this.selectedPawnIndex !== null && p.pawns?.[this.selectedPawnIndex]) || (p.pawns || []).find(pw => pw.status === 'active') || (p.pawns || []).find(pw => pw.status === 'reserve');
-                          const fromText = selP ? (selP.status === 'reserve' ? 'START' : `Step ${selP.step}`) : 'START';
+                          const fromText = selP ? (selP.status === 'reserve' ? (this.startsOffBoard ? 'OUTSIDE' : 'START') : this.getStepLabel(selP.step)) : 'START';
                           const toStep = this.validMoves?.[0]?.stepIndex;
-                          const toText = toStep !== undefined ? (toStep === 0 ? 'START' : `Step ${toStep}`) : '';
-                          return `👉 Moving ${selP?.name || 'Pawn'} (${fromText} ➔ ${toText || `+${this.diceValue}`})! Tap bubble or card`;
+                          const toText = toStep !== undefined ? this.getStepLabel(toStep) : '';
+                          return `👉 Moving ${selP?.name || 'Pawn'} (${fromText} ➔ ${toText || `+${this.diceValue}`})! Tap circle or card`;
                         })()
                       : '👉 Move finished! Tap End Turn ➔')
                     : (this.turnPhase === 'roll' ? '👉 TAP THE "🎲 THROW DICE" BUTTON BELOW'
@@ -7909,8 +8399,8 @@ export class TcBoardGame extends LitElement {
             <div class="turn-steps-chips">
               ${this.isTrackGame ? html`
                 <span class="step-chip ${this.turnPhase === 'roll' || this.turnPhase === 'draw' ? 'active' : ''}">1. ${this.movementMode === 'dice' ? '🎲 Roll' : '🃏 Draw'}</span>
-                <span class="step-chip ${this.turnPhase === 'move' ? 'active' : ''}">2. ${this.isLotti ? '🐰 Hop' : '🐸 Leap'}</span>
-                <span class="step-chip ${this.turnPhase === 'action' ? 'active' : ''}">3. ${this.isLotti ? '🥕 Carrot' : '🌊 Wheel'}</span>
+                <span class="step-chip ${this.turnPhase === 'move' ? 'active' : ''}">2. ${this.isHoppers ? '🦗 Hop' : '🐸 Leap'}</span>
+                <span class="step-chip ${this.turnPhase === 'action' ? 'active' : ''}">3. ${this.isHoppers ? '🌻 Dial' : '🌊 Wheel'}</span>
               ` : html`
                 ${this.movementMode === 'dice' ? html`
                   <span class="step-chip ${this.turnPhase === 'roll' ? 'active' : ''}">1. 🎲 Roll</span>
@@ -7931,6 +8421,7 @@ export class TcBoardGame extends LitElement {
           @pointerdown="${this.handlePointerDown}"
           @pointermove="${this.handlePointerMove}"
           @pointerup="${this.handlePointerUp}"
+          @pointercancel="${this.handlePointerUp}"
           @wheel="${this.handleWheel}"
         >
           <!-- Floating Action Prompt on the Board -->
@@ -7941,7 +8432,7 @@ export class TcBoardGame extends LitElement {
           ` : null}
           ${!this.isSafari && this.movementMode === 'dice' && this.turnPhase === 'roll' ? html`
             <button class="board-action-prompt" @click="${() => this.rollDice()}">
-              <span>${this.isTrackGame ? '🎲 TAP TO THROW DICE (1-4 or 🥕)' : '🎲 TAP TO THROW DICE'}</span>
+              <span>${this.isTrackGame ? `🎲 TAP TO THROW DICE (1-4 or ${this.isHoppers ? '🌻' : '🌊'})` : '🎲 TAP TO THROW DICE'}</span>
             </button>
           ` : null}
           ${!this.isSafari && this.movementMode === 'cards' && this.turnPhase === 'draw' ? html`
@@ -7954,20 +8445,24 @@ export class TcBoardGame extends LitElement {
               <span>${this.isTrackGame ? (() => {
                 const selP = (this.selectedPawnIndex !== null && p.pawns?.[this.selectedPawnIndex]) || (p.pawns || []).find(pw => pw.status === 'active') || (p.pawns || []).find(pw => pw.status === 'reserve');
                 const toStep = this.validMoves?.[0]?.stepIndex;
-                const toText = toStep !== undefined ? (toStep === 0 ? 'START' : `Step ${toStep}`) : '';
-                return `🐰 ${selP?.name || 'Pawn'} ➔ ${toText || `+${this.diceValue}`} (Tap glowing bubble or card)`;
+                const toText = toStep !== undefined ? this.getStepLabel(toStep) : '';
+                return `${this.isHoppers ? '🦗' : '🐸'} ${selP?.name || 'Pawn'} ➔ ${toText || `+${this.diceValue}`} (Tap glowing circle or card)`;
               })() : `♟️ Tap glowing tile to move (${this.diceValue} steps)`}</span>
             </div>
           ` : null}
 
           <!-- Floating Zoom Controls -->
-          <div class="view-controls">
-            <button class="icon-btn" title="Zoom In" @click="${() => this.zoom = Math.min(this.zoom * 1.2, 2.5)}">+</button>
-            <button class="icon-btn" title="Zoom Out" @click="${() => this.zoom = Math.max(this.zoom * 0.8, 0.35)}">-</button>
-            <button class="icon-btn" title="Center View" @click="${() => this.resetView()}">⛶</button>
+          <div class="view-controls" role="group" aria-label="Board zoom controls">
+            <button class="icon-btn" title="Zoom In" aria-label="Zoom In" @click="${() => this.zoomBy(1.22)}">＋</button>
+            <button class="zoom-readout" title="Tap to reset zoom & center" @click="${() => this.resetView()}">${Math.round(this.zoom * 100)}%</button>
+            <button class="icon-btn" title="Zoom Out" aria-label="Zoom Out" @click="${() => this.zoomBy(0.82)}">−</button>
+            <button class="icon-btn" title="Fit Entire Board" aria-label="Fit Entire Board" @click="${() => this.resetView()}">⛶</button>
+            ${this.isTrackGame ? html`
+              <button class="icon-btn" title="Focus Active Pawn" aria-label="Focus Active Pawn" @click="${() => this.focusActivePawn()}">🎯</button>
+            ` : null}
           </div>
 
-          <!-- DRAWN MOVEMENT CARD OVERLAY (Lotti Karotti & Track Games) -->
+          <!-- DRAWN MOVEMENT CARD OVERLAY (Grasshopper Hill & Track Games) -->
           ${this.drawnMovementCard ? html`
             <div class="card-draw-modal">
               ${this.renderSolitaireCard(this.drawnMovementCard)}
@@ -8057,40 +8552,38 @@ export class TcBoardGame extends LitElement {
             </div>
           </div>
         ` : this.isTrackGame ? html`
-          <div class="bottom-bar" style="background: #111827; border-top: 1px solid #1f2937; padding: 6px 12px;">
+          <div class="bottom-bar track-bottom-bar" style="background: #111827; border-top: 1px solid #1f2937;">
             <!-- Left: Pawns Status Chips and Pawns Selection -->
-            <div class="inventory-group" style="gap: 6px; overflow-x: auto; max-width: 55%;">
+            <div class="inventory-group track-pawns-row">
               ${(p.pawns || []).map((pw, idx) => {
                 const isSelected = (this.selectedPawnIndex === null ? idx === 0 : this.selectedPawnIndex === idx);
                 const statusIcon = pw.status === 'reserve' ? '🏡' : pw.status === 'active' ? '🏃' : pw.status === 'lost' ? '🕳️' : '👑';
                 const statusColor = pw.status === 'reserve' ? '#94a3b8' : pw.status === 'active' ? '#10b981' : pw.status === 'lost' ? '#ef4444' : '#f59e0b';
-                const curLabel = pw.status === 'reserve' ? 'START' : pw.status === 'active' ? (pw.step === 0 ? 'START' : `Step ${pw.step}`) : pw.status;
+                const curLabel = pw.status === 'reserve' ? (this.startsOffBoard ? 'OUTSIDE' : 'START') : pw.status === 'active' ? this.getStepLabel(pw.step) : pw.status;
                 const steps = typeof this.diceValue === 'number' ? this.diceValue : (parseInt(this.diceValue) || 1);
-                const tiles = this.gameConfig.board.tiles || [];
-                const maxStep = tiles.length - 1;
                 const canMove = this.turnPhase === 'move' && (pw.status === 'active' || pw.status === 'reserve');
-                const targetStep = canMove ? Math.min(maxStep, (pw.status === 'reserve' ? 0 : pw.step) + steps) : null;
-                const targetLabel = targetStep !== null ? (targetStep === 0 ? 'START' : `Step ${targetStep}`) : null;
+                const movePreview = canMove ? this.computeTrackMove(pw, steps) : null;
+                const targetLabel = movePreview ? this.getStepLabel(movePreview.targetStep) : null;
 
                 return html`
                   <button
-                    class="inv-chip ${isSelected ? 'active' : ''}"
-                    style="cursor: pointer; background: ${isSelected ? 'rgba(250, 204, 21, 0.2)' : '#1e293b'}; border: 2px solid ${isSelected ? '#facc15' : statusColor}; font-weight: 800; padding: 4px 8px; transition: all 0.2s;"
+                    class="inv-chip pawn-chip-btn ${isSelected ? 'active' : ''}"
+                    style="cursor: pointer; background: ${isSelected ? 'rgba(250, 204, 21, 0.2)' : '#1e293b'}; border: 2px solid ${isSelected ? '#facc15' : statusColor}; font-weight: 800; transition: all 0.2s;"
                     @click="${() => this.selectPawn(idx)}"
                     title="Click to select ${pw.name}"
                   >
-                    <span>${this.isLotti ? '🐰' : '🐸'}</span>
+                    <span>${this.isHoppers ? '🦗' : '🐸'}</span>
                     <span style="color: ${isSelected ? '#facc15' : '#ffffff'};">${pw.name}</span>
-                    <span style="font-size: 10px; color: ${statusColor}; margin-left: 2px;">
+                    <span style="font-size: 11px; color: ${statusColor}; margin-left: 2px;">
                       ${statusIcon} ${curLabel}
                     </span>
                     ${canMove ? html`
-                      <span style="font-size: 9.5px; font-weight: 900; color: #00c9a7; background: rgba(0,201,167,0.15); padding: 1px 4px; border-radius: 4px; margin-left: 3px;">
-                        ➔ ${targetLabel}
+                      <span style="font-size: 10.5px; font-weight: 900; color: #00c9a7; background: rgba(0,201,167,0.15); padding: 1px 5px; border-radius: 4px; margin-left: 3px;">
+                        ➔ ${targetLabel}${movePreview?.hoppedOver?.length ? ' 🦘' : ''}
                       </span>
                     ` : null}
                     ${isSelected && canMove ? html`
-                      <span style="font-size: 8.5px; font-weight: 900; color: #0f172a; background: #facc15; padding: 1px 4px; border-radius: 3px; margin-left: 2px;">
+                      <span style="font-size: 9px; font-weight: 900; color: #0f172a; background: #facc15; padding: 1px 5px; border-radius: 3px; margin-left: 2px;">
                         READY
                       </span>
                     ` : null}
@@ -8101,10 +8594,10 @@ export class TcBoardGame extends LitElement {
               <!-- Respawn button if any pawn is lost -->
               ${(p.pawns || []).some(pw => pw.status === 'lost') ? html`
                 <button
-                  class="btn"
-                  style="background: #065f46; border-color: #10b981; color: #fff; font-size: 11px; font-weight: 800; padding: 4px 8px; height: 32px;"
+                  class="btn respawn-btn"
+                  style="background: #065f46; border-color: #10b981; color: #fff; font-weight: 800;"
                   @click="${() => this.respawnPawn(p)}"
-                  title="Burrow a lost pawn back to reserve bench"
+                  title="Return a lost pawn back to the starting reserve"
                 >
                   🌱 Respawn
                 </button>
@@ -8112,24 +8605,24 @@ export class TcBoardGame extends LitElement {
             </div>
 
             <!-- Action Controls: THROW DICE / DRAW CARD & TURN DIAL BUTTON -->
-            <div class="action-controls" style="gap: 8px;">
+            <div class="action-controls track-action-row" style="gap: 8px;">
               <!-- Dial Action: Only button if card/rule triggered, otherwise read-only status -->
               ${this.drawnMovementCard?.dialTurn ? html`
                 <button
-                  class="btn"
-                  style="background: ${this.isLotti ? 'linear-gradient(135deg, #ea580c, #c2410c)' : 'linear-gradient(135deg, #0284c7, #0369a1)'}; border: 2px solid #facc15; color: #fff; font-weight: 900; height: 42px; display: flex; align-items: center; gap: 6px; box-shadow: 0 0 14px rgba(250, 204, 21, 0.6); animation: pulseGlow 1.2s infinite alternate;"
+                  class="btn track-dial-btn"
+                  style="background: ${this.isHoppers ? 'linear-gradient(135deg, #d97706, #b45309)' : 'linear-gradient(135deg, #0284c7, #0369a1)'}; border: 2px solid #facc15; color: #fff; font-weight: 900; display: flex; align-items: center; gap: 6px; box-shadow: 0 0 14px rgba(250, 204, 21, 0.6); animation: pulseGlow 1.2s infinite alternate;"
                   @click="${() => this.handleCardModalClick()}"
-                  title="Card requires turning the dial!"
+                  title="Card requires spinning the dial!"
                 >
-                  <span style="font-size: 18px;">${this.isLotti ? '🥕' : '🌊'}</span>
-                  <span style="font-size: 12px;">TURN ${this.isLotti ? 'CARROT' : 'DIAL'} NOW!</span>
+                  <span style="font-size: 20px;">${this.isHoppers ? '🌻' : '🌊'}</span>
+                  <span>SPIN ${this.isHoppers ? 'SUNFLOWER' : 'DIAL'} NOW!</span>
                 </button>
               ` : html`
                 <div
-                  style="background: #1e293b; border: 1px solid #475569; border-radius: 8px; padding: 4px 10px; display: flex; align-items: center; gap: 6px; color: #cbd5e1; font-size: 11px; font-weight: 700;"
+                  class="dial-status-pill"
                   title="The dial sequence turns only when a dial card is drawn or dial icon is rolled"
                 >
-                  <span style="font-size: 15px;">${this.isLotti ? '🥕' : '🌊'}</span>
+                  <span style="font-size: 16px;">${this.isHoppers ? '🌻' : '🌊'}</span>
                   <span>Dial ${this.dialStep + 1}/4</span>
                 </div>
               `}
@@ -8157,17 +8650,17 @@ export class TcBoardGame extends LitElement {
                   class="roll-dice-btn ${this.turnPhase !== 'draw' ? 'disabled' : ''}"
                   @click="${() => this.drawMovementCard()}"
                 >
-                  <span style="font-size:22px;">🃏</span>
+                  <span style="font-size:24px;">🃏</span>
                   <div class="btn-text-col">
                     <span class="btn-primary-title">🃏 DRAW CARD</span>
-                    <span class="btn-sub-hint">Hop 1-3 or Carrot</span>
+                    <span class="btn-sub-hint">${this.isHoppers ? 'Hop 1-3 or Sunflower' : 'Leap 1-3 or Wheel'}</span>
                   </div>
                 </button>
               `}
 
               <!-- END TURN BUTTON -->
               ${this.turnPhase === "action" || this.turnPhase === "move" ? html`
-                <button class="btn btn-primary" style="padding: 8px 14px; height: 42px; font-weight: 800;" @click="${() => this.endTurn()}">
+                <button class="btn btn-primary end-turn-btn" @click="${() => this.endTurn()}">
                   End Turn ➔
                 </button>
               ` : null}
@@ -8706,7 +9199,7 @@ export class TcBoardGame extends LitElement {
             <span style="font-size:11px; color:#94a3b8; font-weight:600;">Load Template:</span>
             <button class="btn" style="padding:3px 7px; font-size:11px;" @click="${() => this.selectPreset('nebula')}">🛸 Nebula Neighbors</button>
             <button class="btn" style="padding:3px 7px; font-size:11px;" @click="${() => this.selectPreset('bridges')}">🐸 Lily Pond</button>
-            <button class="btn" style="padding:3px 7px; font-size:11px;" @click="${() => this.selectPreset('lotti')}">🥕 Lotti Karotti</button>
+            <button class="btn" style="padding:3px 7px; font-size:11px;" @click="${() => this.selectPreset('hoppers')}">🦗 Grasshopper Hill</button>
             <button class="btn" style="padding:3px 7px; font-size:11px;" @click="${() => this.selectPreset('safari')}">🦁 Rule-Shifter Safari</button>
             <button class="btn" style="padding:3px 7px; font-size:11px;" @click="${() => this.selectPreset('battle')}">⚔️ RPS Hex Battle</button>
             <button class="btn" style="padding:3px 7px; font-size:11px;" @click="${() => this.selectPreset('cards')}">🏰 Dungeon (Cards / No Dice)</button>
