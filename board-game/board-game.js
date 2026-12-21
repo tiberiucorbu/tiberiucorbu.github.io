@@ -813,12 +813,12 @@ const GRASSHOPPER_HILL_JSON = {
   }
 };
 
-// PRESET 5: LILY POND & SHIFTING BRIDGES (DYNAMIC BRIDGES, POND HAZARDS & WATER WHEEL DIAL)
-const LILY_POND_BRIDGES_JSON = {
+// PRESET 5: WATER LEAVES & SHIFTING BRIDGES (DYNAMIC BRIDGES, POND HAZARDS & WATER WHEEL DIAL)
+const WATER_LEAVES_BRIDGES_JSON = {
   meta: {
-    id: "lily_pond_bridges",
-    title: "🐸 Lily Pond & Shifting Bridges",
-    description: "Cross the shimmering lotus pond along floating lily pad bubbles! Dynamic wooden bridges span the deep river channels. The Water Wheel Dial sequence raises and lowers bridges: if a bridge retracts while you are on it or you land in water, SPLASH – into the pond you go! First frog to reach the Lotus Sanctuary wins!",
+    id: "water_leaves_bridges",
+    title: "🐸 Water Leaves & Shifting Bridges",
+    description: "Cross the shimmering lotus pond along floating water leaves! Dynamic wooden bridges span the deep river channels. The Water Wheel Dial sequence raises and lowers bridges: if a bridge retracts while you are on it or you land in water, SPLASH – into the pond you go! First frog to reach the Lotus Sanctuary wins!",
     gridType: "track",
     trackType: "winding",
     pawnsPerPlayer: 2
@@ -826,32 +826,32 @@ const LILY_POND_BRIDGES_JSON = {
   board: {
     tiles: [
       { stepIndex: 0, x: -300, y: 130, label: "West Shore", type: "start", fill: "#065f46", icon: "🌿" },
-      { stepIndex: 1, x: -260, y: 80, label: "Lily Pad 1", fill: "#047857", icon: "🪷" },
+      { stepIndex: 1, x: -260, y: 80, label: "Water Leaf 1", fill: "#047857", icon: "🪷" },
       { stepIndex: 2, x: -225, y: 25, label: "Frog Leap", type: "jump", jumpSteps: 3, fill: "#059669", icon: "🦘" },
-      { stepIndex: 3, x: -210, y: -35, label: "Sunken Pad", type: "hole", isHole: true, fill: "#0f766e", icon: "💦" },
-      { stepIndex: 4, x: -225, y: -95, label: "Lily Pad 4", fill: "#047857", icon: "🪷" },
+      { stepIndex: 3, x: -210, y: -35, label: "Sunken Leaf", type: "hole", isHole: true, fill: "#0f766e", icon: "💦" },
+      { stepIndex: 4, x: -225, y: -95, label: "Water Leaf 4", fill: "#047857", icon: "🪷" },
       { stepIndex: 5, x: -195, y: -155, label: "West Pier", type: "bridge_entry", bridgeId: "bridge_a", fill: "#78350f", icon: "🪵" },
       { stepIndex: 6, x: -105, y: -155, label: "Island Pier", type: "bridge_exit", bridgeId: "bridge_a", fill: "#78350f", icon: "🪵" },
       { stepIndex: 7, x: -75, y: -95, label: "Island Shore", fill: "#15803d", icon: "🌿" },
       { stepIndex: 8, x: -85, y: -25, label: "Water Wheel", type: "dial_spin", triggerDial: true, fill: "#0369a1", icon: "🔄" },
-      { stepIndex: 9, x: -55, y: 45, label: "Lily Pad 9", fill: "#047857", icon: "🪷" },
+      { stepIndex: 9, x: -55, y: 45, label: "Water Leaf 9", fill: "#047857", icon: "🪷" },
       { stepIndex: 10, x: -15, y: 105, label: "Whirlpool", type: "slide", slideSteps: 2, fill: "#0284c7", icon: "🌀" },
-      { stepIndex: 11, x: 45, y: 115, label: "Sunken Pad", type: "hole", isHole: true, fill: "#0f766e", icon: "💦" },
+      { stepIndex: 11, x: 45, y: 115, label: "Sunken Leaf", type: "hole", isHole: true, fill: "#0f766e", icon: "💦" },
       { stepIndex: 12, x: 95, y: 75, label: "Frog Leap", type: "jump", jumpSteps: 3, fill: "#059669", icon: "🦘" },
-      { stepIndex: 13, x: 95, y: 5, label: "Lily Pad 13", fill: "#047857", icon: "🪷" },
+      { stepIndex: 13, x: 95, y: 5, label: "Water Leaf 13", fill: "#047857", icon: "🪷" },
       { stepIndex: 14, x: 75, y: -65, label: "Mid Pier", type: "bridge_entry", bridgeId: "bridge_b", fill: "#78350f", icon: "🪵" },
       { stepIndex: 15, x: 155, y: -65, label: "East Pier", type: "bridge_exit", bridgeId: "bridge_b", fill: "#78350f", icon: "🪵" },
-      { stepIndex: 16, x: 185, y: -15, label: "Lily Pad 16", fill: "#047857", icon: "🪷" },
+      { stepIndex: 16, x: 185, y: -15, label: "Water Leaf 16", fill: "#047857", icon: "🪷" },
       { stepIndex: 17, x: 205, y: 45, label: "Whirlpool", type: "slide", slideSteps: 2, fill: "#0284c7", icon: "🌀" },
-      { stepIndex: 18, x: 235, y: 95, label: "Lily Pad 18", fill: "#047857", icon: "🪷" },
-      { stepIndex: 19, x: 265, y: 35, label: "Sunken Pad", type: "hole", isHole: true, fill: "#0f766e", icon: "💦" },
-      { stepIndex: 20, x: 275, y: -25, label: "Lily Pad 20", fill: "#047857", icon: "🪷" },
+      { stepIndex: 18, x: 235, y: 95, label: "Water Leaf 18", fill: "#047857", icon: "🪷" },
+      { stepIndex: 19, x: 265, y: 35, label: "Sunken Leaf", type: "hole", isHole: true, fill: "#0f766e", icon: "💦" },
+      { stepIndex: 20, x: 275, y: -25, label: "Water Leaf 20", fill: "#047857", icon: "🪷" },
       { stepIndex: 21, x: 255, y: -85, label: "Shore Path", fill: "#065f46", icon: "🌿" },
       { stepIndex: 22, x: 225, y: -145, label: "Lotus Gate", fill: "#065f46", icon: "⛩️" },
       { stepIndex: 23, x: 165, y: -185, label: "Lotus Shrine", type: "finish", fill: "#ec4899", icon: "🪷" }
     ],
     bridges: [
-      { id: "bridge_a", name: "Lily Walkway", fromStep: 5, toStep: 6, x1: -195, y1: -155, x2: -105, y2: -155, active: true, color: "#854d0e" },
+      { id: "bridge_a", name: "Leaf Walkway", fromStep: 5, toStep: 6, x1: -195, y1: -155, x2: -105, y2: -155, active: true, color: "#854d0e" },
       { id: "bridge_b", name: "Bamboo Bridge", fromStep: 14, toStep: 15, x1: 75, y1: -65, x2: 155, y2: -65, active: false, color: "#a16207" }
     ],
     dial: {
@@ -863,8 +863,8 @@ const LILY_POND_BRIDGES_JSON = {
       radius: 44,
       currentStep: 0,
       states: [
-        { name: "Flow I (Lily Walkway Open)", activeBridges: ["bridge_a"], openHoles: [11], message: "🌊 The water wheel turns! Lily Walkway is EXTENDED. Bamboo Bridge is RETRACTED!" },
-        { name: "Flow II (Bamboo Bridge Open)", activeBridges: ["bridge_b"], openHoles: [3], message: "🌊 The water wheel turns! Bamboo Bridge is EXTENDED. Lily Walkway is RETRACTED!" },
+        { name: "Flow I (Leaf Walkway Open)", activeBridges: ["bridge_a"], openHoles: [11], message: "🌊 The water wheel turns! Leaf Walkway is EXTENDED. Bamboo Bridge is RETRACTED!" },
+        { name: "Flow II (Bamboo Bridge Open)", activeBridges: ["bridge_b"], openHoles: [3], message: "🌊 The water wheel turns! Bamboo Bridge is EXTENDED. Leaf Walkway is RETRACTED!" },
         { name: "Flow III (High Tide - Both Open)", activeBridges: ["bridge_a", "bridge_b"], openHoles: [], message: "🌊 High Tide! Both bridges are EXTENDED and safe to cross!" },
         { name: "Flow IV (Flood - Both Retracted)", activeBridges: [], openHoles: [11, 19], message: "🌊 Torrential Flood! Both bridges are RETRACTED! Sinking whirlpools appear!" }
       ]
@@ -882,9 +882,9 @@ const LILY_POND_BRIDGES_JSON = {
         name: "Pond Navigation Deck",
         isMovementDeck: true,
         cards: [
-          { id: "leap_1", name: "Paddle 1 Pad 🐸", icon: "🐸", movementSteps: 1, description: "Advance 1 lily pad forward." },
-          { id: "leap_2", name: "Hop 2 Pads 🐸🐸", icon: "🐸🐸", movementSteps: 2, description: "Hop 2 lily pads forward." },
-          { id: "leap_3", name: "Frog Leap 3 Pads 🦘", icon: "🦘", movementSteps: 3, description: "Leap 3 lily pads across the water!" },
+          { id: "leap_1", name: "Paddle 1 Leaf 🐸", icon: "🐸", movementSteps: 1, description: "Advance 1 water leaf forward." },
+          { id: "leap_2", name: "Hop 2 Leaves 🐸🐸", icon: "🐸🐸", movementSteps: 2, description: "Hop 2 water leaves forward." },
+          { id: "leap_3", name: "Frog Leap 3 Leaves 🦘", icon: "🦘", movementSteps: 3, description: "Leap 3 water leaves across the pond!" },
           { id: "water_spin", name: "Spin Water Wheel 🌊", icon: "🌊", movementSteps: 0, dialTurn: true, description: "Rotate the water wheel dial! Bridges extend or retract!" }
         ]
       }
@@ -3959,8 +3959,8 @@ export class TcBoardGame extends LitElement {
     return { startStep, baseStep, targetStep, hoppedOver, tile };
   }
 
-  get isLilyPond() {
-    return this.isTrackGame && (this.gameConfig?.meta?.id === "lily_pond_bridges" || this.selectedPresetId === "bridges");
+  get isWaterLeaves() {
+    return this.isTrackGame && (this.gameConfig?.meta?.id === "water_leaves_bridges" || this.selectedPresetId === "bridges");
   }
 
   get activePlayer() {
@@ -4422,7 +4422,7 @@ export class TcBoardGame extends LitElement {
         { id: "p4", name: "Amethyst Hoppers", color: "#a855f7", icon: "🦗" }
       ];
     } else if (presetId === "bridges") {
-      this.gameConfig = JSON.parse(JSON.stringify(LILY_POND_BRIDGES_JSON));
+      this.gameConfig = JSON.parse(JSON.stringify(WATER_LEAVES_BRIDGES_JSON));
       this.setupPlayers = [
         { id: "p1", name: "Emerald Frogs", color: "#10b981", icon: "🐸" },
         { id: "p2", name: "Azure Frogs", color: "#3b82f6", icon: "🐸" },
@@ -5667,7 +5667,7 @@ export class TcBoardGame extends LitElement {
       return;
     }
 
-    // 2. RETRACTED BRIDGE / DEEP POND (Lily Pond)
+    // 2. RETRACTED BRIDGE / DEEP POND (Water Leaves)
     if (tile?.bridgeId && !this.activeBridges.includes(tile.bridgeId)) {
       this.fallingPawnId = pawn.id;
       this.playSplashSound();
@@ -7658,7 +7658,7 @@ export class TcBoardGame extends LitElement {
           <ellipse cx="0" cy="0" rx="290" ry="200" fill="#15803d" opacity="0.45" />
           <ellipse cx="0" cy="-20" rx="195" ry="140" fill="#16a34a" opacity="0.5" />
           <circle cx="0" cy="-95" r="42" fill="#f59e0b" opacity="0.22" />
-        ` : this.isLilyPond ? svg`
+        ` : this.isWaterLeaves ? svg`
           <ellipse cx="0" cy="0" rx="390" ry="255" fill="#0f172a" opacity="0.6" />
           <ellipse cx="0" cy="-10" rx="370" ry="235" fill="#0369a1" opacity="0.3" />
           <ellipse cx="0" cy="-10" rx="285" ry="180" fill="#0284c7" opacity="0.25" />
@@ -8185,7 +8185,7 @@ export class TcBoardGame extends LitElement {
         <div class="lobby-container">
           <div class="lobby-card">
             <div class="lobby-header">
-              <h1>${this.selectedPresetId === 'nebula' ? '🛸 Nebula Neighbors: Space Card Drafting' : this.selectedPresetId === 'hoppers' ? '🦗 Grasshopper Hill: Meadow Race' : this.selectedPresetId === 'bridges' ? '🐸 Lily Pond & Shifting Bridges' : this.selectedPresetId === 'safari' ? '🦁 The Rule-Shifter Safari' : '⚔️ Champions Hex Arena'}</h1>
+              <h1>${this.selectedPresetId === 'nebula' ? '🛸 Nebula Neighbors: Space Card Drafting' : this.selectedPresetId === 'hoppers' ? '🦗 Grasshopper Hill: Meadow Race' : this.selectedPresetId === 'bridges' ? '🐸 Water Leaves & Shifting Bridges' : this.selectedPresetId === 'safari' ? '🦁 The Rule-Shifter Safari' : '⚔️ Champions Hex Arena'}</h1>
               <p>${this.selectedPresetId === 'nebula' ? 'Double-Sided Alien Drafting • 4 Galactic Dominion Trophies • Space Junk Attacks • Ages 4+' : this.selectedPresetId === 'hoppers' ? 'Start Outside • Leapfrog Occupied Circles • Spinning Sunflower Dial • Trapdoors' : this.selectedPresetId === 'bridges' ? 'Step Game • Retractable Bridges • Water Wheel Dial Sequence' : this.selectedPresetId === 'safari' ? 'DCCS Executive Function • Sorting Chests • Ages 5+' : 'Martial Combat • Safe Havens • Gold & Markets • Pandora\'s Box'}</p>
             </div>
 
@@ -8204,7 +8204,7 @@ export class TcBoardGame extends LitElement {
                 </div>
 
                 <div class="preset-card ${this.selectedPresetId === 'bridges' ? 'selected' : ''}" @click="${() => this.selectPreset('bridges')}">
-                  <div class="preset-card-title">🐸 Lily Pond & Shifting Bridges</div>
+                  <div class="preset-card-title">🐸 Water Leaves & Shifting Bridges</div>
                   <span class="preset-card-badge">Step Game • Dynamic Bridges • Water Wheel Dial</span>
                 </div>
 
@@ -8291,7 +8291,7 @@ export class TcBoardGame extends LitElement {
                 <div><strong>🕳️ Sunflower Dial &amp; Trapdoors:</strong> When the Sunflower spins (via 🌻 card or gear), burrows shift! Any grasshopper standing on an open hole falls through (PLOPP!) and is lost!</div>
                 <div><strong>🦗 Reserve &amp; Respawn:</strong> Each player has 3 grasshoppers. If one falls into a burrow, bring in another from outside or respawn to stay in the race!</div>
               ` : this.selectedPresetId === 'bridges' ? html`
-                <div><strong>🪷 Lotus Sanctuary Goal:</strong> Cross the lily pond along floating pads to reach the Lotus Shrine!</div>
+                <div><strong>🪷 Lotus Sanctuary Goal:</strong> Cross the pond along floating water leaves to reach the Lotus Shrine!</div>
                 <div><strong>🪵 Shifting Bridges:</strong> Wooden bridges cross deep river channels. Cross safely when bridges are EXTENDED!</div>
                 <div><strong>🌊 Water Wheel Dial:</strong> Dial sequences raise and lower bridges. If a bridge retracts or you land in water, SPLASH – into the pond you go!</div>
                 <div><strong>🦘 Frog Leap & 🌀 Whirlpools:</strong> Leap ahead +3 steps on Frog pads; avoid swirling whirlpools (-2 steps).</div>
@@ -9198,7 +9198,7 @@ export class TcBoardGame extends LitElement {
           <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
             <span style="font-size:11px; color:#94a3b8; font-weight:600;">Load Template:</span>
             <button class="btn" style="padding:3px 7px; font-size:11px;" @click="${() => this.selectPreset('nebula')}">🛸 Nebula Neighbors</button>
-            <button class="btn" style="padding:3px 7px; font-size:11px;" @click="${() => this.selectPreset('bridges')}">🐸 Lily Pond</button>
+            <button class="btn" style="padding:3px 7px; font-size:11px;" @click="${() => this.selectPreset('bridges')}">🐸 Water Leaves</button>
             <button class="btn" style="padding:3px 7px; font-size:11px;" @click="${() => this.selectPreset('hoppers')}">🦗 Grasshopper Hill</button>
             <button class="btn" style="padding:3px 7px; font-size:11px;" @click="${() => this.selectPreset('safari')}">🦁 Rule-Shifter Safari</button>
             <button class="btn" style="padding:3px 7px; font-size:11px;" @click="${() => this.selectPreset('battle')}">⚔️ RPS Hex Battle</button>
