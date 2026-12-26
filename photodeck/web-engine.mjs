@@ -223,7 +223,17 @@ export async function renderPhotoBlob(file, ops, maxDim = 1600, quality = 0.88, 
     } catch { /* fallback to Canvas 2D */ }
   }
 
-  const bitmap = await createImageBitmap(file);
+  const hasCrop = (ops || []).some((o) => o.type === 'crop');
+  let bitmap;
+  if (maxDim > 0 && maxDim <= 600 && !hasCrop) {
+    try {
+      bitmap = await createImageBitmap(file, { resizeWidth: maxDim, resizeQuality: 'medium' });
+    } catch {
+      bitmap = await createImageBitmap(file);
+    }
+  } else {
+    bitmap = await createImageBitmap(file);
+  }
   try {
     let w = bitmap.width;
     let h = bitmap.height;

@@ -8,6 +8,7 @@ export class TcPhotoDeck extends LitElement {
     backendLabel: { type: String },
     statusText: { type: String },
     scanning: { type: Boolean },
+    scanProgressText: { type: String },
     roots: { type: Array },
     folders: { type: Array },
     photos: { type: Array },
@@ -765,6 +766,42 @@ export class TcPhotoDeck extends LitElement {
       gap: 6px;
       flex-shrink: 0;
     }
+    .scan-bar {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 14px;
+      background: rgba(0, 201, 167, 0.08);
+      border-bottom: 1px solid rgba(0, 201, 167, 0.28);
+      font-size: 12px;
+      color: var(--pd-text-strong);
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .scan-bar::after {
+      content: '';
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent 0%, var(--pd-accent) 50%, transparent 100%);
+      background-size: 200% 100%;
+      animation: pd-shimmer 1.1s linear infinite;
+    }
+    .scan-bar-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .stage-loading {
+      color: var(--pd-muted);
+      font-size: 13px;
+      padding: 18px 24px;
+      border-radius: 10px;
+      background: rgba(20, 25, 35, 0.75);
+      border: 1px solid var(--pd-border);
+    }
     .health-banner-row {
       display: flex;
       align-items: center;
@@ -809,6 +846,7 @@ export class TcPhotoDeck extends LitElement {
     this.backendLabel = 'Connecting…';
     this.statusText = '';
     this.scanning = false;
+    this.scanProgressText = '';
     this.roots = [];
     this.folders = [];
     this.photos = [];
@@ -863,6 +901,12 @@ export class TcPhotoDeck extends LitElement {
     this.clipboardOps = null;
     this.comparePartnerId = null;
     this.backend = null;
+    this._editorReqId = 0;
+    this._mediaReqId = 0;
+    this._histTimer = 0;
+    this._refreshInFlight = false;
+    this._refreshQueued = false;
+    this._hasPaintedScanBatch = false;
     this._onKeyDown = this._handleKeyDown.bind(this);
   }
 
@@ -881,6 +925,7 @@ export class TcPhotoDeck extends LitElement {
     window.removeEventListener('tc-theme-change', this._onThemeChange);
     clearTimeout(this._progressTimer);
     clearTimeout(this._toastTimer);
+    clearTimeout(this._histTimer);
     this._resizeObs?.disconnect();
     this.backend?.destroy();
   }
@@ -909,17 +954,29 @@ export class TcPhotoDeck extends LitElement {
       clearTimeout(this._progressTimer);
       this._progressTimer = 0;
       this.scanning = false;
+      this.scanProgressText = '';
+      this._hasPaintedScanBatch = false;
       this.refreshAll();
     });
     this.backend.on('Library.progress', (st) => {
       this.scanning = Boolean(st?.scanning);
       const cur = st?.current_folder ? `${st.current_folder} · ` : '';
-      this.statusText = `Scanning ${cur}${st.photos_found} items · ${st.folders_found} folders`;
+      const entries = st?.entries_scanned ? ` (${st.entries_scanned.toLocaleString()} entries)` : '';
+      const paused = st?.paused ? ' [paused while viewing]' : '';
+      const label = `Scanning ${cur}${st.photos_found.toLocaleString()} items · ${st.folders_found} folders${entries}${paused}`;
+      this.statusText = label;
+      this.scanProgressText = label;
+      if (this.mode !== 'library') return; // don't churn grid while user is viewing an image
+      if (!this._hasPaintedScanBatch && st.photos_found > 0) {
+        this._hasPaintedScanBatch = true;
+        this.refreshAll();
+        return;
+      }
       if (!this._progressTimer) {
         this._progressTimer = setTimeout(() => {
           this._progressTimer = 0;
-          this.refreshAll();
-        }, 120);
+          if (this.mode === 'library') this.refreshAll();
+        }, 400);
       }
     });
     this.backend.on('Library.health', (report) => {
@@ -951,6 +1008,11 @@ export class TcPhotoDeck extends LitElement {
 
   async refreshAll() {
     if (!this.backend) return;
+    if (this._refreshInFlight) {
+      this._refreshQueued = true;
+      return;
+    }
+    this._refreshInFlight = true;
     try {
       const [st, folders, health] = await Promise.all([
         this.backend.call('Library.getStatus'),
@@ -963,13 +1025,22 @@ export class TcPhotoDeck extends LitElement {
       this.folders = folders;
       if (health) this.healthReport = health;
       const cur = st.current_folder ? `${st.current_folder} · ` : '';
+      const entries = st.entries_scanned ? ` (${st.entries_scanned.toLocaleString()} entries)` : '';
+      const paused = st.paused ? ' [paused while viewing]' : '';
       this.statusText = st.scanning
-        ? `Scanning ${cur}${st.photos_found} items · ${st.folders_found} folders`
-        : `${st.photos_found} items · ${st.folders_found} folders (${st.elapsed_ms}ms)`;
+        ? `Scanning ${cur}${st.photos_found.toLocaleString()} items · ${st.folders_found} folders${entries}${paused}`
+        : `${st.photos_found.toLocaleString()} items · ${st.folders_found} folders (${st.elapsed_ms}ms)`;
+      if (st.scanning) this.scanProgressText = this.statusText;
       if (this.duplicatesMode) await this._loadDuplicates();
       else await this.refreshPhotos();
     } catch (e) {
       this.statusText = `Disconnected (${e.message})`;
+    } finally {
+      this._refreshInFlight = false;
+      if (this._refreshQueued) {
+        this._refreshQueued = false;
+        this.refreshAll();
+      }
     }
   }
 
@@ -1128,6 +1199,13 @@ export class TcPhotoDeck extends LitElement {
   // --- Editor ---
 
   async openEditor(photoId, compareMode = 'none', partnerId = null) {
+    const reqId = ++this._editorReqId;
+    ++this._mediaReqId;
+    clearTimeout(this._histTimer);
+
+    // Pause background FSA scan & thumb queue so opening this photo gets 100% I/O & CPU
+    this.backend?.setBackgroundPaused?.(true);
+
     this.mode = 'editor';
     this.selectedId = photoId;
     this.compareMode = compareMode;
@@ -1136,47 +1214,113 @@ export class TcPhotoDeck extends LitElement {
     this.undoStack = [];
     this.redoStack = [];
 
-    const details = await this.backend.call('Metadata.getDetails', { photo_id: photoId });
-    this.currentPhoto = details.summary;
-    this.photoById.set(details.summary.id, details.summary);
-    this.currentExif = details.exif || {};
-    this.currentOps = structuredClone(details.edits.ops || []);
-    await this._refreshEditorMedia();
+    // Immediately switch header & clear stale image so previous photo never lingers or flashes
+    this.currentPhoto = this.photoById.get(photoId) || null;
+    this.currentExif = {};
+    this.currentOps = [];
+    this.previewUrl = '';
+    this.compareLeftUrl = '';
+    this.compareRightUrl = '';
+    this.previewError = '';
+
+    try {
+      const details = await this.backend.call('Metadata.getDetails', { photo_id: photoId });
+      if (reqId !== this._editorReqId || this.mode !== 'editor') return;
+      this.currentPhoto = details.summary;
+      this.photoById.set(details.summary.id, details.summary);
+      this.currentExif = details.exif || {};
+      this.currentOps = structuredClone(details.edits.ops || []);
+      await this._refreshEditorMedia(reqId);
+    } catch (err) {
+      if (reqId !== this._editorReqId || this.mode !== 'editor') return;
+      this.previewError = err?.message || 'Cannot read file';
+    }
   }
 
   closeEditor() {
+    ++this._editorReqId;
+    ++this._mediaReqId;
+    clearTimeout(this._histTimer);
     const vid = this.renderRoot.querySelector('video.stage-video');
     if (vid) { vid.pause(); vid.removeAttribute('src'); }
+    this.previewUrl = '';
+    this.compareLeftUrl = '';
+    this.compareRightUrl = '';
+    this.previewError = '';
     this.mode = 'library';
     this.cropMode = false;
-    this.updateComplete.then(() => this._recomputeVirtualWindow());
+    this.backend?.setBackgroundPaused?.(false);
+    this.updateComplete.then(() => {
+      if (this.scanning) this.refreshAll();
+      else this._recomputeVirtualWindow();
+    });
   }
 
-  async _refreshEditorMedia() {
+  async _refreshEditorMedia(expectedEditorReqId = this._editorReqId) {
     const p = this.currentPhoto;
     if (!p || !this.backend || p.kind === 'video') return;
+    const mediaReqId = ++this._mediaReqId;
+    clearTimeout(this._histTimer);
     this.previewError = '';
+    const isStale = () =>
+      expectedEditorReqId !== this._editorReqId ||
+      mediaReqId !== this._mediaReqId ||
+      this.mode !== 'editor' ||
+      this.currentPhoto?.id !== p.id;
+
     try {
       if (this.compareMode === 'aa') {
         this.compareLeftLabel = 'ORIGINAL';
         this.compareRightLabel = 'EDITED';
-        this.compareLeftUrl = await this.backend.getPreviewUrl(p, true);
-        this.compareRightUrl = await this.backend.getPreviewUrl(p, false);
+        const [leftUrl, rightUrl] = await Promise.all([
+          this.backend.getPreviewUrl(p, true),
+          this.backend.getPreviewUrl(p, false),
+        ]);
+        if (isStale()) return;
+        this.compareLeftUrl = leftUrl;
+        this.compareRightUrl = rightUrl;
       } else if (this.compareMode === 'ab') {
         const pid = this._pickComparePartnerId();
         const partner = this.photoById.get(pid) || p;
         this.compareLeftLabel = `A · ${p.filename}`;
         this.compareRightLabel = `B · ${partner.filename}`;
-        this.compareLeftUrl = await this.backend.getPreviewUrl(p, false);
-        this.compareRightUrl = await this.backend.getPreviewUrl(partner, false);
+        const [leftUrl, rightUrl] = await Promise.all([
+          this.backend.getPreviewUrl(p, false),
+          this.backend.getPreviewUrl(partner, false),
+        ]);
+        if (isStale()) return;
+        this.compareLeftUrl = leftUrl;
+        this.compareRightUrl = rightUrl;
       } else {
-        this.previewUrl = await this.backend.getPreviewUrl(p, this.compareMode === 'original');
+        const url = await this.backend.getPreviewUrl(p, this.compareMode === 'original');
+        if (isStale()) return;
+        this.previewUrl = url;
       }
-      this._drawHistogram(p);
+      // Defer histogram slightly so the main photo paints first
+      this._histTimer = setTimeout(() => {
+        if (!isStale()) this._drawHistogram(p, expectedEditorReqId, mediaReqId);
+      }, 40);
     } catch (err) {
+      if (isStale()) return;
       this.previewUrl = '';
       this.previewError = err?.message || 'Cannot read file';
     }
+  }
+
+  _onPreviewImgLoad(photo, ev) {
+    if (this.currentPhoto?.id !== photo.id) return;
+    const img = ev.target;
+    if (!photo.width && img?.naturalWidth) {
+      this.backend?.updatePhotoDimensions?.(photo.id, img.naturalWidth, img.naturalHeight);
+      this.currentPhoto = { ...this.currentPhoto, width: img.naturalWidth, height: img.naturalHeight };
+      this.photoById.set(photo.id, this.currentPhoto);
+    }
+  }
+
+  _onPreviewImgError(photo) {
+    if (this.currentPhoto?.id !== photo.id || !this.previewUrl) return;
+    this.backend?.reportMediaError?.(photo, 'cannot decode image');
+    this.previewError = 'File appears corrupted or unsupported.';
   }
 
   _pickComparePartnerId() {
@@ -1188,9 +1332,15 @@ export class TcPhotoDeck extends LitElement {
     return this.currentPhoto?.id;
   }
 
-  async _drawHistogram(photo) {
+  async _drawHistogram(photo, expectedEditorReqId = this._editorReqId, expectedMediaReqId = this._mediaReqId) {
     const hist = await this.backend.getHistogram(photo);
-    if (!hist) return;
+    if (
+      !hist ||
+      expectedEditorReqId !== this._editorReqId ||
+      expectedMediaReqId !== this._mediaReqId ||
+      this.mode !== 'editor' ||
+      this.currentPhoto?.id !== photo.id
+    ) return;
     await this.updateComplete;
     const canvas = this.renderRoot.querySelector('canvas.hist');
     if (!canvas) return;
@@ -1217,17 +1367,20 @@ export class TcPhotoDeck extends LitElement {
 
   async _commitOps(nextOps, pushUndo = true) {
     if (!this.currentPhoto) return;
+    const targetId = this.currentPhoto.id;
+    const reqId = this._editorReqId;
     if (pushUndo) {
       this.undoStack.push(structuredClone(this.currentOps));
       this.redoStack = [];
     }
     this.currentOps = nextOps;
     const updated = await this.backend.call('Edit.setStack', {
-      photo_id: this.currentPhoto.id,
+      photo_id: targetId,
       ops: nextOps,
     });
+    if (reqId !== this._editorReqId || this.currentPhoto?.id !== targetId) return;
     this.currentPhoto = updated;
-    await this._refreshEditorMedia();
+    await this._refreshEditorMedia(reqId);
   }
 
   _upsertOp(type, op, isZero = false) {
@@ -1618,11 +1771,12 @@ export class TcPhotoDeck extends LitElement {
               </div>
             ` : html`
               <div class="img-frame">
-                <img src=${this.previewUrl} alt=${p.filename} draggable="false"
-                     @error=${() => {
-                       if (this.previewUrl) this.previewError = 'File appears corrupted or unsupported.';
-                     }} />
-                ${this.cropMode ? html`
+                ${this.previewUrl ? html`
+                  <img src=${this.previewUrl} alt=${p.filename} draggable="false"
+                       @load=${(e) => this._onPreviewImgLoad(p, e)}
+                       @error=${() => this._onPreviewImgError(p)} />
+                ` : html`<div class="stage-loading">Loading ${p.filename}…</div>`}
+                ${this.cropMode && this.previewUrl ? html`
                   <div class="crop-veil" @pointerdown=${this._onCropDown} @pointermove=${this._onCropMove} @pointerup=${this._onCropUp}>
                     <div class="crop-rect" style="left:${this.cropRect.left * 100}%;top:${this.cropRect.top * 100}%;width:${(this.cropRect.right - this.cropRect.left) * 100}%;height:${(this.cropRect.bottom - this.cropRect.top) * 100}%"></div>
                   </div>
@@ -1954,11 +2108,25 @@ export class TcPhotoDeck extends LitElement {
     `;
   }
 
+  _renderScanBar() {
+    if (!this.scanning) return '';
+    return html`
+      <div class="scan-bar" role="status" aria-live="polite">
+        <span class="scan-bar-text">⏳ ${this.scanProgressText || this.statusText || 'Scanning folder…'}</span>
+        ${this.backendMode === 'web' ? html`
+          <button class="btn btn-sm btn-danger" title="Stop scanning remaining files & subfolders"
+                  @click=${() => this.backend.cancelScan?.()}>⏹ Stop</button>
+        ` : ''}
+      </div>
+    `;
+  }
+
   render() {
     return html`
       <div style="display:flex;flex-direction:column;width:100%;height:100%"
            @dragover=${this._onDragOver} @dragleave=${this._onDragLeave} @drop=${this._onDrop}>
         ${this._renderTopbar()}
+        ${this._renderScanBar()}
         ${this._renderHealthBanner()}
         ${this.mode === 'library' ? this._renderLibrary() : this._renderEditor()}
         ${this._renderModal()}

@@ -168,7 +168,10 @@ export class WebLocalBackend {
     this.wasmReady = false;
     this.scanning = false;
     this.currentFolder = '';
+    this.entriesScanned = 0;
     this._scanAbort = false;
+    this._bgPaused = false;
+    this._bgResumeResolvers = [];
     this._thumbQueue = [];
     this._thumbInflight = new Map();
     this._thumbActive = 0;
@@ -223,10 +226,44 @@ export class WebLocalBackend {
 
   cancelScan() {
     this._scanAbort = true;
+    this.setBackgroundPaused(false);
+  }
+
+  /** Pause/resume background FSA scanning & thumbnail decoding (e.g. while viewing in 1-up editor). */
+  setBackgroundPaused(paused) {
+    const next = Boolean(paused);
+    if (this._bgPaused === next) return;
+    this._bgPaused = next;
+    if (!next) {
+      const resolvers = this._bgResumeResolvers;
+      this._bgResumeResolvers = [];
+      for (const r of resolvers) r();
+      this._drainThumbQueue();
+    }
+    if (this.scanning) this.emit('Library.progress', this._status());
+  }
+
+  async _waitIfPaused() {
+    while (this._bgPaused && !this._scanAbort) {
+      await new Promise((resolve) => this._bgResumeResolvers.push(resolve));
+    }
+  }
+
+  reportMediaError(photo, reason) {
+    if (!photo) return;
+    this._recordFailure(photo.id, photo.filename, photo.path, reason || 'cannot decode image');
+  }
+
+  updatePhotoDimensions(photoId, width, height) {
+    const rec = this.photos.get(photoId);
+    if (!rec || !width || !height) return;
+    rec.summary.width = width;
+    rec.summary.height = height;
   }
 
   destroy() {
     this._scanAbort = true;
+    this.setBackgroundPaused(false);
     this._thumbQueue = [];
     this._thumbInflight.clear();
     for (const rec of this.photos.values()) {
@@ -247,17 +284,24 @@ export class WebLocalBackend {
 
   /**
    * Open a local folder via File System Access API (Chromium desktop, read/write sidecars).
-   * Scans breadth-first, one folder at a time, reading files in small progressive batches
-   * and yielding between batches so the UI renders tiles live instead of blocking.
+   * Streams entries directly in small progressive batches (breadth-first, one folder at a time),
+   * yielding between batches so massive folders show live progress immediately.
    */
   async openFsaDirectory() {
     if (!window.showDirectoryPicker) {
       throw new Error('Folder picker (FSA) is only supported on Chromium desktop. Use "Pick Photos" or Drag & Drop instead.');
     }
     const rootHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+    // Cancel any previous in-flight scan before starting a new one
+    if (this.scanning) {
+      this.cancelScan();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+
     const t0 = performance.now();
     this.scanning = true;
     this._scanAbort = false;
+    this.entriesScanned = 0;
     this.currentFolder = rootHandle.name;
     this.emit('Library.progress', this._status());
 
@@ -266,8 +310,11 @@ export class WebLocalBackend {
 
     try {
       while (queue.length > 0 && !this._scanAbort) {
+        await this._waitIfPaused();
+        if (this._scanAbort) break;
         const { handle: dirHandle, relPath } = queue.shift();
         this.currentFolder = relPath;
+        this.emit('Library.progress', this._status());
         try {
           await this._scanSingleFolder(dirHandle, relPath, queue, FILE_BATCH, t0);
         } catch {
@@ -284,6 +331,8 @@ export class WebLocalBackend {
       this.currentFolder = '';
       this.lastElapsedMs = Math.round(performance.now() - t0);
       this.emit('Library.changed', this._status());
+      // Boost thumbnail workers back up now that scanning finished
+      this._drainThumbQueue();
     }
   }
 
@@ -295,30 +344,6 @@ export class WebLocalBackend {
       sidecarText = await (await sh.getFile()).text();
     } catch { /* no sidecar yet */ }
     const sidecarMap = parseSidecar(sidecarText);
-
-    const fileEntries = [];
-    const subdirs = [];
-
-    for await (const [name, handle] of dirHandle.entries()) {
-      if (this._scanAbort) return;
-      if (name.startsWith('.')) continue;
-      if (handle.kind === 'directory') {
-        if (!/^(node_modules|\.git|target|originals)$/i.test(name)) {
-          subdirs.push([name, handle]);
-        }
-      } else if (handle.kind === 'file') {
-        const kind = classifyExt(name);
-        if (kind) fileEntries.push([name, handle, kind]);
-      }
-    }
-
-    // Queue subfolders in predictable alphabetical order (breadth-first)
-    subdirs.sort((a, b) => a[0].localeCompare(b[0]));
-    for (const [subName, subHandle] of subdirs) {
-      subdirQueue.push({ handle: subHandle, relPath: `${relPath}/${subName}` });
-    }
-
-    if (fileEntries.length === 0) return;
 
     const existingFolder = this.folders.get(folderId);
     const folderRec = existingFolder || {
@@ -334,9 +359,17 @@ export class WebLocalBackend {
     folderRec.sidecarText = sidecarText;
     const seenIds = new Set(folderRec.photoIds);
 
-    for (let i = 0; i < fileEntries.length; i += batchSize) {
+    const subdirs = [];
+    let pendingBatch = [];
+    let lastHeartbeat = performance.now();
+
+    const flushBatch = async () => {
+      if (pendingBatch.length === 0) return;
+      const slice = pendingBatch;
+      pendingBatch = [];
+      await this._waitIfPaused();
       if (this._scanAbort) return;
-      const slice = fileEntries.slice(i, i + batchSize);
+
       const settled = await Promise.allSettled(
         slice.map(async ([name, handle, kind]) => {
           const file = await handle.getFile();
@@ -405,10 +438,48 @@ export class WebLocalBackend {
       }
       if (addedInBatch > 0) {
         this.lastElapsedMs = Math.round(performance.now() - t0);
+        lastHeartbeat = performance.now();
         this.emit('Library.progress', this._status());
-        // Yield so the browser can paint the new batch and decode visible thumbnails
+        // Yield so the browser paints the new batch & handles clicks immediately
         await new Promise((r) => setTimeout(r, 0));
       }
+    };
+
+    for await (const [name, handle] of dirHandle.entries()) {
+      await this._waitIfPaused();
+      if (this._scanAbort) return;
+      this.entriesScanned++;
+      if (name.startsWith('.')) continue;
+      if (handle.kind === 'directory') {
+        if (!/^(node_modules|\.git|target|originals)$/i.test(name)) {
+          subdirs.push([name, handle]);
+        }
+      } else if (handle.kind === 'file') {
+        const kind = classifyExt(name);
+        if (kind) {
+          pendingBatch.push([name, handle, kind]);
+          if (pendingBatch.length >= batchSize) {
+            await flushBatch();
+            if (this._scanAbort) return;
+          }
+        }
+      }
+      // Keep progress visibly ticking even when scanning thousands of non-media entries
+      const now = performance.now();
+      if (now - lastHeartbeat >= 120) {
+        lastHeartbeat = now;
+        this.lastElapsedMs = Math.round(now - t0);
+        this.emit('Library.progress', this._status());
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    }
+
+    await flushBatch();
+
+    // Queue subfolders in predictable alphabetical order (breadth-first)
+    subdirs.sort((a, b) => a[0].localeCompare(b[0]));
+    for (const [subName, subHandle] of subdirs) {
+      subdirQueue.push({ handle: subHandle, relPath: `${relPath}/${subName}` });
     }
   }
 
@@ -496,7 +567,9 @@ export class WebLocalBackend {
   _status() {
     return {
       scanning: this.scanning,
+      paused: this._bgPaused,
       current_folder: this.currentFolder,
+      entries_scanned: this.entriesScanned,
       roots: Array.from(this.folders.values()).map((f) => f.path),
       folders_found: this.folders.size,
       photos_found: this.photos.size,
@@ -581,14 +654,8 @@ export class WebLocalBackend {
       case 'Metadata.getDetails': {
         const rec = this.photos.get(params.photo_id);
         if (!rec) throw new Error('photo not found');
-        if (rec.summary.kind === 'photo' && !rec.summary.width) {
-          try {
-            const bm = await createImageBitmap(rec.file);
-            rec.summary.width = bm.width;
-            rec.summary.height = bm.height;
-            bm.close();
-          } catch { /* ignore */ }
-        }
+        // Never block image opening with a full-res createImageBitmap decode;
+        // dimensions are populated for free from the viewer <img> onload event.
         return { summary: { ...rec.summary }, edits: { ops: structuredClone(rec.ops) }, exif: {} };
       }
 
@@ -696,7 +763,9 @@ export class WebLocalBackend {
   }
 
   _drainThumbQueue() {
-    while (this._thumbActive < this._thumbConcurrency && this._thumbQueue.length > 0) {
+    if (this._bgPaused) return;
+    const limit = this.scanning ? 1 : this._thumbConcurrency;
+    while (!this._bgPaused && this._thumbActive < limit && this._thumbQueue.length > 0) {
       // LIFO prioritizes the tiles most recently scrolled into view
       const job = this._thumbQueue.pop();
       if (!job) break;
@@ -718,7 +787,7 @@ export class WebLocalBackend {
         } finally {
           this._thumbInflight.delete(job.inflightKey);
           this._thumbActive--;
-          if (this._thumbQueue.length > 0) {
+          if (!this._bgPaused && this._thumbQueue.length > 0) {
             setTimeout(() => this._drainThumbQueue(), 0);
           }
         }
@@ -731,9 +800,7 @@ export class WebLocalBackend {
     if (!rec) throw new Error('photo not found');
     try {
       if (original || !rec.ops.length) {
-        // Verify decodability once so corrupt images show a clean "Cannot read" state
-        const bm = await createImageBitmap(rec.file);
-        bm.close();
+        // Return Blob URL immediately (0ms); let <img> decode natively and report @error if corrupt
         if (!rec.origUrl) rec.origUrl = URL.createObjectURL(rec.file);
         this._recordOk(photo.id);
         return rec.origUrl;
