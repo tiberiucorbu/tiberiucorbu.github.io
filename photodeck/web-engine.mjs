@@ -173,7 +173,72 @@ function parseFilters(raw) {
     else if (name === 'unsharp2' || name === 'unsharp') ops.push({ type: 'sharpen', amount: f(1, 0.6) });
     else if (name.toLowerCase() === 'vignette') ops.push({ type: 'vignette', strength: f(1, 0.5), radius: f(2, 0.65) });
     else if (name.toLowerCase() === 'invert') ops.push({ type: 'invert' });
-    else if (name === 'vtrim') {
+    else if (name === 'clarity') {
+      const amt = Math.max(0, Math.min(1, f(1, 0.4)));
+      if (amt > 0.01) ops.push({ type: 'clarity', amount: amt });
+    } else if (name === 'filteredbw') {
+      ops.push({ type: 'filtered_bw', hue_deg: ((f(1, 0) % 360) + 360) % 360 });
+    } else if (name === 'gradtint') {
+      const strength = Math.max(0, Math.min(1, f(2, 0.5)));
+      if (strength > 0.01) {
+        ops.push({
+          type: 'graduated_tint',
+          hue_deg: ((f(1, 210) % 360) + 360) % 360,
+          strength,
+          horizon: Math.max(0.1, Math.min(0.95, f(3, 0.55))),
+        });
+      }
+    } else if (name === 'focalbw') {
+      ops.push({
+        type: 'focal_bw',
+        center_x: Math.max(0, Math.min(1, f(1, 0.5))),
+        center_y: Math.max(0, Math.min(1, f(2, 0.5))),
+        radius: Math.max(0.05, Math.min(0.95, f(3, 0.3))),
+        softness: Math.max(0.02, Math.min(0.8, f(4, 0.25))),
+      });
+    } else if (name === 'softfocus') {
+      const amount = Math.max(0, Math.min(1, f(4, 0.6)));
+      if (amount > 0.01) {
+        ops.push({
+          type: 'soft_focus',
+          center_x: Math.max(0, Math.min(1, f(1, 0.5))),
+          center_y: Math.max(0, Math.min(1, f(2, 0.5))),
+          radius: Math.max(0.05, Math.min(0.95, f(3, 0.28))),
+          amount,
+        });
+      }
+    } else if (name === 'text') {
+      let decoded = '';
+      try { decoded = decodeURIComponent(args[5] || ''); } catch { decoded = args[5] || ''; }
+      if (decoded.trim()) {
+        ops.push({
+          type: 'text_overlay',
+          x: Math.max(0, Math.min(1, f(1, 0.5))),
+          y: Math.max(0, Math.min(1, f(2, 0.88))),
+          size: Math.max(0.015, Math.min(0.2, f(3, 0.05))),
+          color: args[4] || '#FFFFFF',
+          text: decoded,
+        });
+      }
+    } else if (name === 'retouch' && args[1]) {
+      const strokes = [];
+      for (const seg of args[1].split('|')) {
+        const nums = seg.split(':').map(Number);
+        if (nums.length === 5 && nums.every(Number.isFinite)) {
+          strokes.push({ dst_x: nums[0], dst_y: nums[1], src_x: nums[2], src_y: nums[3], radius: nums[4] });
+        }
+      }
+      if (strokes.length) ops.push({ type: 'retouch', strokes });
+    } else if (name === 'redeye' && args[1]) {
+      const spots = [];
+      for (const seg of args[1].split('|')) {
+        const nums = seg.split(':').map(Number);
+        if (nums.length === 3 && nums.every(Number.isFinite)) {
+          spots.push({ x: nums[0], y: nums[1], radius: nums[2] });
+        }
+      }
+      if (spots.length) ops.push({ type: 'red_eye', spots });
+    } else if (name === 'vtrim') {
       const start = Math.max(0, f(1, 0));
       const end = f(2, -1);
       ops.push({ type: 'video_trim', start_sec: start, end_sec: end > start ? end : null });
@@ -199,6 +264,27 @@ export function serializeFilters(ops) {
       case 'sharpen': parts.push(`unsharp2=1,${op.amount.toFixed(6)}`); break;
       case 'vignette': parts.push(`vignette=1,${op.strength.toFixed(6)},${op.radius.toFixed(6)}`); break;
       case 'invert': parts.push('invert=1'); break;
+      case 'clarity': parts.push(`clarity=1,${op.amount.toFixed(4)}`); break;
+      case 'filtered_bw': parts.push(`filteredbw=1,${op.hue_deg.toFixed(2)}`); break;
+      case 'graduated_tint': parts.push(`gradtint=1,${op.hue_deg.toFixed(2)},${op.strength.toFixed(4)},${op.horizon.toFixed(4)}`); break;
+      case 'focal_bw': parts.push(`focalbw=1,${op.center_x.toFixed(4)},${op.center_y.toFixed(4)},${op.radius.toFixed(4)},${op.softness.toFixed(4)}`); break;
+      case 'soft_focus': parts.push(`softfocus=1,${op.center_x.toFixed(4)},${op.center_y.toFixed(4)},${op.radius.toFixed(4)},${op.amount.toFixed(4)}`); break;
+      case 'text_overlay': {
+        const col = /^#[0-9a-fA-F]{6}$/.test(op.color || '') ? op.color : '#FFFFFF';
+        const enc = encodeURIComponent(op.text || '').replace(/%20/g, ' ');
+        parts.push(`text=1,${op.x.toFixed(4)},${op.y.toFixed(4)},${op.size.toFixed(4)},${col},${enc}`);
+        break;
+      }
+      case 'retouch':
+        if (op.strokes?.length) {
+          parts.push('retouch=1,' + op.strokes.map((s) => `${s.dst_x.toFixed(4)}:${s.dst_y.toFixed(4)}:${s.src_x.toFixed(4)}:${s.src_y.toFixed(4)}:${s.radius.toFixed(4)}`).join('|'));
+        }
+        break;
+      case 'red_eye':
+        if (op.spots?.length) {
+          parts.push('redeye=1,' + op.spots.map((s) => `${s.x.toFixed(4)}:${s.y.toFixed(4)}:${s.radius.toFixed(4)}`).join('|'));
+        }
+        break;
       case 'video_trim': parts.push(`vtrim=1,${op.start_sec.toFixed(3)},${(op.end_sec ?? -1).toFixed(3)}`); break;
     }
   }
@@ -434,6 +520,23 @@ function applyCanvasOp(src, op) {
     return dst;
   }
 
+  if (op.type === 'text_overlay' && op.text?.trim()) {
+    const ctx = src.getContext('2d');
+    const px = Math.max(12, Math.round(h * Math.max(0.015, Math.min(0.2, op.size || 0.05))));
+    ctx.save();
+    ctx.font = `700 ${px}px system-ui, -apple-system, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const tx = Math.max(0, Math.min(1, op.x ?? 0.5)) * w;
+    const ty = Math.max(0, Math.min(1, op.y ?? 0.88)) * h;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillText(op.text.trim(), tx + Math.max(1, px * 0.06), ty + Math.max(1, px * 0.06));
+    ctx.fillStyle = op.color || '#FFFFFF';
+    ctx.fillText(op.text.trim(), tx, ty);
+    ctx.restore();
+    return src;
+  }
+
   const ctx = src.getContext('2d', { willReadFrequently: true });
   const img = ctx.getImageData(0, 0, w, h);
   const d = img.data;
@@ -512,10 +615,176 @@ function applyCanvasOp(src, op) {
         }
       }
     }
+  } else if (op.type === 'clarity' && op.amount > 0.01) {
+    const rad = Math.max(3, Math.min(20, Math.round(Math.min(w, h) / 60)));
+    const blur = boxBlurRgba(d, w, h, rad);
+    const boost = op.amount * 1.15;
+    for (let i = 0; i < d.length; i += 4) {
+      const ol = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+      const bl = 0.2126 * blur[i] + 0.7152 * blur[i + 1] + 0.0722 * blur[i + 2];
+      const n = ol / 255;
+      const delta = (ol - bl) * boost * (0.35 + 0.65 * (4 * n * (1 - n)));
+      d[i] = clamp255(d[i] + delta);
+      d[i + 1] = clamp255(d[i + 1] + delta);
+      d[i + 2] = clamp255(d[i + 2] + delta);
+    }
+  } else if (op.type === 'filtered_bw') {
+    const [fr, fg, fb] = hueToRgb(op.hue_deg || 0);
+    const wr = 0.2126 + fr * 0.9, wg = 0.7152 + fg * 0.9, wb = 0.0722 + fb * 0.9;
+    const sum = wr + wg + wb;
+    for (let i = 0; i < d.length; i += 4) {
+      const y = clamp255((wr * d[i] + wg * d[i + 1] + wb * d[i + 2]) / sum);
+      d[i] = d[i + 1] = d[i + 2] = y;
+    }
+  } else if (op.type === 'graduated_tint' && op.strength > 0.01) {
+    const [tr, tg, tb] = hueToRgb(op.hue_deg || 210);
+    const tint = [tr * 255, tg * 255, tb * 255];
+    const fadeEnd = Math.min(1, (op.horizon ?? 0.55) + 0.18);
+    for (let y = 0; y < h; y++) {
+      const ny = y / h;
+      if (ny >= fadeEnd) break;
+      const u = Math.max(0, Math.min(1, 1 - ny / fadeEnd));
+      const t = u * u * (3 - 2 * u) * op.strength * 0.72;
+      for (let x = 0; x < w; x++) {
+        const idx = (y * w + x) * 4;
+        for (let c = 0; c < 3; c++) {
+          const s = d[idx + c];
+          const tinted = s * (0.45 + 0.55 * (tint[c] / 255)) * 0.65 + tint[c] * 0.35;
+          d[idx + c] = clamp255(s * (1 - t) + tinted * t);
+        }
+      }
+    }
+  } else if (op.type === 'focal_bw') {
+    const cx = (op.center_x ?? 0.5) * w, cy = (op.center_y ?? 0.5) * h;
+    const maxD = Math.hypot(w, h) * 0.5 || 1;
+    const inner = op.radius ?? 0.3, outer = Math.min(1.5, inner + (op.softness ?? 0.25));
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const dist = Math.hypot(x - cx, y - cy) / maxD;
+        if (dist <= inner) continue;
+        const u = Math.max(0, Math.min(1, (dist - inner) / Math.max(0.01, outer - inner)));
+        const t = u * u * (3 - 2 * u);
+        const idx = (y * w + x) * 4;
+        const luma = 0.2126 * d[idx] + 0.7152 * d[idx + 1] + 0.0722 * d[idx + 2];
+        for (let c = 0; c < 3; c++) d[idx + c] = clamp255(d[idx + c] * (1 - t) + luma * t);
+      }
+    }
+  } else if (op.type === 'soft_focus' && op.amount > 0.01) {
+    const rad = Math.max(2, Math.min(18, Math.round(Math.min(w, h) * 0.012 * (0.4 + op.amount))));
+    const blur = boxBlurRgba(d, w, h, rad);
+    const cx = (op.center_x ?? 0.5) * w, cy = (op.center_y ?? 0.5) * h;
+    const maxD = Math.hypot(w, h) * 0.5 || 1;
+    const inner = op.radius ?? 0.28, outer = Math.min(1.4, inner + 0.35);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const dist = Math.hypot(x - cx, y - cy) / maxD;
+        if (dist <= inner) continue;
+        const u = Math.max(0, Math.min(1, (dist - inner) / Math.max(0.01, outer - inner)));
+        const t = u * u * (3 - 2 * u) * op.amount;
+        const idx = (y * w + x) * 4;
+        for (let c = 0; c < 3; c++) d[idx + c] = clamp255(d[idx + c] * (1 - t) + blur[idx + c] * t);
+      }
+    }
+  } else if (op.type === 'retouch' && op.strokes?.length) {
+    const minD = Math.min(w, h);
+    for (const st of op.strokes) {
+      const snap = new Uint8ClampedArray(d);
+      const rPx = Math.max(2, st.radius * minD);
+      const rI = Math.ceil(rPx);
+      const dxC = st.dst_x * w, dyC = st.dst_y * h, sxC = st.src_x * w, syC = st.src_y * h;
+      const y0 = Math.max(0, Math.floor(dyC - rI)), y1 = Math.min(h - 1, Math.ceil(dyC + rI));
+      const x0 = Math.max(0, Math.floor(dxC - rI)), x1 = Math.min(w - 1, Math.ceil(dxC + rI));
+      for (let py = y0; py <= y1; py++) {
+        for (let px = x0; px <= x1; px++) {
+          const ox = px - dxC, oy = py - dyC;
+          const dist = Math.hypot(ox, oy) / rPx;
+          if (dist >= 1) continue;
+          const a = 0.5 * (1 + Math.cos(dist * Math.PI));
+          const spx = Math.max(0, Math.min(w - 1, Math.round(sxC + ox)));
+          const spy = Math.max(0, Math.min(h - 1, Math.round(syC + oy)));
+          const di = (py * w + px) * 4, si = (spy * w + spx) * 4;
+          for (let c = 0; c < 3; c++) d[di + c] = clamp255(d[di + c] * (1 - a) + snap[si + c] * a);
+        }
+      }
+    }
+  } else if (op.type === 'red_eye' && op.spots?.length) {
+    const minD = Math.min(w, h);
+    for (const sp of op.spots) {
+      const rPx = Math.max(2, sp.radius * minD);
+      const rI = Math.ceil(rPx);
+      const cx = sp.x * w, cy = sp.y * h;
+      const y0 = Math.max(0, Math.floor(cy - rI)), y1 = Math.min(h - 1, Math.ceil(cy + rI));
+      const x0 = Math.max(0, Math.floor(cx - rI)), x1 = Math.min(w - 1, Math.ceil(cx + rI));
+      for (let py = y0; py <= y1; py++) {
+        for (let px = x0; px <= x1; px++) {
+          const dist = Math.hypot(px - cx, py - cy) / rPx;
+          if (dist >= 1) continue;
+          const i = (py * w + px) * 4;
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          if (g > 180 && b > 180) continue;
+          const gb = (g + b) * 0.5;
+          const ratio = r / (gb + 8);
+          if (ratio > 1.35 && r > 55) {
+            const intensity = Math.min(1, (ratio - 1.35) * 1.4) * (1 - dist * dist);
+            const dark = 1 - 0.45 * intensity;
+            d[i] = clamp255((r * (1 - intensity) + Math.min(r, gb * 0.85) * intensity) * dark);
+            d[i + 1] = clamp255(g * dark);
+            d[i + 2] = clamp255(b * dark);
+          }
+        }
+      }
+    }
   }
 
   ctx.putImageData(img, 0, 0);
   return src;
+}
+
+function hueToRgb(deg) {
+  const h = (((deg % 360) + 360) % 360) / 60;
+  const x = 1 - Math.abs((h % 2) - 1);
+  if (h < 1) return [1, x, 0];
+  if (h < 2) return [x, 1, 0];
+  if (h < 3) return [0, 1, x];
+  if (h < 4) return [0, x, 1];
+  if (h < 5) return [x, 0, 1];
+  return [1, 0, x];
+}
+
+function boxBlurRgba(src, w, h, r) {
+  const tmp = new Uint8ClampedArray(src.length);
+  const dst = new Uint8ClampedArray(src.length);
+  const win = 2 * r + 1;
+  for (let y = 0; y < h; y++) {
+    const row = y * w * 4;
+    let sr = 0, sg = 0, sb = 0;
+    for (let dx = -r; dx <= r; dx++) {
+      const i = row + Math.max(0, Math.min(w - 1, dx)) * 4;
+      sr += src[i]; sg += src[i + 1]; sb += src[i + 2];
+    }
+    for (let x = 0; x < w; x++) {
+      const o = row + x * 4;
+      tmp[o] = sr / win; tmp[o + 1] = sg / win; tmp[o + 2] = sb / win; tmp[o + 3] = src[o + 3];
+      const ir = row + Math.max(0, Math.min(w - 1, x - r)) * 4;
+      const ia = row + Math.max(0, Math.min(w - 1, x + r + 1)) * 4;
+      sr += src[ia] - src[ir]; sg += src[ia + 1] - src[ir + 1]; sb += src[ia + 2] - src[ir + 2];
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let sr = 0, sg = 0, sb = 0;
+    for (let dy = -r; dy <= r; dy++) {
+      const i = (Math.max(0, Math.min(h - 1, dy)) * w + x) * 4;
+      sr += tmp[i]; sg += tmp[i + 1]; sb += tmp[i + 2];
+    }
+    for (let y = 0; y < h; y++) {
+      const o = (y * w + x) * 4;
+      dst[o] = sr / win; dst[o + 1] = sg / win; dst[o + 2] = sb / win; dst[o + 3] = tmp[o + 3];
+      const ir = (Math.max(0, Math.min(h - 1, y - r)) * w + x) * 4;
+      const ia = (Math.max(0, Math.min(h - 1, y + r + 1)) * w + x) * 4;
+      sr += tmp[ia] - tmp[ir]; sg += tmp[ia + 1] - tmp[ir + 1]; sb += tmp[ia + 2] - tmp[ir + 2];
+    }
+  }
+  return dst;
 }
 
 function autoStretchPixels(d, mode) {

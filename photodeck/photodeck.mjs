@@ -51,6 +51,14 @@ export class TcPhotoDeck extends LitElement {
     previewError: { type: String },
     mobileInspectorOpen: { type: Boolean },
     scrubPreview: { type: Object },
+    canvasTool: { type: String },     // '' | 'retouch' | 'redeye' | 'focal'
+    retouchRadius: { type: Number },
+    redeyeRadius: { type: Number },
+    textDraft: { type: String },
+    textX: { type: Number },
+    textY: { type: Number },
+    textSize: { type: Number },
+    textColor: { type: String },
     // Virtual grid window
     _vStartRow: { type: Number, state: true },
     _vEndRow: { type: Number, state: true },
@@ -632,7 +640,7 @@ export class TcPhotoDeck extends LitElement {
 
     .seg-tabs {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 4px;
       padding: 10px 12px 6px;
     }
@@ -1002,6 +1010,14 @@ export class TcPhotoDeck extends LitElement {
     this.previewError = '';
     this.mobileInspectorOpen = false;
     this.scrubPreview = null;
+    this.canvasTool = '';
+    this.retouchRadius = 0.035;
+    this.redeyeRadius = 0.028;
+    this.textDraft = '';
+    this.textX = 0.5;
+    this.textY = 0.88;
+    this.textSize = 0.055;
+    this.textColor = '#FFFFFF';
 
     this._vStartRow = 0;
     this._vEndRow = 20;
@@ -1393,6 +1409,7 @@ export class TcPhotoDeck extends LitElement {
     this.compareMode = compareMode;
     this.comparePartnerId = partnerId;
     this.cropMode = false;
+    this.canvasTool = '';
     this.scrubPreview = null;
     if (enteringEditor) this.mobileInspectorOpen = false;
     this.undoStack = [];
@@ -1414,6 +1431,14 @@ export class TcPhotoDeck extends LitElement {
       this.photoById.set(details.summary.id, details.summary);
       this.currentExif = details.exif || {};
       this.currentOps = structuredClone(details.edits.ops || []);
+      const txtOp = this.currentOps.find((o) => o.type === 'text_overlay');
+      this.textDraft = txtOp?.text || '';
+      if (txtOp) {
+        this.textX = txtOp.x ?? 0.5;
+        this.textY = txtOp.y ?? 0.88;
+        this.textSize = txtOp.size ?? 0.055;
+        this.textColor = txtOp.color || '#FFFFFF';
+      }
       await this._refreshEditorMedia(reqId);
     } catch (err) {
       if (reqId !== this._editorReqId || this.mode !== 'editor') return;
@@ -1436,6 +1461,7 @@ export class TcPhotoDeck extends LitElement {
     this.previewError = '';
     this.mode = 'library';
     this.cropMode = false;
+    this.canvasTool = '';
     this.mobileInspectorOpen = false;
     this.scrubPreview = null;
     this.backend?.setBackgroundPaused?.(false);
@@ -1759,6 +1785,48 @@ export class TcPhotoDeck extends LitElement {
   }
 
   _onCropUp() { this._cropDrag = null; }
+
+  _onToolPointerDown(e) {
+    if (!this.canvasTool) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    if (this.canvasTool === 'retouch') {
+      this._retouchStart = { nx, ny, rect };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } else if (this.canvasTool === 'redeye') {
+      const existing = this._findOp('red_eye');
+      const spots = [...(existing?.spots || []), { x: nx, y: ny, radius: this.redeyeRadius }];
+      this._upsertOp('red_eye', { type: 'red_eye', spots });
+    } else if (this.canvasTool === 'focal') {
+      const next = structuredClone(this.currentOps);
+      let touched = false;
+      for (const op of next) {
+        if (op.type === 'focal_bw' || op.type === 'soft_focus') {
+          op.center_x = nx;
+          op.center_y = ny;
+          touched = true;
+        }
+      }
+      if (touched) this._commitOps(next);
+      this.canvasTool = '';
+    }
+  }
+
+  _onToolPointerUp(e) {
+    if (this.canvasTool !== 'retouch' || !this._retouchStart) return;
+    const { nx: dx, ny: dy, rect } = this._retouchStart;
+    this._retouchStart = null;
+    let sx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    let sy = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    if (Math.hypot(sx - dx, sy - dy) < 0.01) {
+      sx = Math.max(0.02, Math.min(0.98, dx + this.retouchRadius * 2.2));
+      sy = dy;
+    }
+    const existing = this._findOp('retouch');
+    const strokes = [...(existing?.strokes || []), { dst_x: dx, dst_y: dy, src_x: sx, src_y: sy, radius: this.retouchRadius }];
+    this._upsertOp('retouch', { type: 'retouch', strokes });
+  }
 
   // --- Render Helpers ---
 
@@ -2108,9 +2176,17 @@ export class TcPhotoDeck extends LitElement {
                   <div class="crop-veil" @pointerdown=${this._onCropDown} @pointermove=${this._onCropMove} @pointerup=${this._onCropUp}>
                     <div class="crop-rect" style="left:${this.cropRect.left * 100}%;top:${this.cropRect.top * 100}%;width:${(this.cropRect.right - this.cropRect.left) * 100}%;height:${(this.cropRect.bottom - this.cropRect.top) * 100}%"></div>
                   </div>
+                ` : this.canvasTool && this.previewUrl ? html`
+                  <div class="crop-veil" style="background:transparent"
+                       @pointerdown=${this._onToolPointerDown}
+                       @pointerup=${this._onToolPointerUp}></div>
                 ` : ''}
               </div>
-              ${this.compareMode === 'original' ? html`<div class="orig-pill">ORIGINAL</div>` : ''}
+              ${this.compareMode === 'original' ? html`<div class="orig-pill">ORIGINAL</div>`
+                : this.canvasTool === 'retouch' ? html`<div class="orig-pill">RETOUCH: CLICK OR DRAG TO SOURCE</div>`
+                : this.canvasTool === 'redeye' ? html`<div class="orig-pill">RED EYE: CLICK EACH EYE</div>`
+                : this.canvasTool === 'focal' ? html`<div class="orig-pill">CLICK PHOTO TO SET FOCAL POINT</div>`
+                : ''}
             `}
           </div>
 
@@ -2157,9 +2233,9 @@ export class TcPhotoDeck extends LitElement {
             </div>
           ` : html`
             <div class="seg-tabs">
-              ${['basic', 'tuning', 'effects'].map((t) => html`
+              ${['basic', 'tuning', 'effects', 'creative'].map((t) => html`
                 <button class="seg-tab ${this.activeTab === t ? 'active' : ''}" @click=${() => (this.activeTab = t)}>
-                  ${t === 'basic' ? 'Basic' : t === 'tuning' ? 'Tone' : 'Effects'}
+                  ${t === 'basic' ? 'Basic' : t === 'tuning' ? 'Tone' : t === 'effects' ? 'FX' : 'Creative'}
                 </button>
               `)}
             </div>
@@ -2171,10 +2247,55 @@ export class TcPhotoDeck extends LitElement {
                   <button class="btn ${this._findOp('auto_contrast') ? 'active' : ''}" @click=${() => this._toggleOp('auto_contrast')}>◐ Contrast</button>
                   <button class="btn ${this._findOp('auto_color') ? 'active' : ''}" @click=${() => this._toggleOp('auto_color')}>🎨 Color</button>
                   <button class="btn ${this.cropMode ? 'active' : ''}" @click=${() => {
+                    this.canvasTool = '';
                     this.cropMode = !this.cropMode;
                     if (this.cropMode) this.cropRect = { left: 0.1, top: 0.1, right: 0.9, bottom: 0.9 };
                   }}>✂ Crop</button>
+                  <button class="btn ${this.canvasTool === 'retouch' ? 'active' : ''}" @click=${() => {
+                    this.cropMode = false;
+                    this.canvasTool = this.canvasTool === 'retouch' ? '' : 'retouch';
+                  }}>🩹 Retouch</button>
+                  <button class="btn ${this.canvasTool === 'redeye' ? 'active' : ''}" @click=${() => {
+                    this.cropMode = false;
+                    this.canvasTool = this.canvasTool === 'redeye' ? '' : 'redeye';
+                  }}>👁 Red Eye</button>
                 </div>
+
+                ${this.canvasTool === 'retouch' ? html`
+                  <div class="subcard">
+                    <div class="slider-row">
+                      <div class="slider-head"><strong>Brush Radius</strong><span>${(this.retouchRadius * 100).toFixed(1)}%</span></div>
+                      <input type="range" min="0.01" max="0.12" step="0.005" .value=${String(this.retouchRadius)}
+                        @input=${(e) => (this.retouchRadius = Number(e.target.value))} />
+                    </div>
+                    <div class="row" style="justify-content:space-between">
+                      <span class="status-pill">${this._findOp('retouch')?.strokes?.length || 0} stroke(s)</span>
+                      <button class="btn btn-sm" @click=${() => {
+                        const ex = this._findOp('retouch');
+                        if (!ex?.strokes?.length) return;
+                        const next = ex.strokes.slice(0, -1);
+                        this._upsertOp('retouch', { type: 'retouch', strokes: next }, next.length === 0);
+                      }}>Undo Stroke</button>
+                    </div>
+                  </div>
+                ` : this.canvasTool === 'redeye' ? html`
+                  <div class="subcard">
+                    <div class="slider-row">
+                      <div class="slider-head"><strong>Spot Radius</strong><span>${(this.redeyeRadius * 100).toFixed(1)}%</span></div>
+                      <input type="range" min="0.008" max="0.09" step="0.004" .value=${String(this.redeyeRadius)}
+                        @input=${(e) => (this.redeyeRadius = Number(e.target.value))} />
+                    </div>
+                    <div class="row" style="justify-content:space-between">
+                      <span class="status-pill">${this._findOp('red_eye')?.spots?.length || 0} spot(s)</span>
+                      <button class="btn btn-sm" @click=${() => {
+                        const ex = this._findOp('red_eye');
+                        if (!ex?.spots?.length) return;
+                        const next = ex.spots.slice(0, -1);
+                        this._upsertOp('red_eye', { type: 'red_eye', spots: next }, next.length === 0);
+                      }}>Undo Spot</button>
+                    </div>
+                  </div>
+                ` : ''}
 
                 ${this.cropMode ? html`
                   <div class="subcard">
@@ -2226,8 +2347,13 @@ export class TcPhotoDeck extends LitElement {
                     @input=${(e) => this._setScrub({ color_temp: Number(e.target.value) })}
                     @change=${(e) => updateTuning({ color_temp: Number(e.target.value) })} />
                 </div>
+                <div class="slider-row">
+                  <div class="slider-head"><strong>Clarity</strong><span>${Math.round((this._findOp('clarity')?.amount ?? 0) * 100)}%</span></div>
+                  <input type="range" min="0" max="1" step="0.04" .value=${String(this._findOp('clarity')?.amount ?? 0)}
+                    @change=${(e) => { const v = Number(e.target.value); this._upsertOp('clarity', { type: 'clarity', amount: v }, v < 0.02); }} />
+                </div>
               </div>
-            ` : html`
+            ` : this.activeTab === 'effects' ? html`
               <div class="insp-sec">
                 <div class="tool-grid">
                   <button class="btn ${this._findOp('bw') ? 'active' : ''}" @click=${() => this._toggleOp('bw')}>B&amp;W</button>
@@ -2252,6 +2378,92 @@ export class TcPhotoDeck extends LitElement {
                   <input type="range" min="0" max="1" step="0.05" .value=${String(vig)}
                     @input=${(e) => this._setScrub({ vignette: Number(e.target.value) })}
                     @change=${(e) => { const v = Number(e.target.value); this._upsertOp('vignette', { type: 'vignette', strength: v, radius: 0.65 }, v < 0.02); }} />
+                </div>
+                <div class="side-label" style="padding:6px 0 2px">Filtered B&amp;W</div>
+                <div class="chips">
+                  ${[['Red', 0], ['Orange', 32], ['Yellow', 60], ['Green', 120], ['Blue', 240]].map(([lbl, h]) => {
+                    const fbw = this._findOp('filtered_bw');
+                    const on = fbw && Math.abs(fbw.hue_deg - h) < 5;
+                    return html`<button class="btn btn-sm ${on ? 'active' : ''}" @click=${() => this._upsertOp('filtered_bw', { type: 'filtered_bw', hue_deg: h }, Boolean(on))}>${lbl}</button>`;
+                  })}
+                </div>
+                <div class="side-label" style="padding:8px 0 2px">Graduated Tint</div>
+                <div class="chips">
+                  ${[['Sky', 210], ['Sunset', 25], ['Gold', 48], ['Emerald', 155], ['Rose', 335]].map(([lbl, h]) => {
+                    const gt = this._findOp('graduated_tint');
+                    const on = gt && Math.abs(gt.hue_deg - h) < 10;
+                    return html`<button class="btn btn-sm ${on ? 'active' : ''}" @click=${() => this._upsertOp('graduated_tint', { type: 'graduated_tint', hue_deg: h, strength: gt?.strength || 0.5, horizon: gt?.horizon || 0.55 }, Boolean(on))}>${lbl}</button>`;
+                  })}
+                </div>
+                ${this._findOp('graduated_tint') ? html`
+                  <div class="slider-row">
+                    <div class="slider-head"><strong>Tint Strength</strong><span>${Math.round(this._findOp('graduated_tint').strength * 100)}%</span></div>
+                    <input type="range" min="0" max="1" step="0.05" .value=${String(this._findOp('graduated_tint').strength)}
+                      @change=${(e) => {
+                        const gt = this._findOp('graduated_tint');
+                        const v = Number(e.target.value);
+                        this._upsertOp('graduated_tint', { ...gt, strength: v }, v < 0.02);
+                      }} />
+                  </div>
+                ` : ''}
+              </div>
+            ` : html`
+              <div class="insp-sec">
+                <div class="tool-grid">
+                  <button class="btn ${this._findOp('focal_bw') ? 'active' : ''}" @click=${() => {
+                    const ex = this._findOp('focal_bw');
+                    this._upsertOp('focal_bw', { type: 'focal_bw', center_x: 0.5, center_y: 0.5, radius: 0.3, softness: 0.25 }, Boolean(ex));
+                  }}>🎯 Focal B&amp;W</button>
+                  <button class="btn ${this._findOp('soft_focus') ? 'active' : ''}" @click=${() => {
+                    const ex = this._findOp('soft_focus');
+                    this._upsertOp('soft_focus', { type: 'soft_focus', center_x: 0.5, center_y: 0.5, radius: 0.28, amount: 0.6 }, Boolean(ex));
+                  }}>☁ Soft Focus</button>
+                </div>
+                ${(this._findOp('focal_bw') || this._findOp('soft_focus')) ? html`
+                  <button class="btn btn-sm ${this.canvasTool === 'focal' ? 'active' : ''}" @click=${() => {
+                    this.cropMode = false;
+                    this.canvasTool = this.canvasTool === 'focal' ? '' : 'focal';
+                  }}>📍 Click Photo to Set Focal Center</button>
+                ` : ''}
+                ${this._findOp('focal_bw') ? html`
+                  <div class="slider-row">
+                    <div class="slider-head"><strong>Focal B&amp;W Radius</strong><span>${Math.round(this._findOp('focal_bw').radius * 100)}%</span></div>
+                    <input type="range" min="0.08" max="0.85" step="0.03" .value=${String(this._findOp('focal_bw').radius)}
+                      @change=${(e) => this._upsertOp('focal_bw', { ...this._findOp('focal_bw'), radius: Number(e.target.value) })} />
+                  </div>
+                ` : ''}
+                ${this._findOp('soft_focus') ? html`
+                  <div class="slider-row">
+                    <div class="slider-head"><strong>Soft Focus Amount</strong><span>${Math.round(this._findOp('soft_focus').amount * 100)}%</span></div>
+                    <input type="range" min="0" max="1" step="0.05" .value=${String(this._findOp('soft_focus').amount)}
+                      @change=${(e) => {
+                        const v = Number(e.target.value);
+                        this._upsertOp('soft_focus', { ...this._findOp('soft_focus'), amount: v }, v < 0.02);
+                      }} />
+                  </div>
+                ` : ''}
+
+                <div class="subcard">
+                  <div class="side-label" style="padding:0">Text Overlay</div>
+                  <input type="text" placeholder="Overlay text…" .value=${this.textDraft}
+                    style="width:100%;height:30px;padding:0 8px;border-radius:6px;border:1px solid var(--pd-border);background:var(--pd-bg);color:var(--pd-text)"
+                    @input=${(e) => (this.textDraft = e.target.value)} />
+                  <div class="chips">
+                    ${[['White', '#FFFFFF'], ['Black', '#111111'], ['Teal', '#00C9A7'], ['Gold', '#F5B942'], ['Red', '#FF5470']].map(([lbl, hex]) => html`
+                      <button class="btn btn-sm ${this.textColor === hex ? 'active' : ''}" @click=${() => (this.textColor = hex)}>${lbl}</button>
+                    `)}
+                  </div>
+                  <div class="slider-row">
+                    <div class="slider-head"><strong>Position Y</strong><span>${Math.round(this.textY * 100)}%</span></div>
+                    <input type="range" min="0.08" max="0.94" step="0.02" .value=${String(this.textY)} @input=${(e) => (this.textY = Number(e.target.value))} />
+                  </div>
+                  <div class="row">
+                    <button class="btn btn-sm btn-primary" @click=${() => {
+                      const t = this.textDraft.trim();
+                      this._upsertOp('text_overlay', { type: 'text_overlay', text: t, x: this.textX, y: this.textY, size: this.textSize, color: this.textColor }, !t);
+                    }}>Apply Text</button>
+                    <button class="btn btn-sm" @click=${() => { this.textDraft = ''; this._upsertOp('text_overlay', null, true); }}>Remove</button>
+                  </div>
                 </div>
               </div>
             `}
@@ -2501,6 +2713,14 @@ function formatOp(op) {
     case 'sharpen': return `Sharpen ${op.amount.toFixed(1)}`;
     case 'vignette': return `Vignette ${Math.round(op.strength * 100)}%`;
     case 'invert': return 'Invert';
+    case 'clarity': return `Clarity ${Math.round(op.amount * 100)}%`;
+    case 'filtered_bw': return `Filter B&W ${Math.round(op.hue_deg)}°`;
+    case 'graduated_tint': return `Grad Tint ${Math.round(op.strength * 100)}%`;
+    case 'focal_bw': return 'Focal B&W';
+    case 'soft_focus': return `Soft Focus ${Math.round(op.amount * 100)}%`;
+    case 'text_overlay': return 'Text';
+    case 'retouch': return `Retouch (${op.strokes?.length || 0})`;
+    case 'red_eye': return `Red Eye (${op.spots?.length || 0})`;
     case 'video_trim': return `Trim ${op.start_sec.toFixed(1)}s`;
     default: return op.type;
   }
