@@ -1,5 +1,6 @@
 // Dual-mode transport layer for PhotoDeck:
-// 1. DaemonBackend  — connects to photodeck-headless (localhost or LAN potato server) over WS + HTTP.
+// 1. DaemonBackend  — connects to photodeck-headless over standard HTTP POST /api/rpc + SSE (/api/events).
+//                     Proxy-friendly (Caddy, Nginx, Traefik, Tailscale) with HttpOnly cookie / Bearer token auth.
 // 2. WebLocalBackend — 100% browser-only mode (FSA read/write folder + drag-drop + file picker + WASM/Canvas engine).
 
 import {
@@ -32,60 +33,71 @@ function shortHash(str) {
 }
 
 export class DaemonBackend {
-  constructor(baseUrl = '') {
+  constructor(baseUrl = '', token = '') {
     this.mode = 'daemon';
     this.baseUrl = baseUrl.replace(/\/$/, '');
+    this.token = (token || '').trim();
     this.nextId = 1;
-    this.pending = new Map();
     this.listeners = new Map();
-    this.ws = null;
+    this.eventSource = null;
     this.connected = false;
     this.closed = false;
-    this.connect();
+    this._start();
   }
 
   get label() {
     return this.baseUrl ? `Server (${this.baseUrl})` : 'Local Daemon';
   }
 
-  connect() {
-    if (this.closed) return;
-    let wsUrl;
-    if (this.baseUrl) {
-      wsUrl = this.baseUrl.replace(/^http/i, 'ws') + '/ws';
-    } else {
-      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      wsUrl = `${proto}//${location.host}/ws`;
+  async _start() {
+    if (this.token) {
+      await this.authenticate(this.token).catch(() => {});
     }
-    const ws = new WebSocket(wsUrl);
-    this.ws = ws;
-    ws.onopen = () => {
+    this.connectSse();
+  }
+
+  async authenticate(token) {
+    this.token = (token || '').trim();
+    const res = await fetch(`${this.baseUrl}/api/auth`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: this.token }),
+    });
+    if (!res.ok) throw new Error('Authentication failed (invalid token)');
+    return true;
+  }
+
+  connectSse() {
+    if (this.closed) return;
+    try { this.eventSource?.close(); } catch { /* ignore */ }
+
+    const es = new EventSource(`${this.baseUrl}/api/events`, { withCredentials: true });
+    this.eventSource = es;
+
+    es.onopen = () => {
       this.connected = true;
       this.emit('connection', true);
     };
-    ws.onclose = () => {
+
+    es.onerror = () => {
       this.connected = false;
       this.emit('connection', false);
-      if (!this.closed) setTimeout(() => this.connect(), 1800);
+      // EventSource automatically reconnects with backoff
     };
-    ws.onmessage = (ev) => {
-      const msg = JSON.parse(ev.data);
-      if (typeof msg.id === 'number') {
-        const entry = this.pending.get(msg.id);
-        if (entry) {
-          this.pending.delete(msg.id);
-          if (msg.error) entry.reject(new Error(msg.error.message));
-          else entry.resolve(msg.result);
-        }
-      } else if (msg.event) {
-        this.emit(msg.event, msg.params);
-      }
-    };
+
+    for (const evName of ['Library.changed', 'Photo.updated', 'Library.health']) {
+      es.addEventListener(evName, (ev) => {
+        try {
+          this.emit(evName, JSON.parse(ev.data));
+        } catch { /* ignore malformed frame */ }
+      });
+    }
   }
 
   destroy() {
     this.closed = true;
-    try { this.ws?.close(); } catch { /* ignore */ }
+    try { this.eventSource?.close(); } catch { /* ignore */ }
   }
 
   on(event, fn) {
@@ -99,17 +111,17 @@ export class DaemonBackend {
 
   async call(method, params = {}) {
     const id = this.nextId++;
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      return new Promise((resolve, reject) => {
-        this.pending.set(id, { resolve, reject });
-        this.ws.send(JSON.stringify({ id, method, params }));
-      });
-    }
+    const headers = { 'Content-Type': 'application/json' };
+    if (this.token) headers['Authorization'] = `Bearer ${this.token}`;
     const res = await fetch(`${this.baseUrl}/api/rpc`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      headers,
       body: JSON.stringify({ id, method, params }),
     });
+    if (res.status === 401) {
+      throw new Error('Unauthorized — click the mode badge to enter your server token');
+    }
     const data = await res.json();
     if (data.error) throw new Error(data.error.message);
     return data.result;
@@ -129,7 +141,12 @@ export class DaemonBackend {
   }
 
   async getHistogram(photo) {
-    const res = await fetch(`${this.baseUrl}/api/histogram/${photo.id}?h=${encodeURIComponent(photo.edit_hash)}`);
+    const headers = {};
+    if (this.token) headers['Authorization'] = `Bearer ${this.token}`;
+    const res = await fetch(
+      `${this.baseUrl}/api/histogram/${photo.id}?h=${encodeURIComponent(photo.edit_hash)}`,
+      { credentials: 'include', headers }
+    );
     if (!res.ok) return null;
     return await res.json();
   }
@@ -611,10 +628,14 @@ export async function createDefaultBackend() {
   try {
     const res = await fetch('/api/rpc', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: 0, method: 'Library.getStatus', params: {} }),
       signal: AbortSignal.timeout(800),
     });
+    if (res.status === 401) {
+      return new DaemonBackend('');
+    }
     if (res.ok) {
       const data = await res.json();
       if (data && !data.error && typeof data.result?.photos_found === 'number') {

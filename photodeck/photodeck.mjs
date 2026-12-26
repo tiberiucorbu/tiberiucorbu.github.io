@@ -880,11 +880,11 @@ export class TcPhotoDeck extends LitElement {
     else this.removeAttribute('data-light');
   }
 
-  async _initBackend(explicitServerUrl = null) {
+  async _initBackend(explicitServerUrl = null, token = '') {
     this.backend?.destroy();
     this.thumbUrlCache.clear();
     this.backend = explicitServerUrl != null
-      ? (explicitServerUrl === 'web' ? new WebLocalBackend() : new DaemonBackend(explicitServerUrl))
+      ? (explicitServerUrl === 'web' ? new WebLocalBackend() : new DaemonBackend(explicitServerUrl, token))
       : await createDefaultBackend();
 
     this.backendMode = this.backend.mode;
@@ -902,6 +902,10 @@ export class TcPhotoDeck extends LitElement {
     });
     this.backend.on('Photo.updated', (summary) => this._onPhotoUpdated(summary));
 
+    if (token && this.backend.mode === 'daemon') {
+      try { await this.backend.authenticate(token); }
+      catch (e) { this._notify(e.message); }
+    }
     await this.refreshAll();
   }
 
@@ -1822,14 +1826,19 @@ export class TcPhotoDeck extends LitElement {
           <form class="modal-card" @submit=${async (e) => {
             e.preventDefault();
             const url = e.target.elements.url.value.trim();
+            const token = e.target.elements.token.value.trim();
             this.modal = '';
-            await this._initBackend(url || 'web');
+            await this._initBackend(url || 'web', token);
           }}>
             <h3>Engine Mode</h3>
-            <p>Use <strong>Browser Local</strong> for zero-install client-side viewing/editing, or connect to a running <code>photodeck-headless</code> desktop / LAN media server.</p>
+            <p>Use <strong>Browser Local</strong> for zero-install client-side viewing/editing, or connect to a running <code>photodeck-headless</code> server over HTTPS/HTTP (JSON-RPC + SSE).</p>
             <div class="field">
               <label>Headless Server URL</label>
-              <input name="url" type="text" .value=${this.backendMode === 'daemon' ? (this.backend.baseUrl || location.origin) : 'http://127.0.0.1:4390'} placeholder="http://127.0.0.1:4390" />
+              <input name="url" type="text" .value=${this.backendMode === 'daemon' ? (this.backend.baseUrl || location.origin) : 'http://127.0.0.1:4390'} placeholder="https://photos.home.arpa" />
+            </div>
+            <div class="field">
+              <label>Access Token (optional, if server uses <code>--token</code>)</label>
+              <input name="token" type="password" placeholder="Leave empty if unprotected or using HTTPS proxy auth" style="height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--pd-border);background:var(--pd-elevated);color:var(--pd-text);font-size:12.5px" />
             </div>
             <div class="modal-foot">
               <button type="button" class="btn" @click=${async () => { this.modal = ''; await this._initBackend('web'); }}>Browser Local Mode</button>
