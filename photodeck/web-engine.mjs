@@ -205,9 +205,113 @@ export function serializeFilters(ops) {
   return parts.length ? parts.join(';') + ';' : '';
 }
 
+// --- Off-Main-Thread Web Worker Pool (auto-fallback to main thread) ---
+
+let workerPool = null;
+let workerPoolDisabled = false;
+
+function getWorkerPool() {
+  if (workerPoolDisabled) return null;
+  if (typeof window === 'undefined' || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') {
+    return null;
+  }
+  if (workerPool) return workerPool;
+
+  const size = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1));
+  const workers = [];
+  const queue = [];
+  let nextId = 1;
+
+  try {
+    const workerUrl = new URL('./render-worker.mjs', import.meta.url);
+    for (let i = 0; i < size; i++) {
+      const w = new Worker(workerUrl, { type: 'module' });
+      const slot = { worker: w, busy: false, pending: null };
+      w.onmessage = (ev) => {
+        const msg = ev.data;
+        const p = slot.pending;
+        slot.busy = false;
+        slot.pending = null;
+        if (p) {
+          if (msg?.ok) p.resolve(msg.result);
+          else p.reject(new Error(msg?.error || 'worker render failed'));
+        }
+        pump();
+      };
+      w.onerror = () => {
+        const p = slot.pending;
+        slot.busy = false;
+        slot.pending = null;
+        // Disable pool cleanly if module workers are blocked by CSP/browser
+        workerPoolDisabled = true;
+        workerPool = null;
+        for (const s of workers) {
+          try { s.worker.terminate(); } catch { /* ignore */ }
+        }
+        if (p) p.reject(new Error('WORKER_UNAVAILABLE'));
+        while (queue.length) queue.shift().reject(new Error('WORKER_UNAVAILABLE'));
+      };
+      workers.push(slot);
+    }
+  } catch {
+    workerPoolDisabled = true;
+    return null;
+  }
+
+  function pump() {
+    for (const slot of workers) {
+      if (slot.busy || queue.length === 0) continue;
+      const job = queue.shift();
+      slot.busy = true;
+      slot.pending = job;
+      slot.worker.postMessage(job.payload);
+    }
+  }
+
+  workerPool = {
+    run(payload) {
+      return new Promise((resolve, reject) => {
+        const id = nextId++;
+        queue.push({ payload: { ...payload, id }, resolve, reject });
+        pump();
+      });
+    },
+  };
+  return workerPool;
+}
+
+function makeCanvas(w, h) {
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+async function canvasToBlob(canvas, format, quality) {
+  if (typeof canvas.convertToBlob === 'function') {
+    return await canvas.convertToBlob({ type: format, quality });
+  }
+  return await new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('encode failed'))), format, quality)
+  );
+}
+
 // --- Client-Side Image Pipeline (WASM when available, Canvas 2D fallback otherwise) ---
 
 export async function renderPhotoBlob(file, ops, maxDim = 1600, quality = 0.88, format = 'image/jpeg') {
+  const pool = getWorkerPool();
+  if (pool) {
+    try {
+      return await pool.run({ type: 'render', file, ops: ops || [], maxDim, quality, format });
+    } catch (err) {
+      if (err?.message !== 'WORKER_UNAVAILABLE') throw err;
+    }
+  }
+  return renderPhotoBlobDirect(file, ops, maxDim, quality, format);
+}
+
+export async function renderPhotoBlobDirect(file, ops, maxDim = 1600, quality = 0.88, format = 'image/jpeg') {
   if (wasmMod && format === 'image/jpeg') {
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -244,9 +348,7 @@ export async function renderPhotoBlob(file, ops, maxDim = 1600, quality = 0.88, 
       h = Math.max(1, Math.round(h * s));
     }
 
-    let canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
+    let canvas = makeCanvas(w, h);
     let ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(bitmap, 0, 0, w, h);
 
@@ -254,23 +356,31 @@ export async function renderPhotoBlob(file, ops, maxDim = 1600, quality = 0.88, 
       canvas = applyCanvasOp(canvas, op);
     }
 
-    return await new Promise((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('encode failed'))), format, quality)
-    );
+    return await canvasToBlob(canvas, format, quality);
   } finally {
     bitmap.close();
   }
 }
 
 export async function computeHistogramFromBlob(blob) {
+  const pool = getWorkerPool();
+  if (pool) {
+    try {
+      return await pool.run({ type: 'histogram', blob });
+    } catch (err) {
+      if (err?.message !== 'WORKER_UNAVAILABLE') throw err;
+    }
+  }
+  return computeHistogramDirect(blob);
+}
+
+export async function computeHistogramDirect(blob) {
   const bitmap = await createImageBitmap(blob);
   try {
     const scale = Math.min(1, 320 / Math.max(bitmap.width, bitmap.height));
     const w = Math.max(1, Math.round(bitmap.width * scale));
     const h = Math.max(1, Math.round(bitmap.height * scale));
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
+    const c = makeCanvas(w, h);
     const ctx = c.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(bitmap, 0, 0, w, h);
     const d = ctx.getImageData(0, 0, w, h).data;
@@ -294,9 +404,7 @@ function applyCanvasOp(src, op) {
   if (op.type === 'rotate') {
     const turns = ((op.turns % 4) + 4) % 4;
     if (!turns) return src;
-    const dst = document.createElement('canvas');
-    dst.width = turns % 2 === 1 ? h : w;
-    dst.height = turns % 2 === 1 ? w : h;
+    const dst = makeCanvas(turns % 2 === 1 ? h : w, turns % 2 === 1 ? w : h);
     const ctx = dst.getContext('2d');
     ctx.translate(dst.width / 2, dst.height / 2);
     ctx.rotate((turns * Math.PI) / 2);
@@ -308,9 +416,7 @@ function applyCanvasOp(src, op) {
     const y0 = Math.round(Math.max(0, Math.min(1, op.top)) * h);
     const cw = Math.max(1, Math.round(Math.max(0, Math.min(1, op.right)) * w) - x0);
     const ch = Math.max(1, Math.round(Math.max(0, Math.min(1, op.bottom)) * h) - y0);
-    const dst = document.createElement('canvas');
-    dst.width = cw;
-    dst.height = ch;
+    const dst = makeCanvas(cw, ch);
     dst.getContext('2d').drawImage(src, x0, y0, cw, ch, 0, 0, cw, ch);
     return dst;
   }
@@ -320,9 +426,7 @@ function applyCanvasOp(src, op) {
     const scale = Math.min(w / (w * c + h * s), h / (h * c + w * s));
     const ow = Math.max(1, Math.floor(w * scale));
     const oh = Math.max(1, Math.floor(h * scale));
-    const dst = document.createElement('canvas');
-    dst.width = ow;
-    dst.height = oh;
+    const dst = makeCanvas(ow, oh);
     const ctx = dst.getContext('2d');
     ctx.translate(ow / 2, oh / 2);
     ctx.rotate(-rad);

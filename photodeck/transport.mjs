@@ -824,7 +824,15 @@ export class WebLocalBackend {
 
     const inflightKey = `${photo.id}:${rec.summary.edit_hash}`;
     const existing = this._thumbInflight.get(inflightKey);
-    if (existing) return existing;
+    if (existing) {
+      // Promote already-queued item to top of LIFO stack when scrolled back into view
+      const qIdx = this._thumbQueue.findIndex((j) => j.inflightKey === inflightKey);
+      if (qIdx >= 0 && qIdx < this._thumbQueue.length - 1) {
+        const [item] = this._thumbQueue.splice(qIdx, 1);
+        this._thumbQueue.push(item);
+      }
+      return existing;
+    }
 
     const promise = new Promise((resolve) => {
       this._thumbQueue.push({ photo, rec, inflightKey, resolve });

@@ -49,6 +49,8 @@ export class TcPhotoDeck extends LitElement {
     healthDismissed: { type: Boolean },
     healthExpanded: { type: Boolean },
     previewError: { type: String },
+    mobileInspectorOpen: { type: Boolean },
+    scrubPreview: { type: Object },
     // Virtual grid window
     _vStartRow: { type: Number, state: true },
     _vEndRow: { type: Number, state: true },
@@ -879,12 +881,74 @@ export class TcPhotoDeck extends LitElement {
     .unreadable-card h3 { margin: 0 0 6px; color: var(--pd-text-strong); font-size: 16px; }
     .unreadable-card p { margin: 0 0 14px; color: var(--pd-muted); font-size: 12.5px; word-break: break-word; }
 
+    .mobile-only { display: none; }
+    .insp-mobile-head {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px 4px;
+      border-bottom: 1px solid var(--pd-border);
+      flex-shrink: 0;
+    }
+
     @media (max-width: 820px) {
+      .mobile-only { display: inline-flex; }
+      .topbar {
+        height: auto;
+        min-height: 46px;
+        padding: 6px 10px;
+        flex-wrap: wrap;
+        gap: 6px 8px;
+      }
+      .topbar-left { flex: 1 1 auto; order: 1; gap: 6px; }
+      .topbar-actions { flex: 0 0 auto; order: 2; gap: 6px; }
+      .topbar-filters {
+        flex: 1 0 100%;
+        order: 3;
+        overflow-x: auto;
+        scrollbar-width: none;
+        gap: 6px;
+        padding-bottom: 1px;
+      }
+      .topbar-filters::-webkit-scrollbar { display: none; }
+      .topbar-filters .search-box { flex: 1 1 120px; min-width: 110px; }
+      .topbar-filters .search-box input { width: 100%; }
+      .topbar .btn { height: 30px; padding: 0 9px; font-size: 11.5px; }
+
       .sidebar { position: absolute; left: 0; top: 0; bottom: 0; z-index: 40; box-shadow: 8px 0 32px rgba(0,0,0,0.5); }
-      .editor { flex-direction: column; }
-      .inspector { width: 100%; max-height: 44vh; border-left: none; border-top: 1px solid var(--pd-border); }
-      .img-frame img { max-width: calc(100vw - 24px); max-height: 46vh; }
+
+      .editor { flex-direction: column; overflow: hidden; }
+      .stage-col { flex: 1 1 auto; min-height: 0; }
+      .stage-hud {
+        height: auto;
+        min-height: 42px;
+        padding: 6px 10px;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        gap: 6px;
+      }
+      .stage-hud::-webkit-scrollbar { display: none; }
+      .filename { max-width: 130px; font-size: 12px; }
+      .canvas-area { padding: 8px; overflow: hidden; }
+      .img-frame { max-width: 100%; max-height: 100%; align-items: center; justify-content: center; }
+      .img-frame img { max-width: 100%; max-height: 100%; width: auto; height: auto; }
+      video.stage-video { max-width: 100%; max-height: 100%; }
+
+      /* Default mobile viewing: photo takes full stage; tap Adjust to open spacious bottom sheet */
+      .inspector { display: none; width: 100%; border-left: none; border-top: 1px solid var(--pd-border); }
+      .editor.inspect-open .stage-col { flex: 0 0 36%; min-height: 148px; }
+      .editor.inspect-open .caption-dock { display: none; }
+      .editor.inspect-open .inspector { display: flex; flex: 1 1 64%; max-height: none; min-height: 0; }
+      .editor.inspect-open .insp-mobile-head { display: flex; }
+
       .status-pill, .density-slider { display: none; }
+    }
+
+    @media (max-width: 520px) {
+      .brand-name { display: none; }
+      .btn-label-sm { display: none; }
+      .mode-pill { font-size: 10.5px; padding: 2px 7px; }
     }
   `;
 
@@ -936,6 +1000,8 @@ export class TcPhotoDeck extends LitElement {
     this.healthDismissed = false;
     this.healthExpanded = false;
     this.previewError = '';
+    this.mobileInspectorOpen = false;
+    this.scrubPreview = null;
 
     this._vStartRow = 0;
     this._vEndRow = 20;
@@ -1175,7 +1241,9 @@ export class TcPhotoDeck extends LitElement {
     if (!this.backend || this.backendMode === 'daemon') return;
     const startIdx = this._vStartRow * this._vCols;
     const endIdx = Math.min(this.photos.length, this._vEndRow * this._vCols);
-    for (let i = startIdx; i < endIdx; i++) {
+    // Enqueue in reverse order so the backend's LIFO viewport-first queue pops
+    // visible tiles strictly top-to-bottom, left-to-right (startIdx first).
+    for (let i = endIdx - 1; i >= startIdx; i--) {
       const p = this.photos[i];
       const key = `${p.id}:${p.edit_hash}:${p.mtime}`;
       if (this.thumbUrlCache.has(key)) continue;
@@ -1325,6 +1393,8 @@ export class TcPhotoDeck extends LitElement {
     this.compareMode = compareMode;
     this.comparePartnerId = partnerId;
     this.cropMode = false;
+    this.scrubPreview = null;
+    if (enteringEditor) this.mobileInspectorOpen = false;
     this.undoStack = [];
     this.redoStack = [];
 
@@ -1366,6 +1436,8 @@ export class TcPhotoDeck extends LitElement {
     this.previewError = '';
     this.mode = 'library';
     this.cropMode = false;
+    this.mobileInspectorOpen = false;
+    this.scrubPreview = null;
     this.backend?.setBackgroundPaused?.(false);
     this.updateComplete.then(() => {
       if (this.scanning) this.refreshAll();
@@ -1486,7 +1558,76 @@ export class TcPhotoDeck extends LitElement {
     ctx.globalCompositeOperation = 'source-over';
   }
 
-  async _commitOps(nextOps, pushUndo = true) {
+  _setScrub(patch) {
+    this.scrubPreview = { ...(this.scrubPreview || {}), ...patch };
+  }
+
+  _clearScrub() {
+    if (this.scrubPreview) this.scrubPreview = null;
+  }
+
+  _liveScrubStyle() {
+    const s = this.scrubPreview;
+    if (!s) return '';
+    const filters = [];
+    const transforms = [];
+    // Compute delta relative to already-baked tuning/saturation/straighten so CSS preview feels natural
+    const tun = this._findOp('tuning') || { fill_light: 0, highlights: 0, shadows: 0, color_temp: 0 };
+    const satBase = this._findOp('saturation')?.amount ?? 0;
+    const strBase = this._findOp('straighten')?.angle_deg ?? 0;
+
+    const dFill = (s.fill_light ?? tun.fill_light) - tun.fill_light;
+    const dHi = (s.highlights ?? tun.highlights) - tun.highlights;
+    const dSh = (s.shadows ?? tun.shadows) - tun.shadows;
+    const dTemp = (s.color_temp ?? tun.color_temp) - tun.color_temp;
+    const dSat = (s.saturation ?? satBase) - satBase;
+    const dStr = (s.straighten ?? strBase) - strBase;
+
+    const bright = 1 + dFill * 0.45 + dHi * 0.25 - dSh * 0.25;
+    if (Math.abs(bright - 1) > 0.005) filters.push(`brightness(${Math.max(0.35, bright).toFixed(3)})`);
+    const contrast = 1 + (dHi + dSh) * 0.25 - dFill * 0.1;
+    if (Math.abs(contrast - 1) > 0.005) filters.push(`contrast(${Math.max(0.4, contrast).toFixed(3)})`);
+    const sat = 1 + dSat;
+    if (Math.abs(sat - 1) > 0.005) filters.push(`saturate(${Math.max(0, sat).toFixed(3)})`);
+    if (dTemp > 0.01) filters.push(`sepia(${(dTemp * 0.35).toFixed(3)})`);
+    else if (dTemp < -0.01) filters.push(`hue-rotate(${(dTemp * 18).toFixed(1)}deg)`);
+    if (Math.abs(dStr) > 0.05) {
+      const rad = (Math.abs(dStr) * Math.PI) / 180;
+      const sc = 1 + Math.sin(rad) * 0.4;
+      transforms.push(`rotate(${(-dStr).toFixed(2)}deg) scale(${sc.toFixed(3)})`);
+    }
+
+    const parts = [];
+    if (filters.length) parts.push(`filter:${filters.join(' ')}`);
+    if (transforms.length) parts.push(`transform:${transforms.join(' ')}`);
+    return parts.join(';');
+  }
+
+  _onStageTouchStart(e) {
+    if (this.cropMode || this.zoom1to1 || e.touches?.length !== 1) {
+      this._touchSwipe = null;
+      return;
+    }
+    this._touchSwipe = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  }
+
+  _onStageTouchEnd(e) {
+    const start = this._touchSwipe;
+    this._touchSwipe = null;
+    if (!start || this.cropMode || this.zoom1to1 || !e.changedTouches?.length) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    if (Date.now() - start.t < 600 && Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      this._navigate(dx < 0 ? 1 : -1);
+    }
+  }
+
+  _commitOps(nextOps, pushUndo = true) {
+    this._clearScrub();
+    return this._commitOpsAsync(nextOps, pushUndo);
+  }
+
+  async _commitOpsAsync(nextOps, pushUndo = true) {
     if (!this.currentPhoto) return;
     const targetId = this.currentPhoto.id;
     const reqId = this._editorReqId;
@@ -1626,42 +1767,39 @@ export class TcPhotoDeck extends LitElement {
   _renderTopbar() {
     return html`
       <header class="topbar">
-        <div class="row">
+        <div class="row topbar-left">
           ${this.mode === 'editor'
-            ? html`<button class="btn btn-primary" @click=${() => this.closeEditor()}>← Library</button>`
+            ? html`<button class="btn btn-primary" @click=${() => this.closeEditor()}>← <span class="btn-label-sm">Library</span></button>`
             : html`<button class="btn btn-ghost" title="Toggle folders" @click=${() => (this.sidebarOpen = !this.sidebarOpen)}>☰</button>`}
           <div class="brand">
             <span class="brand-mark">P</span>
-            <span>PhotoDeck</span>
+            <span class="brand-name">PhotoDeck</span>
           </div>
           <button class="mode-pill" title="Switch mode or connect to a PhotoDeck server" @click=${() => (this.modal = 'connect')}>
             ● ${this.backendLabel}
           </button>
           <span class="status-pill">${this.statusText}</span>
-          ${this.scanning && this.backendMode === 'web' ? html`
-            <button class="btn btn-sm btn-danger" title="Stop scanning remaining subfolders" @click=${() => this.backend.cancelScan?.()}>⏹ Stop</button>
-          ` : ''}
         </div>
 
         ${this.mode === 'library' ? html`
-          <div class="row">
+          <div class="row topbar-filters">
             <div class="search-box">
               <input type="search" placeholder="Search… (Ctrl+F)" .value=${this.query}
                 @input=${(e) => { this.query = e.target.value; this.refreshPhotos(); }} />
             </div>
-            <button class="btn ${this.starredOnly ? 'active' : ''}" @click=${() => { this.starredOnly = !this.starredOnly; this.refreshPhotos(); }}>★</button>
-            <button class="btn ${this.editedOnly ? 'active' : ''}" @click=${() => { this.editedOnly = !this.editedOnly; this.refreshPhotos(); }}>✎</button>
-            <button class="btn ${this.videosOnly ? 'active' : ''}" @click=${() => { this.videosOnly = !this.videosOnly; this.refreshPhotos(); }}>🎬</button>
-            <button class="btn ${this.rawOnly ? 'active' : ''}" @click=${() => { this.rawOnly = !this.rawOnly; this.refreshPhotos(); }}>RAW</button>
-            <button class="btn ${this.duplicatesMode ? 'active' : ''}" @click=${async () => {
+            <button class="btn ${this.starredOnly ? 'active' : ''}" title="Starred" @click=${() => { this.starredOnly = !this.starredOnly; this.refreshPhotos(); }}>★</button>
+            <button class="btn ${this.editedOnly ? 'active' : ''}" title="Edited" @click=${() => { this.editedOnly = !this.editedOnly; this.refreshPhotos(); }}>✎</button>
+            <button class="btn ${this.videosOnly ? 'active' : ''}" title="Videos" @click=${() => { this.videosOnly = !this.videosOnly; this.refreshPhotos(); }}>🎬</button>
+            <button class="btn ${this.rawOnly ? 'active' : ''}" title="RAW" @click=${() => { this.rawOnly = !this.rawOnly; this.refreshPhotos(); }}>RAW</button>
+            <button class="btn ${this.duplicatesMode ? 'active' : ''}" title="Find Duplicates" @click=${async () => {
               this.duplicatesMode = !this.duplicatesMode;
               if (this.duplicatesMode) await this._loadDuplicates();
               else await this.refreshPhotos();
-            }}>⧉ Dupes</button>
+            }}>⧉<span class="btn-label-sm"> Dupes</span></button>
           </div>
         ` : ''}
 
-        <div class="row">
+        <div class="row topbar-actions">
           ${this.mode === 'library' ? html`
             <label class="density-slider">
               <input type="range" min="110" max="320" .value=${String(this.thumbSize)}
@@ -1669,11 +1807,11 @@ export class TcPhotoDeck extends LitElement {
             </label>
           ` : ''}
           ${this.backendMode === 'web' ? html`
-            <button class="btn" @click=${() => this._triggerFilePicker()}>🖼️ Photos</button>
-            <button class="btn btn-primary" @click=${() => this._openFsaFolder()}>📂 Open Folder</button>
+            <button class="btn" title="Pick Photos / Videos" @click=${() => this._triggerFilePicker()}>🖼️<span class="btn-label-sm"> Photos</span></button>
+            <button class="btn btn-primary" title="Open Local Folder (FSA)" @click=${() => this._openFsaFolder()}>📂<span class="btn-label-sm"> Folder</span></button>
           ` : html`
-            <button class="btn" @click=${async () => { await this.backend.call('Library.scan'); await this.refreshAll(); }}>↻</button>
-            <button class="btn btn-primary" @click=${() => (this.modal = 'add-root')}>+ Folder</button>
+            <button class="btn" title="Rescan" @click=${async () => { await this.backend.call('Library.scan'); await this.refreshAll(); }}>↻</button>
+            <button class="btn btn-primary" @click=${() => (this.modal = 'add-root')}>+<span class="btn-label-sm"> Folder</span></button>
           `}
         </div>
       </header>
@@ -1697,7 +1835,10 @@ export class TcPhotoDeck extends LitElement {
       visibleTiles.push(html`
         <div class="tile ${thumbSrc ? '' : 'loading'} ${this.selectedId === p.id ? 'selected' : ''} ${isHeld ? 'held' : ''}"
              style="left:${col * (this._vCardW + gap)}px;top:${row * stride}px;width:${this._vCardW}px;height:${this._vCardH}px"
-             @click=${() => (this.selectedId = p.id)}
+             @click=${() => {
+               this.selectedId = p.id;
+               if (window.innerWidth <= 820) this.openEditor(p.id);
+             }}
              @dblclick=${() => this.openEditor(p.id)}>
           ${thumbSrc ? html`<img src=${thumbSrc} loading="lazy" decoding="async" alt=${p.filename} />` : ''}
           <div class="tile-top">
@@ -1888,36 +2029,48 @@ export class TcPhotoDeck extends LitElement {
     if (!p) return '';
     const idx = this.photos.findIndex((x) => x.id === p.id);
     const isVideo = p.kind === 'video';
-    const tun = this._findOp('tuning') || { fill_light: 0, highlights: 0, shadows: 0, color_temp: 0 };
-    const str = this._findOp('straighten')?.angle_deg ?? 0;
-    const sat = this._findOp('saturation')?.amount ?? 0;
-    const shp = this._findOp('sharpen')?.amount ?? 0;
-    const vig = this._findOp('vignette')?.strength ?? 0;
+    const tunBase = this._findOp('tuning') || { fill_light: 0, highlights: 0, shadows: 0, color_temp: 0 };
+    const s = this.scrubPreview || {};
+    const tun = {
+      fill_light: s.fill_light ?? tunBase.fill_light,
+      highlights: s.highlights ?? tunBase.highlights,
+      shadows: s.shadows ?? tunBase.shadows,
+      color_temp: s.color_temp ?? tunBase.color_temp,
+    };
+    const str = s.straighten ?? (this._findOp('straighten')?.angle_deg ?? 0);
+    const sat = s.saturation ?? (this._findOp('saturation')?.amount ?? 0);
+    const shp = s.sharpen ?? (this._findOp('sharpen')?.amount ?? 0);
+    const vig = s.vignette ?? (this._findOp('vignette')?.strength ?? 0);
     const trim = this._findOp('video_trim');
+    const liveStyle = this._liveScrubStyle();
 
     const updateTuning = (patch) => {
-      const next = { type: 'tuning', ...tun, ...patch };
+      const next = { type: 'tuning', ...tunBase, ...patch };
       const zero = next.fill_light === 0 && next.highlights === 0 && next.shadows === 0 && Math.abs(next.color_temp) < 0.001;
       this._upsertOp('tuning', next, zero);
     };
 
     return html`
-      <div class="editor">
+      <div class="editor ${this.mobileInspectorOpen ? 'inspect-open' : ''}">
         <div class="stage-col">
           <div class="stage-hud">
-            <div class="row">
+            <div class="row" style="flex-shrink:0">
               <button class="btn btn-sm" @click=${() => this._navigate(-1)}>◀</button>
               <span class="status-pill">${idx >= 0 ? `${idx + 1} / ${this.photos.length}` : '—'}</span>
               <button class="btn btn-sm" @click=${() => this._navigate(1)}>▶</button>
               <span class="filename" title=${p.filename}>${p.filename}</span>
             </div>
-            <div class="row">
-              <button class="btn btn-sm ${this.heldIds.has(p.id) ? 'active' : ''}" @click=${() => this._toggleHold(p.id)}>📌 Hold</button>
-              <button class="btn btn-sm ${p.starred ? 'active' : ''}" @click=${() => this._toggleStar()}>${p.starred ? '★ Starred' : '☆ Star'}</button>
+            <div class="row" style="flex-shrink:0">
+              <button class="btn btn-sm mobile-only ${this.mobileInspectorOpen ? 'active' : 'btn-primary'}"
+                      @click=${() => (this.mobileInspectorOpen = !this.mobileInspectorOpen)}>
+                ${this.mobileInspectorOpen ? '✕ Done' : '🎛 Adjust'}
+              </button>
+              <button class="btn btn-sm ${this.heldIds.has(p.id) ? 'active' : ''}" title="Hold in Tray" @click=${() => this._toggleHold(p.id)}>📌<span class="btn-label-sm"> Hold</span></button>
+              <button class="btn btn-sm ${p.starred ? 'active' : ''}" title="Star" @click=${() => this._toggleStar()}>${p.starred ? '★' : '☆'}<span class="btn-label-sm"> ${p.starred ? 'Starred' : 'Star'}</span></button>
               ${!isVideo ? html`
                 <button class="btn btn-sm" title="Rotate CCW" @click=${() => this._rotate(3)}>↺</button>
                 <button class="btn btn-sm" title="Rotate CW" @click=${() => this._rotate(1)}>↻</button>
-                <button class="btn btn-sm ${this.compareMode === 'original' ? 'active' : ''}" @click=${() => { this.compareMode = this.compareMode === 'original' ? 'none' : 'original'; this._refreshEditorMedia(); }}>Original</button>
+                <button class="btn btn-sm ${this.compareMode === 'original' ? 'active' : ''}" @click=${() => { this.compareMode = this.compareMode === 'original' ? 'none' : 'original'; this._refreshEditorMedia(); }}>Orig</button>
                 <button class="btn btn-sm ${this.compareMode === 'aa' ? 'active' : ''}" @click=${() => { this.compareMode = this.compareMode === 'aa' ? 'none' : 'aa'; this._refreshEditorMedia(); }}>A/A</button>
                 <button class="btn btn-sm ${this.compareMode === 'ab' ? 'active' : ''}" @click=${() => { this.compareMode = this.compareMode === 'ab' ? 'none' : 'ab'; this._refreshEditorMedia(); }}>A/B</button>
                 <button class="btn btn-sm ${this.zoom1to1 ? 'active' : ''}" @click=${() => (this.zoom1to1 = !this.zoom1to1)}>1:1</button>
@@ -1925,7 +2078,9 @@ export class TcPhotoDeck extends LitElement {
             </div>
           </div>
 
-          <div class="canvas-area ${this.zoom1to1 ? 'zoom1' : ''}">
+          <div class="canvas-area ${this.zoom1to1 ? 'zoom1' : ''}"
+               @touchstart=${this._onStageTouchStart}
+               @touchend=${this._onStageTouchEnd}>
             ${isVideo ? html`
               <video class="stage-video" controls playsinline src=${this.backend.getMediaUrl(p)}></video>
             ` : (this.compareMode === 'aa' || this.compareMode === 'ab') ? html`
@@ -1945,7 +2100,7 @@ export class TcPhotoDeck extends LitElement {
             ` : html`
               <div class="img-frame">
                 ${this.previewUrl ? html`
-                  <img src=${this.previewUrl} alt=${p.filename} draggable="false"
+                  <img src=${this.previewUrl} alt=${p.filename} draggable="false" style=${liveStyle}
                        @load=${(e) => this._onPreviewImgLoad(p, e)}
                        @error=${() => this._onPreviewImgError(p)} />
                 ` : html`<div class="stage-loading">Loading ${p.filename}…</div>`}
@@ -1972,6 +2127,10 @@ export class TcPhotoDeck extends LitElement {
         </div>
 
         <aside class="inspector">
+          <div class="insp-mobile-head">
+            <span class="side-label" style="padding:0">Adjustments</span>
+            <button class="btn btn-sm" @click=${() => (this.mobileInspectorOpen = false)}>✕ Hide</button>
+          </div>
           ${isVideo ? html`
             <div class="insp-sec">
               <div class="side-label">Video Tools</div>
@@ -2037,6 +2196,7 @@ export class TcPhotoDeck extends LitElement {
                 <div class="slider-row">
                   <div class="slider-head"><strong>Straighten</strong><span>${str.toFixed(1)}°</span></div>
                   <input type="range" min="-10" max="10" step="0.2" .value=${String(str)}
+                    @input=${(e) => this._setScrub({ straighten: Number(e.target.value) })}
                     @change=${(e) => { const v = Number(e.target.value); this._upsertOp('straighten', { type: 'straighten', angle_deg: v }, Math.abs(v) < 0.05); }} />
                 </div>
               </div>
@@ -2044,19 +2204,27 @@ export class TcPhotoDeck extends LitElement {
               <div class="insp-sec">
                 <div class="slider-row">
                   <div class="slider-head"><strong>Fill Light</strong><span>${Math.round(tun.fill_light * 100)}%</span></div>
-                  <input type="range" min="0" max="1" step="0.02" .value=${String(tun.fill_light)} @change=${(e) => updateTuning({ fill_light: Number(e.target.value) })} />
+                  <input type="range" min="0" max="1" step="0.02" .value=${String(tun.fill_light)}
+                    @input=${(e) => this._setScrub({ fill_light: Number(e.target.value) })}
+                    @change=${(e) => updateTuning({ fill_light: Number(e.target.value) })} />
                 </div>
                 <div class="slider-row">
                   <div class="slider-head"><strong>Highlights</strong><span>${Math.round(tun.highlights * 100)}%</span></div>
-                  <input type="range" min="0" max="1" step="0.02" .value=${String(tun.highlights)} @change=${(e) => updateTuning({ highlights: Number(e.target.value) })} />
+                  <input type="range" min="0" max="1" step="0.02" .value=${String(tun.highlights)}
+                    @input=${(e) => this._setScrub({ highlights: Number(e.target.value) })}
+                    @change=${(e) => updateTuning({ highlights: Number(e.target.value) })} />
                 </div>
                 <div class="slider-row">
                   <div class="slider-head"><strong>Shadows</strong><span>${Math.round(tun.shadows * 100)}%</span></div>
-                  <input type="range" min="0" max="1" step="0.02" .value=${String(tun.shadows)} @change=${(e) => updateTuning({ shadows: Number(e.target.value) })} />
+                  <input type="range" min="0" max="1" step="0.02" .value=${String(tun.shadows)}
+                    @input=${(e) => this._setScrub({ shadows: Number(e.target.value) })}
+                    @change=${(e) => updateTuning({ shadows: Number(e.target.value) })} />
                 </div>
                 <div class="slider-row">
                   <div class="slider-head"><strong>Temperature</strong><span>${Math.round(tun.color_temp * 100)}</span></div>
-                  <input type="range" min="-1" max="1" step="0.04" .value=${String(tun.color_temp)} @change=${(e) => updateTuning({ color_temp: Number(e.target.value) })} />
+                  <input type="range" min="-1" max="1" step="0.04" .value=${String(tun.color_temp)}
+                    @input=${(e) => this._setScrub({ color_temp: Number(e.target.value) })}
+                    @change=${(e) => updateTuning({ color_temp: Number(e.target.value) })} />
                 </div>
               </div>
             ` : html`
@@ -2069,15 +2237,21 @@ export class TcPhotoDeck extends LitElement {
                 </div>
                 <div class="slider-row">
                   <div class="slider-head"><strong>Saturation</strong><span>${Math.round(sat * 100)}%</span></div>
-                  <input type="range" min="-1" max="1" step="0.05" .value=${String(sat)} @change=${(e) => { const v = Number(e.target.value); this._upsertOp('saturation', { type: 'saturation', amount: v }, Math.abs(v) < 0.01); }} />
+                  <input type="range" min="-1" max="1" step="0.05" .value=${String(sat)}
+                    @input=${(e) => this._setScrub({ saturation: Number(e.target.value) })}
+                    @change=${(e) => { const v = Number(e.target.value); this._upsertOp('saturation', { type: 'saturation', amount: v }, Math.abs(v) < 0.01); }} />
                 </div>
                 <div class="slider-row">
                   <div class="slider-head"><strong>Sharpen</strong><span>${shp.toFixed(1)}</span></div>
-                  <input type="range" min="0" max="3" step="0.1" .value=${String(shp)} @change=${(e) => { const v = Number(e.target.value); this._upsertOp('sharpen', { type: 'sharpen', amount: v }, v < 0.05); }} />
+                  <input type="range" min="0" max="3" step="0.1" .value=${String(shp)}
+                    @input=${(e) => this._setScrub({ sharpen: Number(e.target.value) })}
+                    @change=${(e) => { const v = Number(e.target.value); this._upsertOp('sharpen', { type: 'sharpen', amount: v }, v < 0.05); }} />
                 </div>
                 <div class="slider-row">
                   <div class="slider-head"><strong>Vignette</strong><span>${Math.round(vig * 100)}%</span></div>
-                  <input type="range" min="0" max="1" step="0.05" .value=${String(vig)} @change=${(e) => { const v = Number(e.target.value); this._upsertOp('vignette', { type: 'vignette', strength: v, radius: 0.65 }, v < 0.02); }} />
+                  <input type="range" min="0" max="1" step="0.05" .value=${String(vig)}
+                    @input=${(e) => this._setScrub({ vignette: Number(e.target.value) })}
+                    @change=${(e) => { const v = Number(e.target.value); this._upsertOp('vignette', { type: 'vignette', strength: v, radius: 0.65 }, v < 0.02); }} />
                 </div>
               </div>
             `}
