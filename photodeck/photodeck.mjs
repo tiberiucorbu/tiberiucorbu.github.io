@@ -7,6 +7,7 @@ export class TcPhotoDeck extends LitElement {
     backendMode: { type: String },     // 'daemon' | 'web'
     backendLabel: { type: String },
     statusText: { type: String },
+    scanning: { type: Boolean },
     roots: { type: Array },
     folders: { type: Array },
     photos: { type: Array },
@@ -302,11 +303,17 @@ export class TcPhotoDeck extends LitElement {
       position: absolute;
       border-radius: var(--pd-radius);
       overflow: hidden;
-      background: var(--pd-surface);
+      background: linear-gradient(110deg, var(--pd-surface) 30%, var(--pd-elevated) 50%, var(--pd-surface) 70%);
+      background-size: 200% 100%;
       cursor: pointer;
       outline: 2px solid transparent;
       outline-offset: -2px;
       transition: outline-color 0.12s, transform 0.15s;
+    }
+    .tile.loading { animation: pd-shimmer 1.3s ease-in-out infinite; }
+    @keyframes pd-shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
     }
     .tile:hover img { transform: scale(1.03); }
     .tile.selected { outline-color: var(--pd-accent); }
@@ -801,6 +808,7 @@ export class TcPhotoDeck extends LitElement {
     this.backendMode = 'web';
     this.backendLabel = 'Connecting…';
     this.statusText = '';
+    this.scanning = false;
     this.roots = [];
     this.folders = [];
     this.photos = [];
@@ -871,6 +879,8 @@ export class TcPhotoDeck extends LitElement {
     super.disconnectedCallback();
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('tc-theme-change', this._onThemeChange);
+    clearTimeout(this._progressTimer);
+    clearTimeout(this._toastTimer);
     this._resizeObs?.disconnect();
     this.backend?.destroy();
   }
@@ -895,7 +905,23 @@ export class TcPhotoDeck extends LitElement {
       if (ok) this.refreshAll();
       else this.statusText = 'Reconnecting…';
     });
-    this.backend.on('Library.changed', () => this.refreshAll());
+    this.backend.on('Library.changed', () => {
+      clearTimeout(this._progressTimer);
+      this._progressTimer = 0;
+      this.scanning = false;
+      this.refreshAll();
+    });
+    this.backend.on('Library.progress', (st) => {
+      this.scanning = Boolean(st?.scanning);
+      const cur = st?.current_folder ? `${st.current_folder} · ` : '';
+      this.statusText = `Scanning ${cur}${st.photos_found} items · ${st.folders_found} folders`;
+      if (!this._progressTimer) {
+        this._progressTimer = setTimeout(() => {
+          this._progressTimer = 0;
+          this.refreshAll();
+        }, 120);
+      }
+    });
     this.backend.on('Library.health', (report) => {
       this.healthReport = report;
       if (report?.possible_bug) this.healthDismissed = false;
@@ -932,10 +958,14 @@ export class TcPhotoDeck extends LitElement {
         this.backend.call('Library.getHealth').catch(() => null),
       ]);
       this.backendLabel = this.backend.label;
+      this.scanning = Boolean(st.scanning);
       this.roots = st.roots || [];
       this.folders = folders;
       if (health) this.healthReport = health;
-      this.statusText = `${st.photos_found} items · ${st.folders_found} folders (${st.elapsed_ms}ms)`;
+      const cur = st.current_folder ? `${st.current_folder} · ` : '';
+      this.statusText = st.scanning
+        ? `Scanning ${cur}${st.photos_found} items · ${st.folders_found} folders`
+        : `${st.photos_found} items · ${st.folders_found} folders (${st.elapsed_ms}ms)`;
       if (this.duplicatesMode) await this._loadDuplicates();
       else await this.refreshPhotos();
     } catch (e) {
@@ -1006,7 +1036,7 @@ export class TcPhotoDeck extends LitElement {
   }
 
   _ensureVisibleThumbs() {
-    if (!this.backend) return;
+    if (!this.backend || this.backendMode === 'daemon') return;
     const startIdx = this._vStartRow * this._vCols;
     const endIdx = Math.min(this.photos.length, this._vEndRow * this._vCols);
     for (let i = startIdx; i < endIdx; i++) {
@@ -1017,7 +1047,9 @@ export class TcPhotoDeck extends LitElement {
       this.backend.getThumbUrl(p).then((url) => {
         this.thumbUrlCache.set(key, url);
         this.requestUpdate();
-      }).catch(() => {});
+      }).catch(() => {
+        this.thumbUrlCache.delete(key);
+      });
     }
   }
 
@@ -1036,8 +1068,8 @@ export class TcPhotoDeck extends LitElement {
       await this._initBackend('web');
     }
     try {
-      await this.backend.openFsaDirectory();
-      this._notify('Folder loaded locally');
+      const res = await this.backend.openFsaDirectory();
+      this._notify(res?.cancelled ? `Scan stopped (${res.photos} loaded)` : `Loaded ${res?.photos ?? 0} item(s) locally`);
     } catch (e) {
       if (e.name !== 'AbortError') this._notify(e.message);
     }
@@ -1332,6 +1364,9 @@ export class TcPhotoDeck extends LitElement {
             ● ${this.backendLabel}
           </button>
           <span class="status-pill">${this.statusText}</span>
+          ${this.scanning && this.backendMode === 'web' ? html`
+            <button class="btn btn-sm btn-danger" title="Stop scanning remaining subfolders" @click=${() => this.backend.cancelScan?.()}>⏹ Stop</button>
+          ` : ''}
         </div>
 
         ${this.mode === 'library' ? html`
@@ -1384,12 +1419,13 @@ export class TcPhotoDeck extends LitElement {
       const col = i % this._vCols;
       const isHeld = this.heldIds.has(p.id);
       const label = p.caption ? `${p.caption} · ${p.filename}` : p.filename;
+      const thumbSrc = this._thumbFor(p);
       visibleTiles.push(html`
-        <div class="tile ${this.selectedId === p.id ? 'selected' : ''} ${isHeld ? 'held' : ''}"
+        <div class="tile ${thumbSrc ? '' : 'loading'} ${this.selectedId === p.id ? 'selected' : ''} ${isHeld ? 'held' : ''}"
              style="left:${col * (this._vCardW + gap)}px;top:${row * stride}px;width:${this._vCardW}px;height:${this._vCardH}px"
              @click=${() => (this.selectedId = p.id)}
              @dblclick=${() => this.openEditor(p.id)}>
-          <img src=${this._thumbFor(p)} loading="lazy" decoding="async" alt=${p.filename} />
+          ${thumbSrc ? html`<img src=${thumbSrc} loading="lazy" decoding="async" alt=${p.filename} />` : ''}
           <div class="tile-top">
             <button class="tile-hold" title="Hold in Photo Tray (Ctrl+H)" @click=${(e) => this._toggleHold(p.id, e)}>${isHeld ? '✓' : '+'}</button>
             <div class="badges">

@@ -166,6 +166,13 @@ export class WebLocalBackend {
     this.photos = new Map();  // photoId -> { summary, file, ops, thumbUrl, previewUrl, origUrl }
     this.lastElapsedMs = 0;
     this.wasmReady = false;
+    this.scanning = false;
+    this.currentFolder = '';
+    this._scanAbort = false;
+    this._thumbQueue = [];
+    this._thumbInflight = new Map();
+    this._thumbActive = 0;
+    this._thumbConcurrency = 3;
     this._attempted = new Set();
     this._failed = new Map(); // photoId -> { photo_id, filename, path, error }
     this._lastFlagged = false;
@@ -214,7 +221,14 @@ export class WebLocalBackend {
     return this.wasmReady || isWasmActive() ? 'Browser WASM' : 'Browser Local';
   }
 
+  cancelScan() {
+    this._scanAbort = true;
+  }
+
   destroy() {
+    this._scanAbort = true;
+    this._thumbQueue = [];
+    this._thumbInflight.clear();
     for (const rec of this.photos.values()) {
       if (rec.thumbUrl) URL.revokeObjectURL(rec.thumbUrl);
       if (rec.previewUrl) URL.revokeObjectURL(rec.previewUrl);
@@ -231,19 +245,49 @@ export class WebLocalBackend {
     for (const fn of this.listeners.get(event) || []) fn(payload);
   }
 
-  /** Open a local folder via File System Access API (Chromium desktop, read/write sidecars). */
+  /**
+   * Open a local folder via File System Access API (Chromium desktop, read/write sidecars).
+   * Scans breadth-first, one folder at a time, reading files in small progressive batches
+   * and yielding between batches so the UI renders tiles live instead of blocking.
+   */
   async openFsaDirectory() {
     if (!window.showDirectoryPicker) {
       throw new Error('Folder picker (FSA) is only supported on Chromium desktop. Use "Pick Photos" or Drag & Drop instead.');
     }
     const rootHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
     const t0 = performance.now();
-    await this._scanDirHandle(rootHandle, rootHandle.name);
-    this.lastElapsedMs = Math.round(performance.now() - t0);
-    this.emit('Library.changed', this._status());
+    this.scanning = true;
+    this._scanAbort = false;
+    this.currentFolder = rootHandle.name;
+    this.emit('Library.progress', this._status());
+
+    const FILE_BATCH = 24;
+    const queue = [{ handle: rootHandle, relPath: rootHandle.name }];
+
+    try {
+      while (queue.length > 0 && !this._scanAbort) {
+        const { handle: dirHandle, relPath } = queue.shift();
+        this.currentFolder = relPath;
+        try {
+          await this._scanSingleFolder(dirHandle, relPath, queue, FILE_BATCH, t0);
+        } catch {
+          /* skip unreadable subfolder without breaking the full scan */
+        }
+      }
+      return {
+        cancelled: this._scanAbort,
+        photos: this.photos.size,
+        folders: this.folders.size,
+      };
+    } finally {
+      this.scanning = false;
+      this.currentFolder = '';
+      this.lastElapsedMs = Math.round(performance.now() - t0);
+      this.emit('Library.changed', this._status());
+    }
   }
 
-  async _scanDirHandle(dirHandle, relPath) {
+  async _scanSingleFolder(dirHandle, relPath, subdirQueue, batchSize, t0) {
     const folderId = shortHash(relPath);
     let sidecarText = '';
     try {
@@ -252,32 +296,82 @@ export class WebLocalBackend {
     } catch { /* no sidecar yet */ }
     const sidecarMap = parseSidecar(sidecarText);
 
-    const photoIds = [];
-    let latestMtime = 0;
+    const fileEntries = [];
     const subdirs = [];
 
     for await (const [name, handle] of dirHandle.entries()) {
+      if (this._scanAbort) return;
       if (name.startsWith('.')) continue;
       if (handle.kind === 'directory') {
-        subdirs.push([name, handle]);
+        if (!/^(node_modules|\.git|target|originals)$/i.test(name)) {
+          subdirs.push([name, handle]);
+        }
       } else if (handle.kind === 'file') {
         const kind = classifyExt(name);
-        if (!kind) continue;
+        if (kind) fileEntries.push([name, handle, kind]);
+      }
+    }
+
+    // Queue subfolders in predictable alphabetical order (breadth-first)
+    subdirs.sort((a, b) => a[0].localeCompare(b[0]));
+    for (const [subName, subHandle] of subdirs) {
+      subdirQueue.push({ handle: subHandle, relPath: `${relPath}/${subName}` });
+    }
+
+    if (fileEntries.length === 0) return;
+
+    const existingFolder = this.folders.get(folderId);
+    const folderRec = existingFolder || {
+      id: folderId,
+      name: dirHandle.name,
+      path: relPath,
+      dirHandle,
+      sidecarText,
+      photoIds: [],
+      latest_mtime: 0,
+    };
+    folderRec.dirHandle = dirHandle;
+    folderRec.sidecarText = sidecarText;
+    const seenIds = new Set(folderRec.photoIds);
+
+    for (let i = 0; i < fileEntries.length; i += batchSize) {
+      if (this._scanAbort) return;
+      const slice = fileEntries.slice(i, i + batchSize);
+      const settled = await Promise.allSettled(
+        slice.map(async ([name, handle, kind]) => {
+          const file = await handle.getFile();
+          return { name, handle, kind, file };
+        })
+      );
+
+      let addedInBatch = 0;
+      for (let j = 0; j < settled.length; j++) {
+        const res = settled[j];
+        const [name, handle, kind] = slice[j];
         const fullPath = `${relPath}/${name}`;
         const id = shortHash(fullPath);
-        let file;
-        try {
-          file = await handle.getFile();
-        } catch (err) {
-          this._recordFailure(id, name, fullPath, err?.message || 'cannot read file');
+
+        if (res.status === 'rejected') {
+          this._recordFailure(id, name, fullPath, res.reason?.message || 'cannot read file');
           continue;
         }
+        const { file } = res.value;
         const mtime = Math.floor((file.lastModified || Date.now()) / 1000);
-        latestMtime = Math.max(latestMtime, mtime);
+        folderRec.latest_mtime = Math.max(folderRec.latest_mtime, mtime);
         const meta = sidecarMap[name] || { starred: false, caption: '', ops: [] };
-        const editHash = meta.ops.length ? shortHash(serializeFilters(meta.ops) + JSON.stringify(meta.ops)) : 'orig';
+        const editHash = meta.ops.length
+          ? shortHash(serializeFilters(meta.ops) + JSON.stringify(meta.ops))
+          : 'orig';
 
-        photoIds.push(id);
+        if (!seenIds.has(id)) {
+          seenIds.add(id);
+          folderRec.photoIds.push(id);
+        }
+        const prev = this.photos.get(id);
+        if (prev?.thumbUrl) URL.revokeObjectURL(prev.thumbUrl);
+        if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+        if (prev?.origUrl) URL.revokeObjectURL(prev.origUrl);
+
         this.photos.set(id, {
           file,
           fileHandle: handle,
@@ -303,33 +397,25 @@ export class WebLocalBackend {
             date_taken: null,
           },
         });
+        addedInBatch++;
       }
-    }
 
-    if (photoIds.length > 0) {
-      this.folders.set(folderId, {
-        id: folderId,
-        name: dirHandle.name,
-        path: relPath,
-        dirHandle,
-        sidecarText,
-        photoIds,
-        latest_mtime: latestMtime,
-      });
-    }
-
-    // Recurse up to reasonable depth (skipping ignored or unreadable dirs)
-    for (const [subName, subHandle] of subdirs) {
-      if (/^(node_modules|\.git|target|originals)$/i.test(subName)) continue;
-      try {
-        await this._scanDirHandle(subHandle, `${relPath}/${subName}`);
-      } catch { /* skip unreadable subfolder without breaking the full scan */ }
+      if (folderRec.photoIds.length > 0) {
+        this.folders.set(folderId, folderRec);
+      }
+      if (addedInBatch > 0) {
+        this.lastElapsedMs = Math.round(performance.now() - t0);
+        this.emit('Library.progress', this._status());
+        // Yield so the browser can paint the new batch and decode visible thumbnails
+        await new Promise((r) => setTimeout(r, 0));
+      }
     }
   }
 
-  /** Add dropped or picked File objects (works on every browser & mobile). */
+  /** Add dropped or picked File objects in progressive batches (works on every browser & mobile). */
   async addFiles(fileList, groupName = 'Dropped Photos') {
     const t0 = performance.now();
+    const files = Array.from(fileList);
     const folderId = shortHash(groupName);
     const existing = this.folders.get(folderId) || {
       id: folderId,
@@ -340,49 +426,77 @@ export class WebLocalBackend {
       photoIds: [],
       latest_mtime: 0,
     };
-
-    for (const file of Array.from(fileList)) {
-      const kind = classifyExt(file.name);
-      if (!kind) continue;
-      const rel = file.webkitRelativePath || `${groupName}/${file.name}`;
-      const id = shortHash(`${rel}:${file.size}:${file.lastModified}`);
-      const mtime = Math.floor((file.lastModified || Date.now()) / 1000);
-      existing.latest_mtime = Math.max(existing.latest_mtime, mtime);
-      if (!existing.photoIds.includes(id)) existing.photoIds.push(id);
-      this.photos.set(id, {
-        file,
-        fileHandle: null,
-        ops: [],
-        thumbUrl: null,
-        previewUrl: null,
-        origUrl: null,
-        summary: {
-          id,
-          folder_id: folderId,
-          filename: file.name,
-          path: rel,
-          kind,
-          size_bytes: file.size,
-          mtime,
-          width: null,
-          height: null,
-          starred: false,
-          caption: '',
-          has_edits: false,
-          has_backup: false,
-          edit_hash: 'orig',
-          date_taken: null,
-        },
-      });
+    const seenIds = new Set(existing.photoIds);
+    const BATCH = 32;
+    const progressive = files.length > BATCH;
+    if (progressive) {
+      this.scanning = true;
+      this._scanAbort = false;
+      this.currentFolder = groupName;
     }
-    if (existing.photoIds.length > 0) this.folders.set(folderId, existing);
-    this.lastElapsedMs = Math.round(performance.now() - t0);
-    this.emit('Library.changed', this._status());
+
+    try {
+      for (let i = 0; i < files.length; i += BATCH) {
+        if (progressive && this._scanAbort) break;
+        const slice = files.slice(i, i + BATCH);
+        let added = 0;
+        for (const file of slice) {
+          const kind = classifyExt(file.name);
+          if (!kind) continue;
+          const rel = file.webkitRelativePath || `${groupName}/${file.name}`;
+          const id = shortHash(`${rel}:${file.size}:${file.lastModified}`);
+          const mtime = Math.floor((file.lastModified || Date.now()) / 1000);
+          existing.latest_mtime = Math.max(existing.latest_mtime, mtime);
+          if (!seenIds.has(id)) {
+            seenIds.add(id);
+            existing.photoIds.push(id);
+          }
+          this.photos.set(id, {
+            file,
+            fileHandle: null,
+            ops: [],
+            thumbUrl: null,
+            previewUrl: null,
+            origUrl: null,
+            summary: {
+              id,
+              folder_id: folderId,
+              filename: file.name,
+              path: rel,
+              kind,
+              size_bytes: file.size,
+              mtime,
+              width: null,
+              height: null,
+              starred: false,
+              caption: '',
+              has_edits: false,
+              has_backup: false,
+              edit_hash: 'orig',
+              date_taken: null,
+            },
+          });
+          added++;
+        }
+        if (existing.photoIds.length > 0) this.folders.set(folderId, existing);
+        if (progressive && added > 0) {
+          this.lastElapsedMs = Math.round(performance.now() - t0);
+          this.emit('Library.progress', this._status());
+          await new Promise((r) => setTimeout(r, 0));
+        }
+      }
+    } finally {
+      this.scanning = false;
+      this.currentFolder = '';
+      this.lastElapsedMs = Math.round(performance.now() - t0);
+      this.emit('Library.changed', this._status());
+    }
   }
 
   _status() {
     return {
-      scanning: false,
+      scanning: this.scanning,
+      current_folder: this.currentFolder,
       roots: Array.from(this.folders.values()).map((f) => f.path),
       folders_found: this.folders.size,
       photos_found: this.photos.size,
@@ -568,15 +682,47 @@ export class WebLocalBackend {
       this._recordOk(photo.id);
       return rec.thumbUrl;
     }
-    try {
-      const blob = await renderPhotoBlob(rec.file, rec.ops, 360, 0.8);
-      rec.thumbUrl = URL.createObjectURL(blob);
-      this._recordOk(photo.id);
-      return rec.thumbUrl;
-    } catch (err) {
-      this._recordFailure(photo.id, rec.summary.filename, rec.summary.path, err?.message || 'cannot decode image');
-      rec.thumbUrl = UNREADABLE_SVG_URL;
-      return rec.thumbUrl;
+
+    const inflightKey = `${photo.id}:${rec.summary.edit_hash}`;
+    const existing = this._thumbInflight.get(inflightKey);
+    if (existing) return existing;
+
+    const promise = new Promise((resolve) => {
+      this._thumbQueue.push({ photo, rec, inflightKey, resolve });
+      this._drainThumbQueue();
+    });
+    this._thumbInflight.set(inflightKey, promise);
+    return promise;
+  }
+
+  _drainThumbQueue() {
+    while (this._thumbActive < this._thumbConcurrency && this._thumbQueue.length > 0) {
+      // LIFO prioritizes the tiles most recently scrolled into view
+      const job = this._thumbQueue.pop();
+      if (!job) break;
+      this._thumbActive++;
+      (async () => {
+        try {
+          if (job.rec.thumbUrl) {
+            job.resolve(job.rec.thumbUrl);
+            return;
+          }
+          const blob = await renderPhotoBlob(job.rec.file, job.rec.ops, 360, 0.8);
+          job.rec.thumbUrl = URL.createObjectURL(blob);
+          this._recordOk(job.photo.id);
+          job.resolve(job.rec.thumbUrl);
+        } catch (err) {
+          this._recordFailure(job.photo.id, job.rec.summary.filename, job.rec.summary.path, err?.message || 'cannot decode image');
+          job.rec.thumbUrl = UNREADABLE_SVG_URL;
+          job.resolve(job.rec.thumbUrl);
+        } finally {
+          this._thumbInflight.delete(job.inflightKey);
+          this._thumbActive--;
+          if (this._thumbQueue.length > 0) {
+            setTimeout(() => this._drainThumbQueue(), 0);
+          }
+        }
+      })();
     }
   }
 
