@@ -95,6 +95,7 @@ Everything in `scripts/` has an `npm run` entry, and nothing in there is a build
 | `npm run align` / `align:check` | Rewrites / verifies the shims tag and import map in every page |
 | `npm run importmaps` | Regenerates the `.gitignore` exceptions and `licenses.html` |
 | `npm run build:wasm` / `test:wasm` | Builds every Go wasm module / runs their Go tests |
+| `npm run test:board-game` | Node tests for the declarative board-game engines (rules, validation, random full playthroughs) |
 | `npm run apk:prep` / `apk:build` | Wraps the site (or one tool folder) as an Android APK via Capacitor |
 | `npm run start-model` | Serves the local RamaLama model that `components/brain`'s *RamaLama (Local)* preset talks to |
 | `npm run doc-agent -- <image>` | Posts a document image at that endpoint and prints the extracted JSON |
@@ -139,6 +140,7 @@ Not everything fits the shell, on purpose:
 - `expiry-scanner/CLAUDE.md` — template-based document scanning, field extraction, calendar integration
 - `lasers-and-atoms/CLAUDE.md` — why that directory breaks every rule above
 - `water-blob/CLAUDE.md` — the 3D lane defender
+- `board-game/CLAUDE.md` — classic games vs. the declarative engines (`meta.engine`), how to add a game or a mechanic
 
 ## Browser testing (bwb MCP)
 

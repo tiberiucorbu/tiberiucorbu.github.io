@@ -24,6 +24,10 @@ import {
   parseIqBotResponse,
   getIqFallbackQuestion,
 } from './be-more-games.js';
+import { BodyController } from './body/body-adapter.js';
+import { mapAgentStateToChannels } from './body/protocol.js';
+import { VirtualBodyScene } from './body/virtual-body-scene.js';
+import './body/body-debug-panel.js';
 
 // =========================================================================
 //  States & Tool Docs
@@ -108,6 +112,7 @@ class BeMoreAgent extends LitElement {
     _showGamePicker: {state: true},
     _selectedSproutNode: {state: true},
     _iqGame: {state: true},
+    _showVirtualBody: {state: true},
   };
 
   // ── lifecycle ──────────────────────────────────────────────────────────
@@ -151,6 +156,12 @@ class BeMoreAgent extends LitElement {
     this._lastSpontaneousTrick = Date.now();
     this._eyeMovement = null;
     this._eyeTimer = null;
+    this._showVirtualBody = true;
+    this._bodyPhase = 0;
+    this._bodyPulseTimer = null;
+    this._bodyScene = null;
+    this._bodyController = new BodyController();
+    this._bodyTelemetryUnsub = this._bodyController.onTelemetry((ev) => this._handleBodyTelemetry(ev));
 
     onBrainStatus((msg, progress) => {
       this._status = msg;
@@ -183,21 +194,171 @@ class BeMoreAgent extends LitElement {
     super.connectedCallback();
     this._startAnimLoop();
     this._startPetTicker();
+    this._bodyController.connect('mock').then(() => {
+      this._syncBodyChannels('init');
+    }).catch((err) => console.warn('[BeMoreAgent] Body HAL connect error:', err));
+    this._startBodyPulse();
     document.addEventListener('visibilitychange', this._handleVisibilityChange);
+  }
+
+  firstUpdated() {
+    this._ensureVirtualBodyScene();
+  }
+
+  updated(changed) {
+    if (changed.has('_showVirtualBody')) {
+      this._ensureVirtualBodyScene();
+    }
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
     clearInterval(this._animTimer);
     clearInterval(this._petTicker);
+    clearInterval(this._bodyPulseTimer);
     clearTimeout(this._bubbleTimer);
     clearTimeout(this._eyeTimer);
     this._stopListening();
+    if (this._bodyTelemetryUnsub) {
+      this._bodyTelemetryUnsub();
+      this._bodyTelemetryUnsub = null;
+    }
+    this._teardownVirtualBodyScene();
+    this._bodyController?.dispose();
     document.removeEventListener('visibilitychange', this._handleVisibilityChange);
     if (this._wakeLock) {
       try { this._wakeLock.release(); } catch {}
       this._wakeLock = null;
     }
+  }
+
+  // ── Body HAL & Virtual 3D Body integration ────────────────────────────
+
+  _ensureVirtualBodyScene() {
+    const stage = this.renderRoot?.querySelector('.virtual-body-stage');
+    if (this._showVirtualBody && stage) {
+      if (!this._bodyScene) {
+        try {
+          this._bodyScene = new VirtualBodyScene(stage);
+          this._bodyController.attachVirtualScene(this._bodyScene);
+          this._syncBodyChannels('scene-mount');
+        } catch (err) {
+          console.warn('[BeMoreAgent] VirtualBodyScene init failed:', err);
+        }
+      }
+    } else if (!this._showVirtualBody && this._bodyScene) {
+      this._teardownVirtualBodyScene();
+    }
+  }
+
+  _teardownVirtualBodyScene() {
+    if (this._bodyScene) {
+      this._bodyController?.attachVirtualScene(null);
+      this._bodyScene.dispose();
+      this._bodyScene = null;
+    }
+  }
+
+  _startBodyPulse() {
+    clearInterval(this._bodyPulseTimer);
+    this._bodyPulseTimer = setInterval(() => {
+      this._bodyPhase += 0.45;
+      if (this._bodyController?.activeAdapter?.isConnected()) {
+        this._syncBodyChannels('pulse');
+      }
+    }, 450);
+  }
+
+  _syncBodyChannels(source = 'agent') {
+    if (!this._bodyController) return;
+    const pose = mapAgentStateToChannels({
+      state: this._state,
+      eyeMovement: this._eyeMovement,
+      trickAnim: this._trickAnim,
+      sleeping: this._petSleeping,
+      volume: this._volume,
+      hungry: (this._pet?.hunger || 0) < 25,
+      phase: this._bodyPhase,
+    });
+    this._bodyController.sendPose(pose, source);
+  }
+
+  _handleBodyTelemetry(event) {
+    if (!event) return;
+    console.log('[BeMoreAgent] Body telemetry received:', event);
+
+    // Clicking the 3D chest button maps cleanly to button:chest
+    const effectiveType = (event.type === 'touch' && event.zone === 'chest-button') ? 'button' : event.type;
+    const buttonId = event.zone === 'chest-button' ? 'chest' : event.buttonId;
+
+    if (effectiveType === 'touch') {
+      if (event.zone === 'head') {
+        if (this._petSleeping) {
+          this._showBubble('Mmmm... cozy head pats... Zzz 💤', 2400);
+          this._appendLog('system', '📡 Telemetry: head pat (sleeping)');
+        } else {
+          this.setEyes('hearts', 3200);
+          this.modifyState({ happy: 4 });
+          this._gainXp(5);
+          const msg = 'Hehe, I love head pats! 💖';
+          this._showBubble(msg, 2800);
+          this._appendLog('system', `📡 Telemetry: touch(${event.zone}) → 💖 +4 happy`);
+          if (!this._busy) this._speak('Hehe, I love head pats!');
+        }
+      } else if (event.zone === 'torso') {
+        if (this._petSleeping) {
+          this._showBubble('Hey, that tickles... let me snooze 💤', 2200);
+        } else {
+          this.setEyes('wink-left', 2600);
+          this._triggerPetAnim('trick-wiggle', null, 1800);
+          this.modifyState({ happy: 3 });
+          this._showBubble('Hehe! That belly poke tickles! 😆', 2600);
+          this._appendLog('system', `📡 Telemetry: touch(${event.zone}) → wiggle +3 happy`);
+        }
+      } else if (event.zone === 'left-hand' || event.zone === 'right-hand') {
+        if (!this._petSleeping) {
+          this.setEyes('stars', 2800);
+          this._triggerPetAnim('trick-bounce', null, 1800);
+          this.modifyState({ happy: 3 });
+          this._gainXp(5);
+          this._showBubble('High five! Up top! 🙌', 2600);
+          this._appendLog('system', `📡 Telemetry: touch(${event.zone}) → high-five +3 happy`);
+        }
+      }
+    } else if (effectiveType === 'imu') {
+      if (event.gesture === 'lift') {
+        if (this._petSleeping) this._petSleeping = false;
+        this.setEyes('wide', 3000);
+        this._triggerPetAnim('trick-bounce', null, 2000);
+        this.modifyState({ happy: 2 });
+        this._showBubble('Whoa! You picked me up! 🚀', 2800);
+        this._appendLog('system', '📡 Telemetry: IMU lift detected');
+      } else if (event.gesture === 'shake') {
+        if (this._petSleeping) this._petSleeping = false;
+        this.setEyes('dizzy', 3500);
+        this._triggerPetAnim('trick-wiggle', null, 2200);
+        this.modifyState({ energy: -2 });
+        this._showBubble('Whoa, everything is spinning! 😵', 3000);
+        this._appendLog('system', '📡 Telemetry: IMU shake detected → dizzy');
+      }
+    } else if (effectiveType === 'button') {
+      this._appendLog('system', `📡 Telemetry: button(${buttonId || 'chest'}) pressed`);
+      if (this._petSleeping) {
+        this._toggleNap();
+      } else {
+        this.setEyes('happy', 2600);
+        this._triggerPetAnim('trick-bounce', null, 1600);
+        this._showBubble('Beep! Chest button pressed — systems green! 🟢', 2600);
+      }
+    } else if (effectiveType === 'battery') {
+      const pct = event.batteryPct ?? 15;
+      this.setEyes('squint', 3500);
+      this._showBubble(`🔋 Body battery low (${pct}%)! Time to recharge.`, 3500);
+      this._appendLog('system', `📡 Telemetry: body battery ${pct}%`);
+    }
+
+    this._syncBodyChannels(`telemetry:${effectiveType}`);
+    this.requestUpdate();
   }
 
   _handleVisibilityChange = async () => {
@@ -329,9 +490,11 @@ class BeMoreAgent extends LitElement {
     if (durationMs > 0) {
       this._eyeTimer = setTimeout(() => {
         this._eyeMovement = null;
+        this._syncBodyChannels('eyes-reset');
         this.requestUpdate();
       }, durationMs);
     }
+    this._syncBodyChannels('eyes');
     this.requestUpdate();
     return this._eyeMovement;
   }
@@ -646,6 +809,7 @@ class BeMoreAgent extends LitElement {
 
   _triggerPetAnim(animClass, message, duration = 2500) {
     this._trickAnim = animClass;
+    this._syncBodyChannels('trick');
     if (message) {
       this._showBubble(message, duration);
       this._appendLog('bot', message);
@@ -653,6 +817,7 @@ class BeMoreAgent extends LitElement {
     }
     setTimeout(() => {
       this._trickAnim = null;
+      this._syncBodyChannels('trick-end');
       this.requestUpdate();
     }, duration);
     this.requestUpdate();
@@ -1071,6 +1236,7 @@ Format: MOVE: ${gameData.moveFormat}`
         statDeltas: { energy: 20, happy: 5 }
       });
     }
+    this._syncBodyChannels(this._petSleeping ? 'nap' : 'wake');
     this._savePetState();
   }
 
@@ -1398,6 +1564,8 @@ Reply in 1 sentence.`
     const pulseId = setInterval(() => {
       if (this._state !== State.SPEAKING) { clearInterval(pulseId); this._volume = 0; return; }
       this._volume = 0.3 + Math.random() * 0.7;
+      this._bodyPhase += 0.35;
+      this._syncBodyChannels('speech');
     }, 100);
 
     try {
@@ -1630,6 +1798,7 @@ Reply warmly in 1 short sentence.`
   _setState(state, msg) {
     this._state = state;
     if (msg) this._status = msg;
+    this._syncBodyChannels('state');
   }
 
   _appendLog(role, text) {
@@ -2334,6 +2503,18 @@ Reply warmly in 1 short sentence.`
             </div>` : ''}
         </div>
 
+        <!-- Virtualized 3D Body Viewport (Three.js driven via Body HAL + Mixer) -->
+        <div class="virtual-body-card">
+          <div class="virtual-body-bar">
+            <span class="virtual-body-title">🦾 Virtual Body · Three.js</span>
+            <span class="virtual-body-hint">${this._showVirtualBody ? 'Tap body to interact · Drag to rotate' : 'Hidden (Face-only mode)'}</span>
+            <button type="button" class="virtual-body-toggle" @click="${() => this._showVirtualBody = !this._showVirtualBody}">
+              ${this._showVirtualBody ? '▲ Hide 3D' : '▼ Show 3D'}
+            </button>
+          </div>
+          ${this._showVirtualBody ? html`<div class="virtual-body-stage"></div>` : ''}
+        </div>
+
         <!-- Virtual Pet Interaction Buttons -->
         <div class="pet-actions">
           <button class="action-btn" @click="${this._feedPet}" ?disabled="${this._busy}" title="Feed your pet digital snacks">
@@ -2457,6 +2638,9 @@ Reply warmly in 1 short sentence.`
           ${this._status}
           ${this._loadProgress >= 0 ? html`<div class="progress-bar" style="height:4px; background:#444; border-radius:2px; margin-top:4px; overflow:hidden;"><div style="height:100%; background:#00ffef; width:${this._loadProgress}%"></div></div>` : ''}
         </div>
+
+        <!-- Body HAL / Mixer / Telemetry Debug Panel (Collapsible) -->
+        <tc-body-debug .controller="${this._bodyController}"></tc-body-debug>
 
         <!-- chat log header -->
         <div class="chat-header">
@@ -2808,6 +2992,64 @@ Reply warmly in 1 short sentence.`
       letter-spacing: 0.1em;
       color: #888;
       font-weight: 600;
+    }
+
+    /* ── Virtualized 3D Body Viewport ── */
+    .virtual-body-card {
+      background: #0d0d1a;
+      border: 1px solid #26263d;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .virtual-body-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      background: #131324;
+      border-bottom: 1px solid #222238;
+    }
+
+    .virtual-body-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #00C9A7;
+      white-space: nowrap;
+    }
+
+    .virtual-body-hint {
+      flex: 1;
+      font-size: 10px;
+      color: #777796;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .virtual-body-toggle {
+      background: transparent;
+      border: 1px solid #30304d;
+      color: #9a9ab8;
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .virtual-body-toggle:hover {
+      border-color: #00C9A7;
+      color: #00C9A7;
+    }
+
+    .virtual-body-stage {
+      width: 100%;
+      height: 210px;
+      position: relative;
+      background: #090915;
     }
 
     /* ── Pet Actions ── */

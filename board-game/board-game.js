@@ -1,4 +1,8 @@
 import { LitElement, html, css, svg } from 'lit';
+// Declarative plugin games (meta.engine). Classic games never reach this code: see engines/registry.js.
+import { getEngine, validateDeclaration } from './engines/registry.js';
+import { loadPluginGames } from './engines/loader.js';
+import { VIEWS as PLUGIN_VIEWS, PLUGIN_STYLES } from './engines/views/index.js';
 
 // ==========================================
 // PRESET GAMES (Single JSON format declarations)
@@ -1068,8 +1072,16 @@ export class TcBoardGame extends LitElement {
     nebulaAnimFamilyIndex: { type: Number, state: true },
     nebulaAnimCountP1: { type: Number, state: true },
     nebulaAnimCountP2: { type: Number, state: true },
-    nebulaAwardedTrophies: { type: Object, state: true }
+    nebulaAwardedTrophies: { type: Object, state: true },
+    pluginPresets: { type: Object, state: true },
+    pluginState: { type: Object, state: true },
+    pluginUi: { type: Object, state: true }
   };
+
+  // Append the declarative-game styles without touching the big classic stylesheet below.
+  static finalizeStyles(styles) {
+    return super.finalizeStyles([styles, PLUGIN_STYLES]);
+  }
 
   static styles = css`
     :host {
@@ -3868,6 +3880,9 @@ export class TcBoardGame extends LitElement {
     this.nebulaAnimCountP2 = 0;
     this.nebulaAwardedTrophies = { p1: [], p2: [] };
     this._nebulaAnimTimeouts = [];
+    this.pluginPresets = {};
+    this.pluginState = null;
+    this.pluginUi = {};
 
     this._isDragging = false;
     this._dragStart = { x: 0, y: 0 };
@@ -3875,10 +3890,97 @@ export class TcBoardGame extends LitElement {
     this._pinchStart = null;
   }
 
+  connectedCallback() {
+    super.connectedCallback();
+    loadPluginGames().then(games => { this.pluginPresets = games; });
+  }
+
   disconnectedCallback() {
     super.disconnectedCallback();
     this.stopSafariTimer();
     this.stopNebulaAnimation();
+  }
+
+  // ==========================================
+  // DECLARATIVE PLUGIN GAMES (meta.engine)
+  // ==========================================
+
+  /** The engine interpreting the current declaration, or undefined for every classic game. */
+  get plugin() {
+    return getEngine(this.gameConfig?.meta?.engine);
+  }
+
+  get pluginLobby() {
+    return this.gameConfig?.meta?.lobby || {};
+  }
+
+  startPluginGame() {
+    const cfg = this.gameConfig;
+    const players = this.setupPlayers.slice(0, this.playerCount).map((p, i) => ({ ...p, name: p.name || `Player ${i + 1}` }));
+    this.pluginUi = {};
+    this.pluginState = this.plugin.create(cfg, players, () => Math.random());
+    this.winner = null;
+    this.logMessages = [`${cfg.meta.title}: ${players[0].name} goes first!`];
+    this.gameStarted = true;
+    this.activeTab = "game";
+  }
+
+  pluginDispatch(action) {
+    const result = this.plugin.reduce(this.gameConfig, this.pluginState, action, () => Math.random());
+    this.pluginUi = {};
+    this.pluginState = result.state;
+    for (const m of result.log || []) this.addLog(m);
+  }
+
+  renderPluginGame() {
+    const view = PLUGIN_VIEWS[this.gameConfig.meta.engine];
+    if (!view || !this.pluginState) return html`<div class="lobby-container">No view for engine "${this.gameConfig.meta.engine}".</div>`;
+    return view({
+      cfg: this.gameConfig,
+      state: this.pluginState,
+      ui: this.pluginUi,
+      setUi: patch => { this.pluginUi = { ...this.pluginUi, ...patch }; },
+      dispatch: action => this.pluginDispatch(action),
+      restart: () => this.startGame(),
+      lobby: () => this.returnToLobby(),
+      lastMessage: this.logMessages[this.logMessages.length - 1]
+    });
+  }
+
+  renderPluginLobbyBody() {
+    const meta = this.gameConfig.meta;
+    const lobby = this.pluginLobby;
+    const min = meta.players?.min ?? 2;
+    const max = meta.players?.max ?? 4;
+    const counts = Array.from({ length: max - min + 1 }, (_, i) => min + i);
+    return html`
+      <div class="player-count-row">
+        <span class="section-title" style="margin-bottom:0;">2. Number of Players:</span>
+        <div class="player-count-selector">
+          ${counts.map(count => html`
+            <button class="count-btn ${this.playerCount === count ? 'selected' : ''}" @click="${() => this.setPlayerCount(count)}">${count}P</button>
+          `)}
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">3. ${lobby.playersTitle || 'Players'}</div>
+        <div class="players-list">
+          ${this.setupPlayers.slice(0, this.playerCount).map((player, idx) => html`
+            <div class="player-row">
+              <div class="player-color-picker" style="background-color: ${player.color};"></div>
+              <input type="text" class="player-name-input" .value="${player.name}" @input="${(e) => this.updatePlayerName(idx, e.target.value)}" />
+            </div>
+          `)}
+        </div>
+      </div>
+
+      <div class="rules-summary-box">
+        ${(lobby.summary || []).map(r => html`<div><strong>${r.icon} ${r.title}:</strong> ${r.text}</div>`)}
+      </div>
+
+      <button class="start-game-btn" @click="${() => this.startGame()}">${lobby.startLabel || '🚀 START'}</button>
+    `;
   }
 
   get isSafari() {
@@ -4429,6 +4531,11 @@ export class TcBoardGame extends LitElement {
         { id: "p3", name: "Golden Frogs", color: "#f59e0b", icon: "🐸" },
         { id: "p4", name: "Coral Frogs", color: "#f43f5e", icon: "🐸" }
       ];
+    } else if (this.pluginPresets[presetId]) {
+      this.gameConfig = JSON.parse(JSON.stringify(this.pluginPresets[presetId]));
+      const { min = 2, max = 4 } = this.gameConfig.meta.players || {};
+      this.playerCount = Math.min(max, Math.max(min, this.playerCount));
+      this.setupPlayers = JSON.parse(JSON.stringify(this.gameConfig.meta.playerPresets || DEFAULT_PLAYER_PRESETS));
     }
     this.jsonEditorText = JSON.stringify(this.gameConfig, null, 2);
     this.jsonError = "";
@@ -4444,6 +4551,7 @@ export class TcBoardGame extends LitElement {
   }
 
   startGame() {
+    if (this.plugin) { this.startPluginGame(); return; }
     const activePlayers = [];
     const spawnPoints = this.gameConfig.spawnPoints || [];
     const maxHp = this.gameConfig.rules?.maxHp || 3;
@@ -4532,7 +4640,9 @@ export class TcBoardGame extends LitElement {
     this.gameStarted = true;
     this.activeTab = "game";
     this.pan = { x: 0, y: 0 };
-    this.zoom = this.isSafari ? 1.05 : (isTrack ? 0.95 : (isHexBattle ? 0.70 : 0.9));
+    // (isHexBattle above is scoped to the player loop, so recompute it here)
+    const isHexBattleGame = (this.selectedPresetId === 'battle' || this.gameConfig?.meta?.id === 'hex_battle_arena');
+    this.zoom = this.isSafari ? 1.05 : (isTrack ? 0.95 : (isHexBattleGame ? 0.70 : 0.9));
 
     if (this.gameConfig?.board?.jumpHoles) {
       this.jumpHoles = JSON.parse(JSON.stringify(this.gameConfig.board.jumpHoles));
@@ -4570,6 +4680,8 @@ export class TcBoardGame extends LitElement {
   }
 
   returnToLobby() {
+    this.pluginState = null;
+    this.pluginUi = {};
     this.stopSafariTimer();
     this.stopNebulaAnimation();
     this.safariShiftModal = null;
@@ -5180,7 +5292,15 @@ export class TcBoardGame extends LitElement {
   applyJsonConfig(startImmediate = false) {
     try {
       const parsed = JSON.parse(this.jsonEditorText);
-      if (!parsed.meta || !parsed.board?.tiles || !parsed.rules) {
+      if (parsed.meta?.engine) {
+        // Declarative game: the engine, not the tile board, defines what is required.
+        if (!parsed.rules) throw new Error("Missing required field: 'rules'");
+        const problems = validateDeclaration(parsed);
+        if (problems.length) throw new Error(problems.join(' | '));
+        const { min = 2, max = 4 } = parsed.meta.players || {};
+        this.playerCount = Math.min(max, Math.max(min, this.playerCount));
+        if (parsed.meta.playerPresets) this.setupPlayers = JSON.parse(JSON.stringify(parsed.meta.playerPresets));
+      } else if (!parsed.meta || !parsed.board?.tiles || !parsed.rules) {
         throw new Error("Missing required fields: 'meta', 'board.tiles', or 'rules'");
       }
       this.gameConfig = parsed;
@@ -8164,7 +8284,7 @@ export class TcBoardGame extends LitElement {
           <span class="logo-badge">⚔️</span>
           <span class="game-title">${this.gameConfig.meta.title}</span>
           <span class="mode-pill">
-            ${this.movementMode === "dice" ? "🎲 6-Side Dice" : "🃏 Card Moves"}
+            ${this.plugin ? (this.pluginLobby.pill || "🎴 Declarative") : this.movementMode === "dice" ? "🎲 6-Side Dice" : "🃏 Card Moves"}
           </span>
         </div>
 
@@ -8185,8 +8305,8 @@ export class TcBoardGame extends LitElement {
         <div class="lobby-container">
           <div class="lobby-card">
             <div class="lobby-header">
-              <h1>${this.selectedPresetId === 'nebula' ? '🛸 Nebula Neighbors: Space Card Drafting' : this.selectedPresetId === 'hoppers' ? '🦗 Grasshopper Hill: Meadow Race' : this.selectedPresetId === 'bridges' ? '🐸 Water Leaves & Shifting Bridges' : this.selectedPresetId === 'safari' ? '🦁 The Rule-Shifter Safari' : '⚔️ Champions Hex Arena'}</h1>
-              <p>${this.selectedPresetId === 'nebula' ? 'Double-Sided Alien Drafting • 4 Galactic Dominion Trophies • Space Junk Attacks • Ages 4+' : this.selectedPresetId === 'hoppers' ? 'Start Outside • Leapfrog Occupied Circles • Spinning Sunflower Dial • Trapdoors' : this.selectedPresetId === 'bridges' ? 'Step Game • Retractable Bridges • Water Wheel Dial Sequence' : this.selectedPresetId === 'safari' ? 'DCCS Executive Function • Sorting Chests • Ages 5+' : 'Martial Combat • Safe Havens • Gold & Markets • Pandora\'s Box'}</p>
+              <h1>${this.plugin ? `${this.pluginLobby.icon || '🎴'} ${this.gameConfig.meta.title}` : this.selectedPresetId === 'nebula' ? '🛸 Nebula Neighbors: Space Card Drafting' : this.selectedPresetId === 'hoppers' ? '🦗 Grasshopper Hill: Meadow Race' : this.selectedPresetId === 'bridges' ? '🐸 Water Leaves & Shifting Bridges' : this.selectedPresetId === 'safari' ? '🦁 The Rule-Shifter Safari' : '⚔️ Champions Hex Arena'}</h1>
+              <p>${this.plugin ? (this.pluginLobby.tagline || this.gameConfig.meta.description) : this.selectedPresetId === 'nebula' ? 'Double-Sided Alien Drafting • 4 Galactic Dominion Trophies • Space Junk Attacks • Ages 4+' : this.selectedPresetId === 'hoppers' ? 'Start Outside • Leapfrog Occupied Circles • Spinning Sunflower Dial • Trapdoors' : this.selectedPresetId === 'bridges' ? 'Step Game • Retractable Bridges • Water Wheel Dial Sequence' : this.selectedPresetId === 'safari' ? 'DCCS Executive Function • Sorting Chests • Ages 5+' : 'Martial Combat • Safe Havens • Gold & Markets • Pandora\'s Box'}</p>
             </div>
 
             <!-- 1. Select Game Preset -->
@@ -8222,9 +8342,17 @@ export class TcBoardGame extends LitElement {
                   <div class="preset-card-title">🏰 Dungeon Run</div>
                   <span class="preset-card-badge">Card Moves (No Dice)</span>
                 </div>
+
+                ${Object.entries(this.pluginPresets).map(([id, cfg]) => html`
+                  <div class="preset-card ${this.selectedPresetId === id ? 'selected' : ''}" @click="${() => this.selectPreset(id)}">
+                    <div class="preset-card-title">${cfg.meta.lobby?.icon || '🎴'} ${cfg.meta.title}</div>
+                    <span class="preset-card-badge">${cfg.meta.lobby?.badge || cfg.meta.description}</span>
+                  </div>
+                `)}
               </div>
             </div>
 
+            ${this.plugin ? this.renderPluginLobbyBody() : html`
             ${this.selectedPresetId === 'safari' ? html`
               <!-- Target Playtime (Attention Span Alignment) -->
               <div style="margin-top: 10px;">
@@ -8312,9 +8440,10 @@ export class TcBoardGame extends LitElement {
             <button class="start-game-btn" @click="${() => this.startGame()}">
               ${this.selectedPresetId === 'nebula' ? '🛸 LAUNCH SPACE DRAFT' : this.selectedPresetId === 'hoppers' ? '🦗 START GRASSHOPPER RACE' : this.selectedPresetId === 'bridges' ? '🐸 START POND EXPEDITION' : this.selectedPresetId === 'safari' ? '🦁 START SAFARI EXPEDITION' : '🚀 START BATTLE'}
             </button>
+            `}
           </div>
         </div>
-      ` : html`
+      ` : this.plugin ? this.renderPluginGame() : html`
         <!-- ACTIVE GAMEPLAY VIEW -->
 
         <!-- TOP TURN STATUS BANNER -->
@@ -9203,6 +9332,9 @@ export class TcBoardGame extends LitElement {
             <button class="btn" style="padding:3px 7px; font-size:11px;" @click="${() => this.selectPreset('safari')}">🦁 Rule-Shifter Safari</button>
             <button class="btn" style="padding:3px 7px; font-size:11px;" @click="${() => this.selectPreset('battle')}">⚔️ RPS Hex Battle</button>
             <button class="btn" style="padding:3px 7px; font-size:11px;" @click="${() => this.selectPreset('cards')}">🏰 Dungeon (Cards / No Dice)</button>
+            ${Object.entries(this.pluginPresets).map(([id, cfg]) => html`
+              <button class="btn" style="padding:3px 7px; font-size:11px;" @click="${() => this.selectPreset(id)}">${cfg.meta.lobby?.icon || '🎴'} ${cfg.meta.title}</button>
+            `)}
           </div>
 
           ${this.jsonError ? html`

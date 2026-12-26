@@ -98,11 +98,8 @@ p {
   justify-content: center;
   /* touch-action: none; */
 
-  background-size: 400vw 200vh;
-  background-image: repeating-linear-gradient(135deg, #ff69b4, #00ffef);
-  background-position: 0vw 0vh;
-  animation: diagonal alternate 25s infinite;
-  background-repeat: no-repeat;
+  /* Background is the holographic foil shader in website-commons/js/3d-scene.js */
+  background-color: #05060b;
 }
 
 #glyph {

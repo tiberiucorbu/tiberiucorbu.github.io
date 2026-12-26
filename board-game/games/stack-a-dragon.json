@@ -1,0 +1,86 @@
+{
+  "meta": {
+    "id": "stack_a_dragon",
+    "title": "Stack-a-Dragon",
+    "description": "Build a shared island map by overlapping cards. Link matching icons or cover a mushroom to grab a coin. First to 7 wins.",
+    "gridType": "square",
+    "engine": "tile_overlay",
+    "players": {"min": 2, "max": 4},
+    "lobby": {
+      "icon": "🐉",
+      "pill": "🧩 Overlap Cards",
+      "tagline": "Overlapping Tile Map • Link & Cover • 2-4 Players • ~10-15 min",
+      "badge": "Shared Island Map • Match Icons • Ages 6+",
+      "startLabel": "🐉 START BUILDING",
+      "playersTitle": "Island Builders",
+      "summary": [
+        {"icon": "🗺️", "title": "Shared Island", "text": "One card starts the map. Everyone builds on the same island by laying cards on top of it."},
+        {"icon": "🃏", "title": "Your Turn", "text": "Draw 1 card (you keep a hand of 2), then place 1 so it overlaps the map by at least one icon - covering the old icon with your new one."},
+        {"icon": "🪙", "title": "Grab Coins", "text": "Connect a matching icon side-by-side with the map (+1, once per card) or cover a 🍄 mushroom to collect it (+1 each)."},
+        {"icon": "🏆", "title": "Win", "text": "First to 7 coins wins. If the deck runs out first, the biggest hoard wins."}
+      ]
+    },
+    "playerPresets": [
+      {"id": "p1", "name": "Ember", "color": "#ef4444", "icon": "🐲"},
+      {"id": "p2", "name": "Mossy", "color": "#22c55e", "icon": "🐉"},
+      {"id": "p3", "name": "Frost", "color": "#38bdf8", "icon": "🦕"},
+      {"id": "p4", "name": "Sunny", "color": "#f59e0b", "icon": "🦎"}
+    ]
+  },
+  "board": {},
+  "components": {
+    "tokens": {
+      "egg":      {"name": "Egg",      "icon": "🥚"},
+      "coin":     {"name": "Coin",     "icon": "🪙"},
+      "fire":     {"name": "Fire",     "icon": "🔥"},
+      "mushroom": {"name": "Mushroom", "icon": "🍄"},
+      "hoard":    {"name": "Hoard Coin", "icon": "💰", "scoreValue": 1}
+    },
+    "decks": [
+      {
+        "id": "islands",
+        "name": "Island Cards",
+        "cards": [
+          {"id": "t01", "name": "Island 1", "cells": ["mushroom", "fire", "fire", "egg"]},
+          {"id": "t02", "name": "Island 2", "cells": ["coin", "coin", "egg", "fire"]},
+          {"id": "t03", "name": "Island 3", "cells": ["egg", "fire", "fire", "egg"]},
+          {"id": "t04", "name": "Island 4", "cells": ["fire", "mushroom", "fire", "mushroom"]},
+          {"id": "t05", "name": "Island 5", "cells": ["fire", "coin", "fire", "coin"]},
+          {"id": "t06", "name": "Island 6", "cells": ["fire", "mushroom", "coin", "coin"]},
+          {"id": "t07", "name": "Island 7", "cells": ["mushroom", "fire", "mushroom", "egg"]},
+          {"id": "t08", "name": "Island 8", "cells": ["coin", "mushroom", "mushroom", "coin"]},
+          {"id": "t09", "name": "Island 9", "cells": ["coin", "coin", "mushroom", "fire"]},
+          {"id": "t10", "name": "Island 10", "cells": ["mushroom", "egg", "coin", "egg"]},
+          {"id": "t11", "name": "Island 11", "cells": ["coin", "coin", "egg", "mushroom"]},
+          {"id": "t12", "name": "Island 12", "cells": ["fire", "fire", "egg", "coin"]},
+          {"id": "t13", "name": "Island 13", "cells": ["mushroom", "coin", "egg", "egg"]},
+          {"id": "t14", "name": "Island 14", "cells": ["coin", "fire", "egg", "fire"]},
+          {"id": "t15", "name": "Island 15", "cells": ["coin", "egg", "egg", "egg"]},
+          {"id": "t16", "name": "Island 16", "cells": ["fire", "fire", "mushroom", "egg"]},
+          {"id": "t17", "name": "Island 17", "cells": ["mushroom", "coin", "mushroom", "egg"]},
+          {"id": "t18", "name": "Island 18", "cells": ["egg", "mushroom", "fire", "mushroom"]},
+          {"id": "t19", "name": "Island 19", "cells": ["fire", "mushroom", "coin", "fire"]},
+          {"id": "t20", "name": "Island 20", "cells": ["mushroom", "fire", "coin", "coin"]},
+          {"id": "t21", "name": "Island 21", "cells": ["mushroom", "mushroom", "egg", "fire"]},
+          {"id": "t22", "name": "Island 22", "cells": ["mushroom", "egg", "fire", "mushroom"]},
+          {"id": "t23", "name": "Island 23", "cells": ["egg", "egg", "coin", "coin"]},
+          {"id": "t24", "name": "Island 24", "cells": ["coin", "egg", "egg", "mushroom"]}
+        ]
+      }
+    ]
+  },
+  "rules": {
+    "movement": "none",
+    "winCondition": {"type": "target_score", "target": 7, "description": "First to 7 coins wins (or the biggest hoard when the deck runs out)."}
+  },
+  "play": {
+    "deck": "islands",
+    "card": {"w": 2, "h": 2},
+    "hand": {"initial": 2, "size": 2},
+    "placement": {"overlap": {"min": 1, "max": 2}},
+    "scoring": [
+      {"id": "link",    "rule": "match_adjacent", "reward": 1, "maxPerPlacement": 1},
+      {"id": "collect", "rule": "cover_icon", "icon": "mushroom", "reward": 1}
+    ]
+  }
+}

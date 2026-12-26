@@ -1,0 +1,60 @@
+{
+  "meta": {
+    "id": "bumpy_bots",
+    "title": "Bumpy Bots",
+    "description": "Secretly guess where the other bot is going and reach the Star first - or bump them off course.",
+    "gridType": "square",
+    "engine": "simultaneous_program",
+    "players": {"min": 2, "max": 2},
+    "lobby": {
+      "icon": "🤖",
+      "pill": "🤫 Secret Moves",
+      "tagline": "Simultaneous Blind Moves • 4x4 Grid • 2 Players • ~8-10 min",
+      "badge": "Program 2 Moves • BONK Crashes • Ages 6+",
+      "startLabel": "🤖 START BUMPING",
+      "playersTitle": "Bot Pilots",
+      "summary": [
+        {"icon": "🤫", "title": "Secret Program", "text": "Each round both pilots secretly pick 2 arrow cards (Step 1, Step 2). Pass the device between picks - no peeking!"},
+        {"icon": "▶️", "title": "Flip Together", "text": "Flip Step 1 and both bots move at the same time. Then flip Step 2."},
+        {"icon": "💥", "title": "BONK!", "text": "If both bots land on the same square, BONK - both bounce back one space."},
+        {"icon": "⭐", "title": "Grab the Star", "text": "Whoever reaches the Star scores a point and the Star pops up on a new corner. First to 3 wins!"}
+      ]
+    },
+    "playerPresets": [
+      {"id": "p1", "name": "Bolt", "color": "#ef4444", "icon": "🤖"},
+      {"id": "p2", "name": "Ember", "color": "#38bdf8", "icon": "🐲"}
+    ]
+  },
+  "board": {"width": 4, "height": 4},
+  "spawnPoints": [
+    {"x": 0, "y": 3, "facing": "N"},
+    {"x": 3, "y": 0, "facing": "S"}
+  ],
+  "components": {
+    "tokens": {
+      "star": {"name": "Star", "icon": "⭐", "scoreValue": 1}
+    },
+    "decks": [
+      {
+        "id": "arrows",
+        "name": "Arrow Cards",
+        "cards": [
+          {"id": "straight", "name": "Straight", "icon": "⬆️", "op": [{"move": 1}]},
+          {"id": "left",     "name": "Left",     "icon": "↰",  "op": [{"turn": -90}, {"move": 1}]},
+          {"id": "right",    "name": "Right",    "icon": "↱",  "op": [{"turn": 90}, {"move": 1}]},
+          {"id": "jump",     "name": "Jump",     "icon": "⏫", "op": [{"move": 2}]},
+          {"id": "spin",     "name": "Spin",     "icon": "🔄", "op": [{"turn": 180}]}
+        ]
+      }
+    ]
+  },
+  "rules": {
+    "movement": "none",
+    "winCondition": {"type": "target_score", "target": 3, "description": "First pilot to grab 3 Stars wins."}
+  },
+  "play": {
+    "program": {"deck": "arrows", "slots": 2},
+    "collision": {"when": "same_cell", "effect": "bounce_back", "distance": 1},
+    "goal": {"token": "star", "reward": 1, "initial": "random_corner", "respawn": "random_corner"}
+  }
+}

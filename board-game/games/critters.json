@@ -1,0 +1,65 @@
+{
+  "meta": {
+    "id": "campfire_critters",
+    "title": "Campfire Critters",
+    "description": "Sneak into the forest at night and collect snacks for your campsite without waking the grumpy critters.",
+    "gridType": "card_stack",
+    "engine": "push_your_luck",
+    "players": {"min": 2, "max": 4},
+    "lobby": {
+      "icon": "🏕️",
+      "pill": "🃏 Push Your Luck",
+      "tagline": "Push-Your-Luck Cards • All Icons • 2-4 Players • ~10 min",
+      "badge": "Flip & Dare • Wake the Critters • Ages 4+",
+      "startLabel": "🏕️ SNEAK INTO THE FOREST",
+      "playersTitle": "Campers",
+      "summary": [
+        {"icon": "🃏", "title": "Flip", "text": "Flip cards one at a time. Snacks (🍓 🌰 🍡) are points. Sleepy critters (🦡 🦉 🦨) are trouble."},
+        {"icon": "🏕️", "title": "Keep", "text": "Stop whenever you dare and keep every snack you flipped this turn."},
+        {"icon": "💥", "title": "Wake Up!", "text": "Flip two matching critters in one turn and they wake up: you lose this turn's snacks and the turn passes."},
+        {"icon": "🔦", "title": "Flashlight", "text": "A 🔦 you flip is yours to keep. When critters wake, use it to shoo one away and keep going!"}
+      ]
+    },
+    "playerPresets": [
+      {"id": "p1", "name": "Camper Red", "color": "#ef4444", "icon": "🧑‍🚒"},
+      {"id": "p2", "name": "Camper Blue", "color": "#38bdf8", "icon": "🧑‍🚀"},
+      {"id": "p3", "name": "Camper Gold", "color": "#f59e0b", "icon": "🧑‍🌾"},
+      {"id": "p4", "name": "Camper Plum", "color": "#a855f7", "icon": "🧑‍🎤"}
+    ]
+  },
+  "board": {},
+  "components": {
+    "decks": [
+      {
+        "id": "forest",
+        "name": "Forest Deck",
+        "cards": [
+          {"id": "berry",       "name": "Berry",       "icon": "🍓", "kind": "snack",   "value": 1, "count": 7},
+          {"id": "acorn",       "name": "Acorn",       "icon": "🌰", "kind": "snack",   "value": 1, "count": 6},
+          {"id": "marshmallow", "name": "Marshmallow", "icon": "🍡", "kind": "snack",   "value": 2, "count": 5},
+          {"id": "badger",      "name": "Badger",      "icon": "🦡", "kind": "critter", "group": "badger", "count": 3},
+          {"id": "owl",         "name": "Owl",         "icon": "🦉", "kind": "critter", "group": "owl",    "count": 3},
+          {"id": "skunk",       "name": "Skunk",       "icon": "🦨", "kind": "critter", "group": "skunk",  "count": 3},
+          {"id": "flashlight",  "name": "Flashlight",  "icon": "🔦", "kind": "tool",    "count": 3}
+        ]
+      }
+    ]
+  },
+  "rules": {
+    "movement": "none",
+    "winCondition": {"type": "target_score", "target": 12, "description": "First camper to 12 snack points wins (or the most points when the forest deck runs out)."}
+  },
+  "play": {
+    "deck": "forest",
+    "kinds": {
+      "snack":   {"role": "loot"},
+      "critter": {"role": "hazard"},
+      "tool":    {"role": "keep"}
+    },
+    "bust": {"threshold": 2, "loseTurnLoot": true},
+    "tools": {
+      "flashlight": {"when": "bust", "effect": "shoo"}
+    },
+    "bank": {"minFlips": 1}
+  }
+}

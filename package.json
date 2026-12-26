@@ -10,6 +10,7 @@
     "importmaps": "python scripts/scan-importmaps.py",
     "build:wasm": "bash scripts/build-wasm.sh",
     "test:wasm": "bash scripts/build-wasm.sh --test",
+    "test:board-game": "node --test --no-warnings board-game/engines/engines.test.mjs",
     "apk:prep": "bash scripts/build-apk-prep.sh",
     "apk:build": "bash scripts/spit-apk.sh",
     "start-model": "bash scripts/bootstrap-ramalama.sh",
