@@ -4,6 +4,9 @@
   "description": "Declaration format for universal 2D SVG board games with configurable dice, cards, tokens, movement, and win conditions.",
   "type": "object",
   "required": ["meta", "board", "components", "rules"],
+  "allOf": [
+    { "if": { "properties": { "meta": { "required": ["engine"] } } }, "then": { "required": ["play"] } }
+  ],
   "properties": {
     "meta": {
       "type": "object",
@@ -17,7 +20,46 @@
         "pawnsPerPlayer": { "type": "number", "default": 1, "description": "Number of pawns/grasshoppers/frogs per player in step games" },
         "hexOrientation": { "type": "string", "enum": ["pointy", "flat"], "default": "pointy" },
         "hexRadius": { "type": "number", "default": 46 },
-        "squareSize": { "type": "number", "default": 64 }
+        "squareSize": { "type": "number", "default": 64 },
+        "engine": {
+          "type": "string",
+          "enum": ["push_your_luck", "simultaneous_program", "tile_overlay"],
+          "description": "Opt in to a declarative engine. The game is then fully described by this file (components + play) and interpreted by board-game/engines/. Omit for the classic tile/track/card-stack games."
+        },
+        "players": {
+          "type": "object",
+          "properties": { "min": { "type": "number", "default": 2 }, "max": { "type": "number", "default": 4 } },
+          "description": "Allowed player counts (engine games)."
+        },
+        "lobby": {
+          "type": "object",
+          "description": "Everything the lobby shows for an engine game, so no UI code is needed per game.",
+          "properties": {
+            "icon": { "type": "string" },
+            "pill": { "type": "string", "description": "Short label in the header" },
+            "tagline": { "type": "string" },
+            "badge": { "type": "string", "description": "One-line chip on the preset card" },
+            "startLabel": { "type": "string" },
+            "playersTitle": { "type": "string" },
+            "summary": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["title", "text"],
+                "properties": { "icon": { "type": "string" }, "title": { "type": "string" }, "text": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "playerPresets": {
+          "type": "array",
+          "description": "Default names, colours and icons for the setup screen (engine games).",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "color", "icon"],
+            "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "color": { "type": "string" }, "icon": { "type": "string" } }
+          }
+        }
       }
     },
     "board": {
@@ -196,7 +238,23 @@
                     "description": { "type": "string" },
                     "movementSteps": { "type": "number", "description": "Steps granted when drawn for movement" },
                     "dialTurn": { "type": "boolean", "description": "Turns the dial sequence when drawn" },
-                    "effect": { "type": "object" }
+                    "effect": { "type": "object" },
+                    "count": { "type": "number", "default": 1, "description": "Engine games: physical copies of this card in the deck" },
+                    "kind": { "type": "string", "description": "push_your_luck: key into play.kinds" },
+                    "value": { "type": "number", "description": "push_your_luck: points a loot card is worth" },
+                    "group": { "type": "string", "description": "push_your_luck: hazards of the same group wake each other" },
+                    "op": {
+                      "type": "array",
+                      "description": "simultaneous_program: what the card does when executed",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "turn": { "enum": [-90, 90, 180, 270], "description": "Degrees, clockwise positive" },
+                          "move": { "type": "number", "description": "Squares forward; stops at the board edge" }
+                        }
+                      }
+                    },
+                    "cells": { "type": "array", "items": { "type": "string" }, "description": "tile_overlay: token ids of the card face, row-major" }
                   }
                 }
               }
@@ -207,7 +265,70 @@
     },
     "spawnPoints": {
       "type": "array",
-      "items": { "type": "object" }
+      "items": {
+        "type": "object",
+        "properties": { "facing": { "enum": ["N", "E", "S", "W"], "description": "simultaneous_program: initial heading" } }
+      }
+    },
+    "play": {
+      "type": "object",
+      "description": "Gameplay of an engine game (meta.engine). The shape depends on the engine; see board-game/CLAUDE.md.",
+      "properties": {
+        "deck": { "type": "string", "description": "push_your_luck, tile_overlay: id of the draw deck" },
+        "kinds": {
+          "type": "object",
+          "description": "push_your_luck: card kind -> role",
+          "additionalProperties": { "type": "object", "required": ["role"], "properties": { "role": { "enum": ["loot", "hazard", "keep"] } } }
+        },
+        "bust": {
+          "type": "object",
+          "description": "push_your_luck: when hazards end your turn",
+          "properties": { "threshold": { "type": "number", "minimum": 2 }, "loseTurnLoot": { "type": "boolean" } }
+        },
+        "tools": {
+          "type": "object",
+          "description": "push_your_luck: kept cards a player may spend",
+          "additionalProperties": { "type": "object", "properties": { "when": { "enum": ["bust"] }, "effect": { "enum": ["shoo"] } } }
+        },
+        "bank": { "type": "object", "properties": { "minFlips": { "type": "number", "default": 1 } } },
+        "program": {
+          "type": "object",
+          "description": "simultaneous_program: secret move cards per round",
+          "properties": { "deck": { "type": "string" }, "slots": { "type": "number" } }
+        },
+        "collision": {
+          "type": "object",
+          "properties": { "when": { "enum": ["same_cell"] }, "effect": { "enum": ["bounce_back"] }, "distance": { "type": "number", "default": 1 } }
+        },
+        "goal": {
+          "type": "object",
+          "properties": { "token": { "type": "string" }, "reward": { "type": "number" }, "initial": { "enum": ["random_corner"] }, "respawn": { "enum": ["random_corner"] } }
+        },
+        "card": {
+          "type": "object",
+          "description": "tile_overlay: card footprint in cells",
+          "properties": { "w": { "type": "number" }, "h": { "type": "number" } }
+        },
+        "hand": { "type": "object", "properties": { "initial": { "type": "number" }, "size": { "type": "number" } } },
+        "placement": {
+          "type": "object",
+          "properties": { "overlap": { "type": "object", "properties": { "min": { "type": "number" }, "max": { "type": "number" } } } }
+        },
+        "scoring": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["rule", "reward"],
+            "properties": {
+              "id": { "type": "string" },
+              "rule": { "enum": ["match_adjacent", "cover_icon"] },
+              "icon": { "type": "string", "description": "cover_icon: token id that pays when covered" },
+              "reward": { "type": "number" },
+              "maxPerPlacement": { "type": "number" }
+            }
+          }
+        }
+      }
     },
     "rules": {
       "type": "object",
@@ -215,8 +336,8 @@
       "properties": {
         "movement": {
           "type": "string",
-          "enum": ["dice_steps", "card_draw", "step_dice", "step_cards", "fixed_steps", "double_sided_draft"],
-          "description": "Means of movement: 'dice_steps' (roll dice), 'step_dice' (roll 1-4 step dice), 'step_cards' (draw movement/dial cards), 'card_draw', 'fixed_steps', or 'double_sided_draft'"
+          "enum": ["dice_steps", "card_draw", "step_dice", "step_cards", "fixed_steps", "double_sided_draft", "none"],
+          "description": "Means of movement ('none' for engine games, which define their own turn flow in 'play'): 'dice_steps' (roll dice), 'step_dice' (roll 1-4 step dice), 'step_cards' (draw movement/dial cards), 'card_draw', 'fixed_steps', or 'double_sided_draft'"
         },
         "fixedSteps": { "type": "number", "default": 2 },
         "wallJumping": { "type": "boolean", "default": false, "description": "Whether pawns can jump over 1-tile walls/mountains during pathfinding" },

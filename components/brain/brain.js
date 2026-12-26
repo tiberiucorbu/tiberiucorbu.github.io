@@ -89,10 +89,10 @@ export async function loadModel(modelId, options = {}) {
   if (modelId === 'chrome-ai' || preset?.builtin) {
     _activeModelId = modelId;
     const avail = await checkChromeAIAvailability();
-    if (avail === 'no' || avail === 'unavailable') {
-      throw new Error('Chrome Built-in AI (Gemini Nano) is unavailable on this device.');
+    if (avail === 'unavailable') {
+      throw new Error('Chrome Built-in AI (Gemini Nano) is unavailable on this device. ' + _CHROME_AI_HELP);
     }
-    if (avail === 'after-download' || avail === 'downloadable') {
+    if (avail === 'downloadable' || avail === 'downloading') {
       _status('Downloading / initializing Gemini Nano in Chrome...');
       await downloadModel('chrome-ai');
       return;
@@ -254,26 +254,57 @@ async function _brainRemote(textOrImage, modelId, options) {
   }
 }
 
+// Chrome's Prompt API: the global `LanguageModel` (Chrome 148+ on the web, 138+ in extensions).
+// The old `window.ai.languageModel` surface is kept only as a fallback for very old builds.
+// Docs: https://developer.chrome.com/docs/ai/prompt-api
 function _getChromeLanguageModel() {
-  if (typeof window !== 'undefined') {
-    if (window.ai?.languageModel) return window.ai.languageModel;
-    if (window.LanguageModel) return window.LanguageModel;
-  }
-  if (typeof ai !== 'undefined' && ai.languageModel) return ai.languageModel;
   if (typeof LanguageModel !== 'undefined') return LanguageModel;
+  if (typeof window !== 'undefined' && window.ai?.languageModel) return window.ai.languageModel;
   return null;
 }
 
-export async function checkChromeAIAvailability() {
+const _IN_EXTENSION = typeof chrome !== 'undefined' && !!chrome.runtime?.id;
+
+/**
+ * Options for availability()/create()/prompt(). The docs insist availability() gets the same
+ * expected input/output as the session you will create, so build them in one place.
+ * Languages the API accepts: en, ja, es, de, fr.
+ */
+function _chromeModelOptions(options = {}, {image = false} = {}) {
+  const languages = options.languages || ['en'];
+  const o = {
+    expectedInputs: [{type: 'text', languages}, ...(image ? [{type: 'image'}] : [])],
+    expectedOutputs: [{type: 'text', languages}],
+  };
+  return o;
+}
+
+function _chromeSessionOptions(options = {}, flags = {}) {
+  const o = _chromeModelOptions(options, flags);
+  if (options.systemPrompt) o.initialPrompts = [{role: 'system', content: options.systemPrompt}];
+  // temperature/topK are extension-only (and must come as a pair); web pages use samplingMode.
+  if (_IN_EXTENSION && options.temperature !== undefined && options.topK !== undefined) {
+    o.temperature = options.temperature;
+    o.topK = options.topK;
+  }
+  if (options.samplingMode) o.samplingMode = options.samplingMode;
+  return o;
+}
+
+const _AVAILABILITY = {readily: 'available', 'after-download': 'downloadable', no: 'unavailable'};
+
+/** -> 'available' | 'downloadable' | 'downloading' | 'unavailable' (old values are mapped). */
+export async function checkChromeAIAvailability(options = {}) {
   const lm = _getChromeLanguageModel();
   if (!lm) return 'unavailable';
   try {
-    if (typeof lm.capabilities === 'function') {
-      const caps = await lm.capabilities();
-      return caps.available; // 'readily' | 'after-download' | 'no'
-    }
     if (typeof lm.availability === 'function') {
-      return await lm.availability();
+      const r = await lm.availability(_chromeModelOptions(options, {image: !!options.image}));
+      return _AVAILABILITY[r] ?? r;
+    }
+    if (typeof lm.capabilities === 'function') {       // pre-2025 builds
+      const caps = await lm.capabilities();
+      return _AVAILABILITY[caps.available] ?? caps.available;
     }
   } catch (e) {
     console.warn('[Brain] Failed to check Chrome AI availability:', e);
@@ -281,48 +312,91 @@ export async function checkChromeAIAvailability() {
   return 'unavailable';
 }
 
+/**
+ * Explains an 'unavailable' status. "No API at all" and "the API says this device can't run it"
+ * have different fixes, so tell them apart and report what each availability() call returned.
+ */
+export async function diagnoseChromeAI() {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const d = {
+    chrome: +(ua.match(/Chrome\/(\d+)/)?.[1] || 0) || null,
+    vendor: /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : (typeof navigator !== 'undefined' && navigator.brave) ? 'Brave' : 'Chrome',
+    mobile: /Android|iPhone|iPad/.test(ua),
+    secureContext: typeof isSecureContext !== 'undefined' ? isSecureContext : null,
+    hasApi: typeof LanguageModel !== 'undefined',
+    results: {},
+  };
+  if (d.hasApi) {
+    const variants = {
+      'no options': undefined,
+      'text/en': _chromeModelOptions({}),
+      'text+image/en': _chromeModelOptions({}, {image: true}),
+    };
+    for (const [name, opts] of Object.entries(variants)) {
+      try { d.results[name] = await LanguageModel.availability(opts); }
+      catch (e) { d.results[name] = `error ${e.name}: ${e.message}`; }
+    }
+  }
+  const vals = Object.values(d.results);
+  if (d.mobile) d.hint = 'Mobile browsers are not supported (desktop Chrome only).';
+  else if (!d.hasApi && d.secureContext === false) d.hint = 'The Prompt API needs a secure context: open the page via https:// or http://localhost.';
+  else if (!d.hasApi && d.chrome && d.chrome < 148) d.hint = `Chrome ${d.chrome} is too old: the Prompt API for web pages needs Chrome 148+. Update Chrome.`;
+  else if (!d.hasApi) d.hint = `LanguageModel is not defined in this ${d.vendor}${d.chrome ? ' ' + d.chrome : ''}. Use desktop Google Chrome 148+ (other Chromium browsers and managed/policy-restricted Chrome often lack it), and open it in a top-level tab, not an iframe or worker.`;
+  else if (vals.some(v => v === 'available' || v === 'downloadable' || v === 'downloading') && vals.includes('unavailable'))
+    d.hint = 'Chrome supports the model, but not with these input/output options. Details in the console (diagnoseChromeAI).';
+  else if (vals.every(v => v === 'unavailable'))
+    d.hint = 'Chrome itself reports this device cannot run the model. Usual causes: GPU with 4 GB VRAM or less (and under 16 GB RAM / 4 cores), under 22 GB free on the Chrome profile drive, a metered connection, or a policy disabling it. See chrome://on-device-internals.';
+  else if (vals.every(v => v === 'available' || v === 'downloadable' || v === 'downloading'))
+    d.hint = 'Chrome reports the model is usable here (status: ' + vals[0] + ').';
+  else d.hint = 'Unexpected availability result; see the console.';
+  return d;
+}
+
+const _CHROME_AI_HELP = 'Needs desktop Chrome 148+ (no flags on current builds), an Unmetered connection for the first download, ~22 GB free disk and a GPU with >4 GB VRAM. Check chrome://version and chrome://on-device-internals.';
+
 async function _brainChromeAI(textOrImage, options = {}) {
   _status('Checking Chrome Built-in AI...');
   const lm = _getChromeLanguageModel();
   if (!lm) {
-    throw new Error('Chrome Built-in AI (Gemini Nano) is not supported in this browser. Please use Chrome 128+ and enable chrome://flags/#prompt-api-for-gemini-nano');
+    throw new Error('Chrome Built-in AI (Gemini Nano) is not available in this browser. ' + _CHROME_AI_HELP);
   }
 
-  const availability = await checkChromeAIAvailability();
-  if (availability === 'no' || availability === 'unavailable') {
-    throw new Error('Chrome Built-in AI is unavailable on this device (check chrome://flags/#prompt-api-for-gemini-nano and chrome://components for Optimization Guide On Device Model).');
+  const isImage = textOrImage instanceof Blob;
+  const availability = await checkChromeAIAvailability({...options, image: isImage});
+  if (availability === 'unavailable') {
+    throw new Error('Chrome Built-in AI is unavailable on this device. ' + _CHROME_AI_HELP);
   }
 
   _status('Thinking with Gemini Nano...');
-  const sessionOptions = {};
-  if (options.systemPrompt) sessionOptions.systemPrompt = options.systemPrompt;
-  if (options.temperature !== undefined) sessionOptions.temperature = options.temperature;
-  if (options.topK !== undefined) sessionOptions.topK = options.topK;
-
+  const sessionOptions = _chromeSessionOptions(options, {image: isImage});
   sessionOptions.monitor = (m) => {
     m.addEventListener('downloadprogress', (e) => {
-      const pct = e.total ? Math.round((e.loaded / e.total) * 100) : 0;
+      // e.loaded is a 0..1 fraction in the current API (older builds sent bytes + total)
+      const pct = e.total ? Math.round((e.loaded / e.total) * 100) : Math.round(e.loaded * 100);
       _status(`Downloading Gemini Nano: ${pct}%`, pct);
     });
   };
 
   const session = await lm.create(sessionOptions);
   try {
-    let promptText = typeof textOrImage === 'string' ? textOrImage : '';
-    if (Array.isArray(textOrImage)) {
-      promptText = textOrImage.map(m => `${m.role === 'user' ? 'User' : m.role === 'assistant' ? 'Assistant' : 'System'}: ${m.content}`).join('\n');
-    }
-    if (textOrImage instanceof Blob) {
+    if (isImage) {
       try {
-        const result = await session.prompt([
-          { type: 'text', text: options.prompt || 'Analyze this document.' },
-          { type: 'image', image: textOrImage }
-        ]);
+        const result = await session.prompt([{
+          role: 'user',
+          content: [
+            {type: 'text', value: options.prompt || 'Analyze this document.'},
+            {type: 'image', value: textOrImage}
+          ]
+        }]);
         _status('Ready');
         return result;
       } catch (imgErr) {
-        throw new Error('Multimodal image input not supported by this Chrome version: ' + imgErr.message);
+        throw new Error('Image input failed in this Chrome version: ' + imgErr.message);
       }
+    }
+    let promptText = typeof textOrImage === 'string' ? textOrImage : '';
+    if (Array.isArray(textOrImage)) {
+      promptText = textOrImage.map(m => `${m.role === 'user' ? 'User' : m.role === 'assistant' ? 'Assistant' : 'System'}: ${m.content}`).join('\n');
     }
     const result = await session.prompt(promptText);
     _status('Ready');
@@ -336,13 +410,15 @@ export async function downloadModel(modelId, options = {}) {
   if (modelId === 'chrome-ai') {
     const lm = _getChromeLanguageModel();
     if (!lm) {
-      throw new Error('Chrome Built-in AI is not supported in this browser. Please enable chrome://flags/#prompt-api-for-gemini-nano');
+      throw new Error('Chrome Built-in AI is not available in this browser. ' + _CHROME_AI_HELP);
     }
     _status('Preparing Gemini Nano...', 0);
+    // create() must run from a user gesture to start the download (the callers are button clicks)
     const session = await lm.create({
+      ..._chromeModelOptions(options),
       monitor(m) {
         m.addEventListener('downloadprogress', (e) => {
-          const pct = e.total ? Math.round((e.loaded / e.total) * 100) : 0;
+          const pct = e.total ? Math.round((e.loaded / e.total) * 100) : Math.round(e.loaded * 100);
           _status(`Downloading Gemini Nano: ${pct}%`, pct);
         });
       }
@@ -366,7 +442,7 @@ export async function hasLocalModel(modelId) {
   if (preset?.remote) return true;
   if (modelId === 'chrome-ai' || preset?.builtin) {
     const avail = await checkChromeAIAvailability();
-    return avail === 'readily' || avail === 'available';
+    return avail === 'available';
   }
 
   // 1. Check if model is served via local HTTP server (/models/...)

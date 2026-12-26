@@ -4,7 +4,8 @@ import {
   MODEL_PRESETS, downloadModel, hasLocalModel, resetBrain,
   getSavedModelId, saveSelectedModelId, onBrainStatus,
   getGpuPreference, saveGpuPreference, clearBrainCache, pickRootDirectory,
-  checkChromeAIAvailability
+  checkChromeAIAvailability,
+  diagnoseChromeAI
 } from './brain.js';
 
 export class BrainSelector extends LitElement {
@@ -25,6 +26,7 @@ export class BrainSelector extends LitElement {
     _useGpu: {state: true},
     _gpuMemory: {state: true},
     _chromeAiStatus: {state: true},
+    _chromeAiDiag: {state: true},
     disabled: {type: Boolean},
     compact: {type: Boolean},
   };
@@ -159,6 +161,12 @@ export class BrainSelector extends LitElement {
       this._chromeAiStatus = await checkChromeAIAvailability();
       this._hasLocal = this._chromeAiStatus === 'readily' || this._chromeAiStatus === 'available';
       this._status = `Gemini Nano status: ${this._chromeAiStatus}`;
+      this._chromeAiDiag = null;
+      if (this._chromeAiStatus === 'unavailable') {
+        this._chromeAiDiag = await diagnoseChromeAI();
+        console.info('[Brain] Chrome AI diagnosis', this._chromeAiDiag);
+        this._status = `Gemini Nano unavailable: ${this._chromeAiDiag.hint}`;
+      }
       this._emitChange();
     } finally {
       this._busy = false;
@@ -305,7 +313,7 @@ export class BrainSelector extends LitElement {
             <tc-button variant="secondary" @click=${this._download} ?disabled=${locked}>⬇ Trigger Download (~1.5GB)</tc-button>
             <span style="color:#2196F3; font-size:11px">Status: ${this._chromeAiStatus}</span>
           ` : html`
-            <span style="color:#ff9800; font-size:11px" title="Requires Chrome 128+ with Prompt API enabled">⚠️ ${this._chromeAiStatus || 'Needs Chrome with Prompt API'}</span>
+            <span style="color:#ff9800; font-size:11px" title="Requires desktop Chrome 148+ (Prompt API)">⚠️ ${this._chromeAiStatus || 'Needs Chrome with Prompt API'}</span>
             <tc-button variant="secondary" @click=${this._checkChrome} ?disabled=${locked}>🔄 Check</tc-button>
           `}
         ` : !isRemote ? html`
@@ -345,12 +353,13 @@ export class BrainSelector extends LitElement {
           </div>
         ` : ''}
 
-        ${isBuiltin && this._chromeAiStatus !== 'readily' && !this._hasLocal ? html`
+        ${isBuiltin && this._chromeAiStatus !== 'available' && !this._hasLocal ? html`
           <div style="width: 100%; font-size: 11px; color: #ffb74d; margin-top: 4px;">
-            ℹ️ <b>Chrome Built-in AI Requirements:</b> Desktop Chrome (v128+) with flags enabled:
-            <code>chrome://flags/#prompt-api-for-gemini-nano</code> (Enabled) and
-            <code>chrome://flags/#optimization-guide-on-device-model</code> (Enabled BypassPrefRequirement).
-            <i>Note: Mobile / Android Chrome is not supported yet by Google.</i>
+            ℹ️ <b>Chrome Built-in AI Requirements:</b> desktop Chrome <b>148+</b> (Windows 10/11, macOS 13+, Linux).
+            No <code>chrome://flags</code> are needed on current builds, so check <code>chrome://version</code> first.
+            The first use downloads the model (needs ~22&nbsp;GB free, a GPU with &gt;4&nbsp;GB VRAM or 16&nbsp;GB RAM + 4 cores, unmetered connection);
+            progress is shown at <code>chrome://on-device-internals</code>.
+            Status: <code>${this._chromeAiStatus}</code>${this._chromeAiDiag ? html` (${this._chromeAiDiag.vendor} ${this._chromeAiDiag.chrome ?? '?'}, API ${this._chromeAiDiag.hasApi ? 'present' : 'missing'}${Object.entries(this._chromeAiDiag.results).map(([k, v]) => `, ${k}: ${v}`).join('')})` : ''}. <i>Android / iOS Chrome is not supported.</i>
           </div>
         ` : ''}
       </div>
