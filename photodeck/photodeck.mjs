@@ -42,6 +42,10 @@ export class TcPhotoDeck extends LitElement {
     modal: { type: String },           // '' | 'add-root' | 'connect' | 'export'
     exportTargetIds: { type: Array },
     toastMsg: { type: String },
+    healthReport: { type: Object },
+    healthDismissed: { type: Boolean },
+    healthExpanded: { type: Boolean },
+    previewError: { type: String },
     // Virtual grid window
     _vStartRow: { type: Number, state: true },
     _vEndRow: { type: Number, state: true },
@@ -743,6 +747,45 @@ export class TcPhotoDeck extends LitElement {
       z-index: 300;
     }
 
+    .health-banner {
+      background: rgba(255, 84, 112, 0.14);
+      border-bottom: 1px solid rgba(255, 84, 112, 0.45);
+      color: var(--pd-text-strong);
+      padding: 8px 14px;
+      font-size: 12.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .health-banner-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .health-samples {
+      font-family: monospace;
+      font-size: 11px;
+      color: var(--pd-muted);
+      max-height: 110px;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.25);
+    }
+
+    .unreadable-card {
+      padding: 28px 32px;
+      border-radius: 14px;
+      background: var(--pd-surface);
+      border: 1px solid var(--pd-border);
+      text-align: center;
+      max-width: 420px;
+    }
+    .unreadable-card h3 { margin: 0 0 6px; color: var(--pd-text-strong); font-size: 16px; }
+    .unreadable-card p { margin: 0 0 14px; color: var(--pd-muted); font-size: 12.5px; word-break: break-word; }
+
     @media (max-width: 820px) {
       .sidebar { position: absolute; left: 0; top: 0; bottom: 0; z-index: 40; box-shadow: 8px 0 32px rgba(0,0,0,0.5); }
       .editor { flex-direction: column; }
@@ -793,6 +836,10 @@ export class TcPhotoDeck extends LitElement {
     this.modal = '';
     this.exportTargetIds = [];
     this.toastMsg = '';
+    this.healthReport = null;
+    this.healthDismissed = false;
+    this.healthExpanded = false;
+    this.previewError = '';
 
     this._vStartRow = 0;
     this._vEndRow = 20;
@@ -849,6 +896,10 @@ export class TcPhotoDeck extends LitElement {
       else this.statusText = 'Reconnecting…';
     });
     this.backend.on('Library.changed', () => this.refreshAll());
+    this.backend.on('Library.health', (report) => {
+      this.healthReport = report;
+      if (report?.possible_bug) this.healthDismissed = false;
+    });
     this.backend.on('Photo.updated', (summary) => this._onPhotoUpdated(summary));
 
     await this.refreshAll();
@@ -871,13 +922,15 @@ export class TcPhotoDeck extends LitElement {
   async refreshAll() {
     if (!this.backend) return;
     try {
-      const [st, folders] = await Promise.all([
+      const [st, folders, health] = await Promise.all([
         this.backend.call('Library.getStatus'),
         this.backend.call('Library.listFolders'),
+        this.backend.call('Library.getHealth').catch(() => null),
       ]);
       this.backendLabel = this.backend.label;
       this.roots = st.roots || [];
       this.folders = folders;
+      if (health) this.healthReport = health;
       this.statusText = `${st.photos_found} items · ${st.folders_found} folders (${st.elapsed_ms}ms)`;
       if (this.duplicatesMode) await this._loadDuplicates();
       else await this.refreshPhotos();
@@ -1066,22 +1119,28 @@ export class TcPhotoDeck extends LitElement {
   async _refreshEditorMedia() {
     const p = this.currentPhoto;
     if (!p || !this.backend || p.kind === 'video') return;
-    if (this.compareMode === 'aa') {
-      this.compareLeftLabel = 'ORIGINAL';
-      this.compareRightLabel = 'EDITED';
-      this.compareLeftUrl = await this.backend.getPreviewUrl(p, true);
-      this.compareRightUrl = await this.backend.getPreviewUrl(p, false);
-    } else if (this.compareMode === 'ab') {
-      const pid = this._pickComparePartnerId();
-      const partner = this.photoById.get(pid) || p;
-      this.compareLeftLabel = `A · ${p.filename}`;
-      this.compareRightLabel = `B · ${partner.filename}`;
-      this.compareLeftUrl = await this.backend.getPreviewUrl(p, false);
-      this.compareRightUrl = await this.backend.getPreviewUrl(partner, false);
-    } else {
-      this.previewUrl = await this.backend.getPreviewUrl(p, this.compareMode === 'original');
+    this.previewError = '';
+    try {
+      if (this.compareMode === 'aa') {
+        this.compareLeftLabel = 'ORIGINAL';
+        this.compareRightLabel = 'EDITED';
+        this.compareLeftUrl = await this.backend.getPreviewUrl(p, true);
+        this.compareRightUrl = await this.backend.getPreviewUrl(p, false);
+      } else if (this.compareMode === 'ab') {
+        const pid = this._pickComparePartnerId();
+        const partner = this.photoById.get(pid) || p;
+        this.compareLeftLabel = `A · ${p.filename}`;
+        this.compareRightLabel = `B · ${partner.filename}`;
+        this.compareLeftUrl = await this.backend.getPreviewUrl(p, false);
+        this.compareRightUrl = await this.backend.getPreviewUrl(partner, false);
+      } else {
+        this.previewUrl = await this.backend.getPreviewUrl(p, this.compareMode === 'original');
+      }
+      this._drawHistogram(p);
+    } catch (err) {
+      this.previewUrl = '';
+      this.previewError = err?.message || 'Cannot read file';
     }
-    this._drawHistogram(p);
   }
 
   _pickComparePartnerId() {
@@ -1508,9 +1567,21 @@ export class TcPhotoDeck extends LitElement {
                 <div class="compare-cell"><span class="compare-tag">${this.compareLeftLabel}</span><img src=${this.compareLeftUrl} alt="" /></div>
                 <div class="compare-cell"><span class="compare-tag">${this.compareRightLabel}</span><img src=${this.compareRightUrl} alt="" /></div>
               </div>
+            ` : this.previewError ? html`
+              <div class="unreadable-card">
+                <h3>Cannot read file</h3>
+                <p>${p.filename} — ${this.previewError}</p>
+                <div class="row" style="justify-content:center">
+                  <button class="btn btn-sm" @click=${() => this._navigate(-1)}>◀ Previous</button>
+                  <button class="btn btn-sm btn-primary" @click=${() => this._navigate(1)}>Next ▶</button>
+                </div>
+              </div>
             ` : html`
               <div class="img-frame">
-                <img src=${this.previewUrl} alt=${p.filename} draggable="false" />
+                <img src=${this.previewUrl} alt=${p.filename} draggable="false"
+                     @error=${() => {
+                       if (this.previewUrl) this.previewError = 'File appears corrupted or unsupported.';
+                     }} />
                 ${this.cropMode ? html`
                   <div class="crop-veil" @pointerdown=${this._onCropDown} @pointermove=${this._onCropMove} @pointerup=${this._onCropUp}>
                     <div class="crop-rect" style="left:${this.cropRect.left * 100}%;top:${this.cropRect.top * 100}%;width:${(this.cropRect.right - this.cropRect.left) * 100}%;height:${(this.cropRect.bottom - this.cropRect.top) * 100}%"></div>
@@ -1815,11 +1886,35 @@ export class TcPhotoDeck extends LitElement {
     return '';
   }
 
+  _renderHealthBanner() {
+    const h = this.healthReport;
+    if (!h || !h.possible_bug || this.healthDismissed) return '';
+    return html`
+      <div class="health-banner" role="alert">
+        <div class="health-banner-row">
+          <span><strong>⚠ Possible decoder/storage issue:</strong> ${h.summary}</span>
+          <div class="row">
+            <button class="btn btn-sm" @click=${() => (this.healthExpanded = !this.healthExpanded)}>
+              ${this.healthExpanded ? 'Hide details' : `Details (${h.samples?.length || 0})`}
+            </button>
+            <button class="btn btn-sm btn-ghost" @click=${() => (this.healthDismissed = true)}>✕</button>
+          </div>
+        </div>
+        ${this.healthExpanded && h.samples?.length ? html`
+          <div class="health-samples">
+            ${h.samples.map((s) => html`<div>${s.filename}: ${s.error}</div>`)}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
   render() {
     return html`
       <div style="display:flex;flex-direction:column;width:100%;height:100%"
            @dragover=${this._onDragOver} @dragleave=${this._onDragLeave} @drop=${this._onDrop}>
         ${this._renderTopbar()}
+        ${this._renderHealthBanner()}
         ${this.mode === 'library' ? this._renderLibrary() : this._renderEditor()}
         ${this._renderModal()}
         ${this.dragOver ? html`<div class="drop-veil">Drop photos or videos to open client-side</div>` : ''}
