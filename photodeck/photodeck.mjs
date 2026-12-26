@@ -1,0 +1,1861 @@
+import { LitElement, html, css } from 'lit';
+import { createDefaultBackend, DaemonBackend, WebLocalBackend } from './transport.mjs';
+
+export class TcPhotoDeck extends LitElement {
+  static properties = {
+    mode: { type: String },            // 'library' | 'editor'
+    backendMode: { type: String },     // 'daemon' | 'web'
+    backendLabel: { type: String },
+    statusText: { type: String },
+    roots: { type: Array },
+    folders: { type: Array },
+    photos: { type: Array },
+    activeFolderId: { type: String },
+    query: { type: String },
+    starredOnly: { type: Boolean },
+    editedOnly: { type: Boolean },
+    videosOnly: { type: Boolean },
+    rawOnly: { type: Boolean },
+    duplicatesMode: { type: Boolean },
+    duplicates: { type: Array },
+    selectedId: { type: String },
+    heldIds: { type: Object },         // Set<string> (replace ref on change)
+    thumbSize: { type: Number },
+    dragOver: { type: Boolean },
+    sidebarOpen: { type: Boolean },
+    // Editor state
+    currentPhoto: { type: Object },
+    currentExif: { type: Object },
+    currentOps: { type: Array },
+    activeTab: { type: String },       // 'basic' | 'tuning' | 'effects'
+    compareMode: { type: String },     // 'none' | 'original' | 'aa' | 'ab'
+    zoom1to1: { type: Boolean },
+    cropMode: { type: Boolean },
+    cropRatio: { type: Number },
+    cropRect: { type: Object },
+    previewUrl: { type: String },
+    compareLeftUrl: { type: String },
+    compareRightUrl: { type: String },
+    compareLeftLabel: { type: String },
+    compareRightLabel: { type: String },
+    // Modals
+    modal: { type: String },           // '' | 'add-root' | 'connect' | 'export'
+    exportTargetIds: { type: Array },
+    toastMsg: { type: String },
+    // Virtual grid window
+    _vStartRow: { type: Number, state: true },
+    _vEndRow: { type: Number, state: true },
+    _vCols: { type: Number, state: true },
+    _vCardW: { type: Number, state: true },
+    _vCardH: { type: Number, state: true },
+    _vTotalH: { type: Number, state: true },
+  };
+
+  static styles = css`
+    :host {
+      --pd-bg: var(--tc-bg, #0d1016);
+      --pd-surface: var(--tc-bg-surface, #141923);
+      --pd-elevated: var(--tc-bg-elevated, #1c2331);
+      --pd-glass: rgba(20, 25, 35, 0.82);
+      --pd-text: var(--tc-text, #e6edf3);
+      --pd-text-strong: var(--tc-text-strong, #ffffff);
+      --pd-muted: var(--tc-text-muted, #8b949e);
+      --pd-border: var(--tc-border, #252e3f);
+      --pd-accent: #00c9a7;
+      --pd-accent-dim: rgba(0, 201, 167, 0.16);
+      --pd-star: #f5b942;
+      --pd-danger: var(--tc-danger, #ff5470);
+      --pd-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      background: var(--pd-bg);
+      color: var(--pd-text);
+      font-family: var(--tc-font-body, 'Inter', system-ui, -apple-system, sans-serif);
+      font-size: 13px;
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    :host([data-light]) {
+      --pd-glass: rgba(255, 255, 255, 0.88);
+    }
+
+    * { box-sizing: border-box; }
+
+    /* Top Bar */
+    .topbar {
+      height: 54px;
+      padding: 0 14px;
+      background: var(--pd-surface);
+      border-bottom: 1px solid var(--pd-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 700;
+      font-size: 14.5px;
+      letter-spacing: -0.01em;
+      color: var(--pd-text-strong);
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #00c9a7, #0088ff);
+      display: grid;
+      place-items: center;
+      color: #071318;
+      font-size: 13px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .mode-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--pd-accent-dim);
+      color: var(--pd-accent);
+      border: 1px solid rgba(0, 201, 167, 0.35);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .mode-pill:hover { background: rgba(0, 201, 167, 0.25); }
+
+    .status-pill {
+      font-size: 11.5px;
+      color: var(--pd-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .search-box input {
+      width: clamp(140px, 18vw, 260px);
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--pd-border);
+      background: var(--pd-elevated);
+      color: var(--pd-text);
+      font-size: 12.5px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .search-box input:focus { border-color: var(--pd-accent); }
+
+    /* Buttons */
+    .btn {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 8px;
+      border: 1px solid var(--pd-border);
+      background: var(--pd-elevated);
+      color: var(--pd-text);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.08); border-color: #3a465c; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--pd-accent);
+      border-color: var(--pd-accent);
+      color: #061513;
+      font-weight: 600;
+    }
+    .btn-primary:hover { background: #00ddb8; border-color: #00ddb8; }
+    .btn-ghost { background: transparent; border-color: transparent; }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.07); }
+    .btn.active {
+      background: var(--pd-accent-dim);
+      border-color: var(--pd-accent);
+      color: var(--pd-accent);
+      font-weight: 600;
+    }
+    .btn-sm { height: 26px; padding: 0 8px; font-size: 11.5px; border-radius: 6px; }
+    .btn-danger { color: var(--pd-danger); border-color: rgba(255, 84, 112, 0.35); }
+    .btn-danger:hover { background: rgba(255, 84, 112, 0.14); }
+
+    .density-slider {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--pd-muted);
+      font-size: 11.5px;
+    }
+    input[type="range"] {
+      accent-color: var(--pd-accent);
+      cursor: pointer;
+    }
+
+    /* Main Library Layout */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      position: relative;
+    }
+
+    .sidebar {
+      width: 236px;
+      background: var(--pd-surface);
+      border-right: 1px solid var(--pd-border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      min-height: 0;
+    }
+    .sidebar.collapsed { display: none; }
+
+    .side-group { padding: 12px 10px 4px; }
+    .side-group.scroll { flex: 1; overflow-y: auto; }
+    .side-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--pd-muted);
+      padding: 0 8px 6px;
+    }
+
+    .folder-btn {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--pd-text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 12.5px;
+      text-align: left;
+      margin-bottom: 2px;
+      transition: background 0.12s;
+    }
+    .folder-btn:hover { background: rgba(255, 255, 255, 0.06); }
+    .folder-btn.active {
+      background: var(--pd-accent-dim);
+      color: var(--pd-accent);
+      font-weight: 600;
+    }
+    .folder-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 8px; }
+    .folder-cnt { font-size: 11px; color: var(--pd-muted); flex-shrink: 0; }
+    .folder-btn.active .folder-cnt { color: var(--pd-accent); }
+
+    .side-footer {
+      padding: 10px 12px;
+      border-top: 1px solid var(--pd-border);
+      font-size: 11px;
+      color: var(--pd-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Virtualized Photo Grid */
+    .grid-wrap {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      position: relative;
+      min-width: 0;
+    }
+
+    .vgrid-spacer { position: relative; width: 100%; }
+
+    .tile {
+      position: absolute;
+      border-radius: var(--pd-radius);
+      overflow: hidden;
+      background: var(--pd-surface);
+      cursor: pointer;
+      outline: 2px solid transparent;
+      outline-offset: -2px;
+      transition: outline-color 0.12s, transform 0.15s;
+    }
+    .tile:hover img { transform: scale(1.03); }
+    .tile.selected { outline-color: var(--pd-accent); }
+    .tile.held { outline-color: #38bdf8; }
+
+    .tile img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.22s ease;
+    }
+
+    .tile-top {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      right: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+    }
+
+    .tile-hold {
+      pointer-events: auto;
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(10, 14, 20, 0.62);
+      backdrop-filter: blur(6px);
+      color: #fff;
+      font-size: 13px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.14s, background 0.14s;
+    }
+    .tile:hover .tile-hold, .tile.held .tile-hold { opacity: 1; }
+    .tile.held .tile-hold { background: #00c9a7; border-color: #00c9a7; color: #051613; font-weight: 700; }
+
+    .badges { display: flex; gap: 4px; }
+    .chip-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(10, 14, 20, 0.72);
+      backdrop-filter: blur(6px);
+      color: #fff;
+    }
+    .chip-badge.star { color: var(--pd-star); }
+    .chip-badge.edit { color: var(--pd-accent); }
+    .chip-badge.raw { background: rgba(142, 68, 173, 0.85); }
+    .chip-badge.video { background: rgba(231, 76, 60, 0.85); }
+
+    .tile-foot {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      padding: 18px 9px 7px;
+      background: linear-gradient(transparent, rgba(0, 0, 0, 0.78));
+      color: #f0f4f8;
+      font-size: 11.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      opacity: 0;
+      transition: opacity 0.15s;
+      pointer-events: none;
+    }
+    .tile:hover .tile-foot, .tile.selected .tile-foot { opacity: 1; }
+
+    /* Empty / Dropzone Hero */
+    .hero {
+      max-width: 520px;
+      margin: 72px auto;
+      padding: 36px 28px;
+      border-radius: 18px;
+      background: var(--pd-surface);
+      border: 1.5px dashed var(--pd-border);
+      text-align: center;
+    }
+    .hero h2 { margin: 0 0 8px; font-size: 20px; color: var(--pd-text-strong); }
+    .hero p { margin: 0 0 20px; color: var(--pd-muted); line-height: 1.55; font-size: 13.5px; }
+    .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .hero-note { margin-top: 16px; font-size: 11.5px; color: var(--pd-muted); }
+
+    .drop-veil {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 201, 167, 0.14);
+      border: 3px dashed var(--pd-accent);
+      backdrop-filter: blur(4px);
+      display: grid;
+      place-items: center;
+      z-index: 200;
+      pointer-events: none;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--pd-accent);
+    }
+
+    /* Floating Glass Photo Tray */
+    .tray-dock {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: calc(100% - 32px);
+      background: var(--pd-glass);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--pd-border);
+      border-radius: 14px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+      z-index: 30;
+    }
+    .tray-strip {
+      display: flex;
+      gap: 5px;
+      max-width: 280px;
+      overflow-x: auto;
+    }
+    .tray-mini {
+      width: 38px;
+      height: 38px;
+      border-radius: 6px;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+    }
+    .tray-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* Duplicates View */
+    .dupes { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; margin: 0 auto; }
+    .dupe-card {
+      background: var(--pd-surface);
+      border: 1px solid var(--pd-border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .dupe-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--pd-muted); margin-bottom: 10px; }
+    .dupe-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+    .dupe-tile {
+      width: 176px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--pd-border);
+      background: var(--pd-elevated);
+      cursor: pointer;
+    }
+    .dupe-tile img { width: 100%; height: 112px; object-fit: cover; display: block; }
+    .dupe-path { padding: 6px 8px; font-size: 11px; color: var(--pd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Modern Studio 1-Up Editor */
+    .editor {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      background: #090b0f;
+    }
+
+    .stage-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      position: relative;
+    }
+
+    .stage-hud {
+      height: 48px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(13, 16, 22, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--pd-border);
+      flex-shrink: 0;
+    }
+
+    .filename {
+      font-weight: 600;
+      color: var(--pd-text-strong);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 240px;
+    }
+
+    .canvas-area {
+      flex: 1;
+      position: relative;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .img-frame { position: relative; display: inline-flex; line-height: 0; }
+    .img-frame img {
+      max-width: calc(100vw - 360px);
+      max-height: calc(100vh - 175px);
+      object-fit: contain;
+      border-radius: 4px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65);
+    }
+    .canvas-area.zoom1 img { max-width: none; max-height: none; }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      width: 100%;
+      height: 100%;
+    }
+    .compare-cell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #10141c;
+      border-radius: 10px;
+      overflow: hidden;
+      padding: 8px;
+    }
+    .compare-cell img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .compare-tag {
+      position: absolute;
+      top: 10px; left: 10px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.72);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .orig-pill {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.78);
+      color: var(--pd-star);
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      pointer-events: none;
+    }
+
+    .crop-veil {
+      position: absolute;
+      inset: 0;
+      cursor: crosshair;
+      background: rgba(0, 0, 0, 0.35);
+    }
+    .crop-rect {
+      position: absolute;
+      border: 2px solid var(--pd-accent);
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+      pointer-events: none;
+    }
+
+    video.stage-video {
+      max-width: calc(100vw - 360px);
+      max-height: calc(100vh - 180px);
+      border-radius: 8px;
+      background: #000;
+    }
+
+    .caption-dock {
+      padding: 8px 16px 12px;
+      display: flex;
+      justify-content: center;
+    }
+    .caption-dock input {
+      width: min(560px, 100%);
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid var(--pd-border);
+      background: rgba(20, 25, 35, 0.85);
+      color: var(--pd-text);
+      text-align: center;
+      padding: 0 14px;
+      font-size: 12.5px;
+      outline: none;
+    }
+    .caption-dock input:focus { border-color: var(--pd-accent); }
+
+    /* Right Studio Inspector */
+    .inspector {
+      width: 304px;
+      background: var(--pd-surface);
+      border-left: 1px solid var(--pd-border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+
+    .seg-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 10px 12px 6px;
+    }
+    .seg-tab {
+      height: 30px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--pd-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .seg-tab.active {
+      background: var(--pd-elevated);
+      color: var(--pd-accent);
+      box-shadow: inset 0 0 0 1px rgba(0, 201, 167, 0.35);
+    }
+
+    .insp-sec {
+      padding: 12px;
+      border-bottom: 1px solid var(--pd-border);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .tool-grid .btn { height: 34px; }
+
+    .slider-row { display: flex; flex-direction: column; gap: 5px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--pd-muted); }
+    .slider-head strong { color: var(--pd-text); font-weight: 500; }
+
+    .subcard {
+      background: var(--pd-elevated);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .op-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--pd-accent-dim);
+      color: var(--pd-accent);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .op-chip button {
+      border: none; background: none; color: inherit; cursor: pointer; padding: 0; font-size: 13px; line-height: 1;
+    }
+
+    canvas.hist {
+      width: 100%;
+      height: 82px;
+      border-radius: 8px;
+      background: #0b0e14;
+      display: block;
+    }
+
+    .exif {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 4px 10px;
+      margin: 0;
+      font-size: 11.5px;
+    }
+    .exif dt { color: var(--pd-muted); }
+    .exif dd { margin: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(6px);
+      display: grid;
+      place-items: center;
+      z-index: 100;
+    }
+    .modal-card {
+      width: min(440px, 92vw);
+      background: var(--pd-surface);
+      border: 1px solid var(--pd-border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 20px 56px rgba(0, 0, 0, 0.55);
+    }
+    .modal-card h3 { margin: 0 0 8px; color: var(--pd-text-strong); font-size: 16px; }
+    .modal-card p { margin: 0 0 14px; color: var(--pd-muted); font-size: 12.5px; line-height: 1.5; }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 11px; }
+    .field label { font-size: 11.5px; color: var(--pd-muted); font-weight: 600; }
+    .field input[type="text"], .field select {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--pd-border);
+      background: var(--pd-elevated);
+      color: var(--pd-text);
+      font-size: 12.5px;
+    }
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+    .toast {
+      position: fixed;
+      top: 66px;
+      right: 16px;
+      background: var(--pd-elevated);
+      color: var(--pd-text-strong);
+      border: 1px solid var(--pd-accent);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      z-index: 300;
+    }
+
+    @media (max-width: 820px) {
+      .sidebar { position: absolute; left: 0; top: 0; bottom: 0; z-index: 40; box-shadow: 8px 0 32px rgba(0,0,0,0.5); }
+      .editor { flex-direction: column; }
+      .inspector { width: 100%; max-height: 44vh; border-left: none; border-top: 1px solid var(--pd-border); }
+      .img-frame img { max-width: calc(100vw - 24px); max-height: 46vh; }
+      .status-pill, .density-slider { display: none; }
+    }
+  `;
+
+  constructor() {
+    super();
+    this.mode = 'library';
+    this.backendMode = 'web';
+    this.backendLabel = 'Connecting…';
+    this.statusText = '';
+    this.roots = [];
+    this.folders = [];
+    this.photos = [];
+    this.activeFolderId = '';
+    this.query = '';
+    this.starredOnly = false;
+    this.editedOnly = false;
+    this.videosOnly = false;
+    this.rawOnly = false;
+    this.duplicatesMode = false;
+    this.duplicates = [];
+    this.selectedId = '';
+    this.heldIds = new Set();
+    this.thumbSize = 190;
+    this.dragOver = false;
+    this.sidebarOpen = window.innerWidth > 820;
+
+    this.currentPhoto = null;
+    this.currentExif = {};
+    this.currentOps = [];
+    this.activeTab = 'basic';
+    this.compareMode = 'none';
+    this.zoom1to1 = false;
+    this.cropMode = false;
+    this.cropRatio = 0;
+    this.cropRect = { left: 0.1, top: 0.1, right: 0.9, bottom: 0.9 };
+    this.previewUrl = '';
+    this.compareLeftUrl = '';
+    this.compareRightUrl = '';
+    this.compareLeftLabel = '';
+    this.compareRightLabel = '';
+
+    this.modal = '';
+    this.exportTargetIds = [];
+    this.toastMsg = '';
+
+    this._vStartRow = 0;
+    this._vEndRow = 20;
+    this._vCols = 4;
+    this._vCardW = 190;
+    this._vCardH = 152;
+    this._vTotalH = 0;
+
+    this.photoById = new Map();
+    this.thumbUrlCache = new Map();
+    this.undoStack = [];
+    this.redoStack = [];
+    this.clipboardOps = null;
+    this.comparePartnerId = null;
+    this.backend = null;
+    this._onKeyDown = this._handleKeyDown.bind(this);
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    window.addEventListener('keydown', this._onKeyDown);
+    this._syncThemeAttr();
+    this._onThemeChange = () => this._syncThemeAttr();
+    window.addEventListener('tc-theme-change', this._onThemeChange);
+    this._initBackend();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    window.removeEventListener('keydown', this._onKeyDown);
+    window.removeEventListener('tc-theme-change', this._onThemeChange);
+    this._resizeObs?.disconnect();
+    this.backend?.destroy();
+  }
+
+  _syncThemeAttr() {
+    if (document.documentElement.dataset.theme === 'light') this.setAttribute('data-light', '');
+    else this.removeAttribute('data-light');
+  }
+
+  async _initBackend(explicitServerUrl = null) {
+    this.backend?.destroy();
+    this.thumbUrlCache.clear();
+    this.backend = explicitServerUrl != null
+      ? (explicitServerUrl === 'web' ? new WebLocalBackend() : new DaemonBackend(explicitServerUrl))
+      : await createDefaultBackend();
+
+    this.backendMode = this.backend.mode;
+    this.backendLabel = this.backend.label;
+
+    this.backend.on('engine', () => { this.backendLabel = this.backend.label; });
+    this.backend.on('connection', (ok) => {
+      if (ok) this.refreshAll();
+      else this.statusText = 'Reconnecting…';
+    });
+    this.backend.on('Library.changed', () => this.refreshAll());
+    this.backend.on('Photo.updated', (summary) => this._onPhotoUpdated(summary));
+
+    await this.refreshAll();
+  }
+
+  firstUpdated() {
+    const grid = this.renderRoot.querySelector('.grid-wrap');
+    if (grid) {
+      this._resizeObs = new ResizeObserver(() => this._recomputeVirtualWindow());
+      this._resizeObs.observe(grid);
+    }
+  }
+
+  _notify(msg) {
+    this.toastMsg = msg;
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => { this.toastMsg = ''; }, 2600);
+  }
+
+  async refreshAll() {
+    if (!this.backend) return;
+    try {
+      const [st, folders] = await Promise.all([
+        this.backend.call('Library.getStatus'),
+        this.backend.call('Library.listFolders'),
+      ]);
+      this.backendLabel = this.backend.label;
+      this.roots = st.roots || [];
+      this.folders = folders;
+      this.statusText = `${st.photos_found} items · ${st.folders_found} folders (${st.elapsed_ms}ms)`;
+      if (this.duplicatesMode) await this._loadDuplicates();
+      else await this.refreshPhotos();
+    } catch (e) {
+      this.statusText = `Disconnected (${e.message})`;
+    }
+  }
+
+  async refreshPhotos() {
+    if (!this.backend) return;
+    const photos = await this.backend.call('Library.listPhotos', {
+      folder_id: this.activeFolderId || null,
+      query: this.query || null,
+      starred_only: this.starredOnly,
+      edited_only: this.editedOnly,
+      videos_only: this.videosOnly,
+      raw_only: this.rawOnly,
+    });
+    this.photos = photos;
+    for (const p of photos) this.photoById.set(p.id, p);
+    await this.updateComplete;
+    this._recomputeVirtualWindow();
+    this._ensureVisibleThumbs();
+  }
+
+  _onPhotoUpdated(summary) {
+    this.photoById.set(summary.id, summary);
+    this.thumbUrlCache.delete(summary.id);
+    const idx = this.photos.findIndex((p) => p.id === summary.id);
+    if (idx >= 0) {
+      const copy = [...this.photos];
+      copy[idx] = summary;
+      this.photos = copy;
+    }
+    if (this.currentPhoto?.id === summary.id) {
+      const changed = this.currentPhoto.edit_hash !== summary.edit_hash || this.currentPhoto.mtime !== summary.mtime;
+      this.currentPhoto = summary;
+      if (changed) this._refreshEditorMedia();
+    }
+    this._ensureVisibleThumbs();
+  }
+
+  // --- Virtual Grid Window Math ---
+
+  _recomputeVirtualWindow() {
+    const grid = this.renderRoot?.querySelector('.grid-wrap');
+    if (!grid || this.mode !== 'library' || this.duplicatesMode) return;
+    const gap = 10;
+    const availW = Math.max(200, grid.clientWidth - 32);
+    const cols = Math.max(1, Math.floor((availW + gap) / (this.thumbSize + gap)));
+    const cardW = Math.floor((availW - gap * (cols - 1)) / cols);
+    const cardH = Math.round(cardW * 0.78);
+    const stride = cardH + gap;
+    const totalRows = Math.ceil(this.photos.length / cols);
+    const totalH = Math.max(0, totalRows * stride - gap);
+
+    const scrollTop = grid.scrollTop;
+    const viewH = grid.clientHeight || 800;
+    const startRow = Math.max(0, Math.floor(scrollTop / stride) - 2);
+    const endRow = Math.min(totalRows, Math.ceil((scrollTop + viewH) / stride) + 2);
+
+    this._vCols = cols;
+    this._vCardW = cardW;
+    this._vCardH = cardH;
+    this._vTotalH = totalH;
+    this._vStartRow = startRow;
+    this._vEndRow = endRow;
+    this._ensureVisibleThumbs();
+  }
+
+  _ensureVisibleThumbs() {
+    if (!this.backend) return;
+    const startIdx = this._vStartRow * this._vCols;
+    const endIdx = Math.min(this.photos.length, this._vEndRow * this._vCols);
+    for (let i = startIdx; i < endIdx; i++) {
+      const p = this.photos[i];
+      const key = `${p.id}:${p.edit_hash}:${p.mtime}`;
+      if (this.thumbUrlCache.has(key)) continue;
+      this.thumbUrlCache.set(key, ''); // mark in-flight
+      this.backend.getThumbUrl(p).then((url) => {
+        this.thumbUrlCache.set(key, url);
+        this.requestUpdate();
+      }).catch(() => {});
+    }
+  }
+
+  _thumbFor(p) {
+    const key = `${p.id}:${p.edit_hash}:${p.mtime}`;
+    if (this.backendMode === 'daemon') {
+      return `${this.backend.baseUrl}/api/thumb/${p.id}?w=360&h=${encodeURIComponent(p.edit_hash)}&m=${p.mtime}`;
+    }
+    return this.thumbUrlCache.get(key) || '';
+  }
+
+  // --- Full-Web File & FSA Actions ---
+
+  async _openFsaFolder() {
+    if (this.backendMode !== 'web') {
+      await this._initBackend('web');
+    }
+    try {
+      await this.backend.openFsaDirectory();
+      this._notify('Folder loaded locally');
+    } catch (e) {
+      if (e.name !== 'AbortError') this._notify(e.message);
+    }
+  }
+
+  _triggerFilePicker() {
+    this.renderRoot.querySelector('#hidden-file-input')?.click();
+  }
+
+  async _onFilesPicked(e) {
+    const files = e.target.files;
+    if (!files?.length) return;
+    if (this.backendMode !== 'web') await this._initBackend('web');
+    await this.backend.addFiles(files, 'Opened Photos');
+    e.target.value = '';
+    this._notify(`Loaded ${files.length} file(s) locally`);
+  }
+
+  _onDragOver(e) {
+    e.preventDefault();
+    if (!this.dragOver) this.dragOver = true;
+  }
+
+  _onDragLeave(e) {
+    if (e.relatedTarget === null) this.dragOver = false;
+  }
+
+  async _onDrop(e) {
+    e.preventDefault();
+    this.dragOver = false;
+    const files = e.dataTransfer?.files;
+    if (!files?.length) return;
+    if (this.backendMode !== 'web') await this._initBackend('web');
+    await this.backend.addFiles(files, 'Dropped Photos');
+    this._notify(`Loaded ${files.length} dropped file(s)`);
+  }
+
+  // --- Photo Tray & Duplicates ---
+
+  _toggleHold(id, ev) {
+    ev?.stopPropagation();
+    const next = new Set(this.heldIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    this.heldIds = next;
+  }
+
+  async _loadDuplicates() {
+    this.duplicates = [];
+    this.duplicates = await this.backend.call('Library.findDuplicates');
+    for (const g of this.duplicates) {
+      for (const p of g.photos) this.photoById.set(p.id, p);
+    }
+  }
+
+  // --- Editor ---
+
+  async openEditor(photoId, compareMode = 'none', partnerId = null) {
+    this.mode = 'editor';
+    this.selectedId = photoId;
+    this.compareMode = compareMode;
+    this.comparePartnerId = partnerId;
+    this.cropMode = false;
+    this.undoStack = [];
+    this.redoStack = [];
+
+    const details = await this.backend.call('Metadata.getDetails', { photo_id: photoId });
+    this.currentPhoto = details.summary;
+    this.photoById.set(details.summary.id, details.summary);
+    this.currentExif = details.exif || {};
+    this.currentOps = structuredClone(details.edits.ops || []);
+    await this._refreshEditorMedia();
+  }
+
+  closeEditor() {
+    const vid = this.renderRoot.querySelector('video.stage-video');
+    if (vid) { vid.pause(); vid.removeAttribute('src'); }
+    this.mode = 'library';
+    this.cropMode = false;
+    this.updateComplete.then(() => this._recomputeVirtualWindow());
+  }
+
+  async _refreshEditorMedia() {
+    const p = this.currentPhoto;
+    if (!p || !this.backend || p.kind === 'video') return;
+    if (this.compareMode === 'aa') {
+      this.compareLeftLabel = 'ORIGINAL';
+      this.compareRightLabel = 'EDITED';
+      this.compareLeftUrl = await this.backend.getPreviewUrl(p, true);
+      this.compareRightUrl = await this.backend.getPreviewUrl(p, false);
+    } else if (this.compareMode === 'ab') {
+      const pid = this._pickComparePartnerId();
+      const partner = this.photoById.get(pid) || p;
+      this.compareLeftLabel = `A · ${p.filename}`;
+      this.compareRightLabel = `B · ${partner.filename}`;
+      this.compareLeftUrl = await this.backend.getPreviewUrl(p, false);
+      this.compareRightUrl = await this.backend.getPreviewUrl(partner, false);
+    } else {
+      this.previewUrl = await this.backend.getPreviewUrl(p, this.compareMode === 'original');
+    }
+    this._drawHistogram(p);
+  }
+
+  _pickComparePartnerId() {
+    if (this.comparePartnerId && this.comparePartnerId !== this.currentPhoto?.id) return this.comparePartnerId;
+    const held = Array.from(this.heldIds).find((id) => id !== this.currentPhoto?.id);
+    if (held) return held;
+    const idx = this.photos.findIndex((p) => p.id === this.currentPhoto?.id);
+    if (idx >= 0 && this.photos.length > 1) return this.photos[(idx + 1) % this.photos.length].id;
+    return this.currentPhoto?.id;
+  }
+
+  async _drawHistogram(photo) {
+    const hist = await this.backend.getHistogram(photo);
+    if (!hist) return;
+    await this.updateComplete;
+    const canvas = this.renderRoot.querySelector('canvas.hist');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    let maxV = 1;
+    for (let i = 2; i < 254; i++) maxV = Math.max(maxV, hist.r[i], hist.g[i], hist.b[i]);
+    const fill = (arr, color) => {
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      for (let i = 0; i < 256; i++) ctx.lineTo((i / 255) * w, h - Math.min(1, arr[i] / maxV) * (h - 6));
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    };
+    ctx.globalCompositeOperation = 'screen';
+    fill(hist.r, 'rgba(255, 84, 112, 0.55)');
+    fill(hist.g, 'rgba(0, 201, 167, 0.55)');
+    fill(hist.b, 'rgba(56, 189, 248, 0.55)');
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  async _commitOps(nextOps, pushUndo = true) {
+    if (!this.currentPhoto) return;
+    if (pushUndo) {
+      this.undoStack.push(structuredClone(this.currentOps));
+      this.redoStack = [];
+    }
+    this.currentOps = nextOps;
+    const updated = await this.backend.call('Edit.setStack', {
+      photo_id: this.currentPhoto.id,
+      ops: nextOps,
+    });
+    this.currentPhoto = updated;
+    await this._refreshEditorMedia();
+  }
+
+  _upsertOp(type, op, isZero = false) {
+    const next = structuredClone(this.currentOps);
+    const idx = next.findIndex((o) => o.type === type);
+    if (isZero) { if (idx >= 0) next.splice(idx, 1); }
+    else if (idx >= 0) next[idx] = op;
+    else next.push(op);
+    this._commitOps(next);
+  }
+
+  _toggleOp(type) {
+    const next = structuredClone(this.currentOps);
+    const idx = next.findIndex((o) => o.type === type);
+    if (idx >= 0) next.splice(idx, 1);
+    else next.push({ type });
+    this._commitOps(next);
+  }
+
+  _rotate(delta) {
+    const next = structuredClone(this.currentOps);
+    const idx = next.findIndex((o) => o.type === 'rotate');
+    const turns = ((idx >= 0 ? next[idx].turns : 0) + delta + 4) % 4;
+    if (turns === 0) { if (idx >= 0) next.splice(idx, 1); }
+    else if (idx >= 0) next[idx] = { type: 'rotate', turns };
+    else next.unshift({ type: 'rotate', turns });
+    this._commitOps(next);
+  }
+
+  _navigate(delta) {
+    if (!this.currentPhoto || !this.photos.length) return;
+    const idx = this.photos.findIndex((p) => p.id === this.currentPhoto.id);
+    const next = this.photos[(idx + delta + this.photos.length) % this.photos.length];
+    this.openEditor(next.id, this.compareMode === 'ab' ? 'ab' : 'none');
+  }
+
+  _handleKeyDown(e) {
+    const tag = e.composedPath?.()[0]?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.ctrlKey && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      this.renderRoot.querySelector('.search-box input')?.focus();
+      return;
+    }
+    if (e.ctrlKey && e.key.toLowerCase() === 'h') {
+      e.preventDefault();
+      const id = this.mode === 'editor' ? this.currentPhoto?.id : this.selectedId;
+      if (id) this._toggleHold(id);
+      return;
+    }
+    if (this.mode === 'library') {
+      if (e.key === 'Enter' && this.selectedId) this.openEditor(this.selectedId);
+      return;
+    }
+    if (e.key === 'Escape') this.closeEditor();
+    else if (e.key === 'ArrowLeft') this._navigate(-1);
+    else if (e.key === 'ArrowRight') this._navigate(1);
+    else if (e.key === ' ') {
+      e.preventDefault();
+      this.compareMode = this.compareMode === 'original' ? 'none' : 'original';
+      this._refreshEditorMedia();
+    } else if (e.key.toLowerCase() === 's' && !e.ctrlKey) {
+      this._toggleStar();
+    } else if (e.ctrlKey && e.key.toLowerCase() === 'r') {
+      e.preventDefault();
+      this._rotate(e.shiftKey ? 3 : 1);
+    } else if (e.ctrlKey && e.key.toLowerCase() === 'z' && this.undoStack.length) {
+      e.preventDefault();
+      this.redoStack.push(structuredClone(this.currentOps));
+      this._commitOps(this.undoStack.pop(), false);
+    } else if (e.ctrlKey && e.key.toLowerCase() === 'y' && this.redoStack.length) {
+      e.preventDefault();
+      this.undoStack.push(structuredClone(this.currentOps));
+      this._commitOps(this.redoStack.pop(), false);
+    }
+  }
+
+  async _toggleStar() {
+    if (!this.currentPhoto) return;
+    this.currentPhoto = await this.backend.call('Metadata.setStar', {
+      photo_id: this.currentPhoto.id,
+      starred: !this.currentPhoto.starred,
+    });
+  }
+
+  // --- Crop Pointer Handling ---
+
+  _onCropDown(e) {
+    const veil = e.currentTarget;
+    const r = veil.getBoundingClientRect();
+    const sx = (e.clientX - r.left) / r.width;
+    const sy = (e.clientY - r.top) / r.height;
+    this._cropDrag = { sx, sy, r };
+    this.cropRect = { left: sx, top: sy, right: sx, bottom: sy };
+    veil.setPointerCapture(e.pointerId);
+  }
+
+  _onCropMove(e) {
+    if (!this._cropDrag) return;
+    const { sx, sy, r } = this._cropDrag;
+    const cx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    let cy = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    if (this.cropRatio > 0) {
+      const dxPx = (cx - sx) * r.width;
+      const dyPx = Math.sign(cy - sy || 1) * (Math.abs(dxPx) / this.cropRatio);
+      cy = Math.max(0, Math.min(1, sy + dyPx / r.height));
+    }
+    this.cropRect = {
+      left: Math.min(sx, cx),
+      right: Math.max(sx, cx),
+      top: Math.min(sy, cy),
+      bottom: Math.max(sy, cy),
+    };
+  }
+
+  _onCropUp() { this._cropDrag = null; }
+
+  // --- Render Helpers ---
+
+  _findOp(t) { return this.currentOps.find((o) => o.type === t); }
+
+  _renderTopbar() {
+    return html`
+      <header class="topbar">
+        <div class="row">
+          ${this.mode === 'editor'
+            ? html`<button class="btn btn-primary" @click=${() => this.closeEditor()}>← Library</button>`
+            : html`<button class="btn btn-ghost" title="Toggle folders" @click=${() => (this.sidebarOpen = !this.sidebarOpen)}>☰</button>`}
+          <div class="brand">
+            <span class="brand-mark">P</span>
+            <span>PhotoDeck</span>
+          </div>
+          <button class="mode-pill" title="Switch mode or connect to a PhotoDeck server" @click=${() => (this.modal = 'connect')}>
+            ● ${this.backendLabel}
+          </button>
+          <span class="status-pill">${this.statusText}</span>
+        </div>
+
+        ${this.mode === 'library' ? html`
+          <div class="row">
+            <div class="search-box">
+              <input type="search" placeholder="Search… (Ctrl+F)" .value=${this.query}
+                @input=${(e) => { this.query = e.target.value; this.refreshPhotos(); }} />
+            </div>
+            <button class="btn ${this.starredOnly ? 'active' : ''}" @click=${() => { this.starredOnly = !this.starredOnly; this.refreshPhotos(); }}>★</button>
+            <button class="btn ${this.editedOnly ? 'active' : ''}" @click=${() => { this.editedOnly = !this.editedOnly; this.refreshPhotos(); }}>✎</button>
+            <button class="btn ${this.videosOnly ? 'active' : ''}" @click=${() => { this.videosOnly = !this.videosOnly; this.refreshPhotos(); }}>🎬</button>
+            <button class="btn ${this.rawOnly ? 'active' : ''}" @click=${() => { this.rawOnly = !this.rawOnly; this.refreshPhotos(); }}>RAW</button>
+            <button class="btn ${this.duplicatesMode ? 'active' : ''}" @click=${async () => {
+              this.duplicatesMode = !this.duplicatesMode;
+              if (this.duplicatesMode) await this._loadDuplicates();
+              else await this.refreshPhotos();
+            }}>⧉ Dupes</button>
+          </div>
+        ` : ''}
+
+        <div class="row">
+          ${this.mode === 'library' ? html`
+            <label class="density-slider">
+              <input type="range" min="110" max="320" .value=${String(this.thumbSize)}
+                @input=${(e) => { this.thumbSize = Number(e.target.value); this._recomputeVirtualWindow(); }} />
+            </label>
+          ` : ''}
+          ${this.backendMode === 'web' ? html`
+            <button class="btn" @click=${() => this._triggerFilePicker()}>🖼️ Photos</button>
+            <button class="btn btn-primary" @click=${() => this._openFsaFolder()}>📂 Open Folder</button>
+          ` : html`
+            <button class="btn" @click=${async () => { await this.backend.call('Library.scan'); await this.refreshAll(); }}>↻</button>
+            <button class="btn btn-primary" @click=${() => (this.modal = 'add-root')}>+ Folder</button>
+          `}
+        </div>
+      </header>
+    `;
+  }
+
+  _renderLibrary() {
+    const startIdx = this._vStartRow * this._vCols;
+    const endIdx = Math.min(this.photos.length, this._vEndRow * this._vCols);
+    const gap = 10;
+    const stride = this._vCardH + gap;
+    const visibleTiles = [];
+
+    for (let i = startIdx; i < endIdx; i++) {
+      const p = this.photos[i];
+      const row = Math.floor(i / this._vCols);
+      const col = i % this._vCols;
+      const isHeld = this.heldIds.has(p.id);
+      const label = p.caption ? `${p.caption} · ${p.filename}` : p.filename;
+      visibleTiles.push(html`
+        <div class="tile ${this.selectedId === p.id ? 'selected' : ''} ${isHeld ? 'held' : ''}"
+             style="left:${col * (this._vCardW + gap)}px;top:${row * stride}px;width:${this._vCardW}px;height:${this._vCardH}px"
+             @click=${() => (this.selectedId = p.id)}
+             @dblclick=${() => this.openEditor(p.id)}>
+          <img src=${this._thumbFor(p)} loading="lazy" decoding="async" alt=${p.filename} />
+          <div class="tile-top">
+            <button class="tile-hold" title="Hold in Photo Tray (Ctrl+H)" @click=${(e) => this._toggleHold(p.id, e)}>${isHeld ? '✓' : '+'}</button>
+            <div class="badges">
+              ${p.kind === 'video' ? html`<span class="chip-badge video">▶ VIDEO</span>` : ''}
+              ${p.kind === 'raw' ? html`<span class="chip-badge raw">RAW</span>` : ''}
+              ${p.starred ? html`<span class="chip-badge star">★</span>` : ''}
+              ${p.has_edits ? html`<span class="chip-badge edit">●</span>` : ''}
+            </div>
+          </div>
+          <div class="tile-foot" title=${label}>${label}</div>
+        </div>
+      `);
+    }
+
+    const totalAll = this.folders.reduce((a, f) => a + f.photo_count, 0);
+
+    return html`
+      <div class="workspace">
+        <aside class="sidebar ${this.sidebarOpen ? '' : 'collapsed'}">
+          <div class="side-group">
+            <div class="side-label">Library</div>
+            <button class="folder-btn ${!this.duplicatesMode && !this.activeFolderId ? 'active' : ''}"
+              @click=${() => { this.duplicatesMode = false; this.activeFolderId = ''; this.refreshPhotos(); }}>
+              <span class="folder-name">All Media</span>
+              <span class="folder-cnt">${totalAll}</span>
+            </button>
+          </div>
+          <div class="side-group scroll">
+            <div class="side-label">Folders</div>
+            ${this.folders.map((f) => html`
+              <button class="folder-btn ${!this.duplicatesMode && this.activeFolderId === f.id ? 'active' : ''}"
+                title=${f.path}
+                @click=${() => { this.duplicatesMode = false; this.activeFolderId = f.id; this.refreshPhotos(); }}>
+                <span class="folder-name">${f.name}</span>
+                <span class="folder-cnt">${f.photo_count}</span>
+              </button>
+            `)}
+          </div>
+          <div class="side-footer" title=${this.roots.join(', ')}>
+            ${this.roots.length ? this.roots.join(', ') : (this.backendMode === 'web' ? '100% client-side · private' : 'No folders watched')}
+          </div>
+        </aside>
+
+        <section class="grid-wrap" @scroll=${() => this._recomputeVirtualWindow()}>
+          ${this.duplicatesMode ? this._renderDuplicates() : this.photos.length === 0 ? html`
+            <div class="hero">
+              <h2>Fast, private photo studio</h2>
+              <p>${this.backendMode === 'web'
+                ? 'Open a local folder, pick photos, or drag & drop anywhere — everything runs client-side in your browser tab. Close the tab when done, zero drama.'
+                : 'Add a folder path to scan recursively at native disk speed with live watching.'}</p>
+              <div class="hero-actions">
+                ${this.backendMode === 'web' ? html`
+                  <button class="btn btn-primary" @click=${() => this._openFsaFolder()}>📂 Open Folder (FSA)</button>
+                  <button class="btn" @click=${() => this._triggerFilePicker()}>🖼️ Pick Photos / Videos</button>
+                  <button class="btn" @click=${() => (this.modal = 'connect')}>🔌 Connect Server</button>
+                ` : html`
+                  <button class="btn btn-primary" @click=${() => (this.modal = 'add-root')}>+ Add Photo Folder</button>
+                `}
+              </div>
+              <div class="hero-note">Non-destructive edits saved to <code>.photodeck.ini</code> · Originals never touched</div>
+            </div>
+          ` : html`
+            <div class="vgrid-spacer" style="height:${this._vTotalH}px">
+              ${visibleTiles}
+            </div>
+          `}
+        </section>
+
+        ${this.heldIds.size > 0 ? this._renderTray() : ''}
+      </div>
+    `;
+  }
+
+  _renderDuplicates() {
+    if (!this.duplicates.length) {
+      return html`<div class="hero"><h2>No exact duplicates</h2><p>Every indexed file has a unique content hash.</p></div>`;
+    }
+    const wasted = this.duplicates.reduce((a, g) => a + g.size_bytes * (g.photos.length - 1), 0);
+    return html`
+      <div class="dupes">
+        <div class="status-pill">Found <strong>${this.duplicates.length}</strong> duplicate group(s) · ~${formatBytes(wasted)} reclaimable</div>
+        ${this.duplicates.map((g) => html`
+          <div class="dupe-card">
+            <div class="dupe-head">
+              <strong>${g.photos.length} identical files · ${formatBytes(g.size_bytes)} each</strong>
+              <span>${g.hash.slice(0, 12)}…</span>
+            </div>
+            <div class="dupe-grid">
+              ${g.photos.map((p) => html`
+                <div class="dupe-tile" title=${p.path} @click=${() => this.openEditor(p.id)}>
+                  <img src=${this._thumbFor(p)} loading="lazy" alt="" />
+                  <div class="dupe-path">${p.path}</div>
+                </div>
+              `)}
+            </div>
+          </div>
+        `)}
+      </div>
+    `;
+  }
+
+  _renderTray() {
+    const ids = Array.from(this.heldIds);
+    return html`
+      <div class="tray-dock">
+        <strong style="font-size:12px;color:var(--pd-accent)">${ids.length} held</strong>
+        <div class="tray-strip">
+          ${ids.map((id) => {
+            const p = this.photoById.get(id);
+            return p ? html`
+              <div class="tray-mini" title=${p.filename} @click=${() => this.openEditor(p.id)}
+                   @contextmenu=${(e) => { e.preventDefault(); this._toggleHold(id); }}>
+                <img src=${this._thumbFor(p)} alt="" />
+              </div>` : '';
+          })}
+        </div>
+        <button class="btn btn-sm" ?disabled=${ids.length < 2} @click=${() => this.openEditor(ids[0], 'ab', ids[1])}>A/B</button>
+        <button class="btn btn-sm" @click=${async () => {
+          if (!this.clipboardOps) return this._notify('Copy FX from a photo first');
+          await this.backend.call('Edit.batchApply', { photo_ids: ids, ops: this.clipboardOps, replace: false });
+          this._notify(`Applied effects to ${ids.length} item(s)`);
+        }}>Paste FX</button>
+        <button class="btn btn-sm" @click=${() => this.backend.call('Edit.batchApply', { photo_ids: ids, ops: [{ type: 'feeling_lucky' }], replace: false })}>✨ Lucky</button>
+        <button class="btn btn-sm" @click=${() => this.backend.call('Edit.batchApply', { photo_ids: ids, ops: [{ type: 'bw' }], replace: false })}>B&amp;W</button>
+        <button class="btn btn-sm" @click=${() => this.backend.call('Edit.batchApply', { photo_ids: ids, ops: [{ type: 'rotate', turns: 1 }], replace: false })}>↻</button>
+        <button class="btn btn-sm btn-primary" @click=${() => this._openExport(ids)}>Export</button>
+        <button class="btn btn-sm btn-ghost" @click=${() => (this.heldIds = new Set())}>✕</button>
+      </div>
+    `;
+  }
+
+  _renderEditor() {
+    const p = this.currentPhoto;
+    if (!p) return '';
+    const idx = this.photos.findIndex((x) => x.id === p.id);
+    const isVideo = p.kind === 'video';
+    const tun = this._findOp('tuning') || { fill_light: 0, highlights: 0, shadows: 0, color_temp: 0 };
+    const str = this._findOp('straighten')?.angle_deg ?? 0;
+    const sat = this._findOp('saturation')?.amount ?? 0;
+    const shp = this._findOp('sharpen')?.amount ?? 0;
+    const vig = this._findOp('vignette')?.strength ?? 0;
+    const trim = this._findOp('video_trim');
+
+    const updateTuning = (patch) => {
+      const next = { type: 'tuning', ...tun, ...patch };
+      const zero = next.fill_light === 0 && next.highlights === 0 && next.shadows === 0 && Math.abs(next.color_temp) < 0.001;
+      this._upsertOp('tuning', next, zero);
+    };
+
+    return html`
+      <div class="editor">
+        <div class="stage-col">
+          <div class="stage-hud">
+            <div class="row">
+              <button class="btn btn-sm" @click=${() => this._navigate(-1)}>◀</button>
+              <span class="status-pill">${idx >= 0 ? `${idx + 1} / ${this.photos.length}` : '—'}</span>
+              <button class="btn btn-sm" @click=${() => this._navigate(1)}>▶</button>
+              <span class="filename" title=${p.filename}>${p.filename}</span>
+            </div>
+            <div class="row">
+              <button class="btn btn-sm ${this.heldIds.has(p.id) ? 'active' : ''}" @click=${() => this._toggleHold(p.id)}>📌 Hold</button>
+              <button class="btn btn-sm ${p.starred ? 'active' : ''}" @click=${() => this._toggleStar()}>${p.starred ? '★ Starred' : '☆ Star'}</button>
+              ${!isVideo ? html`
+                <button class="btn btn-sm" title="Rotate CCW" @click=${() => this._rotate(3)}>↺</button>
+                <button class="btn btn-sm" title="Rotate CW" @click=${() => this._rotate(1)}>↻</button>
+                <button class="btn btn-sm ${this.compareMode === 'original' ? 'active' : ''}" @click=${() => { this.compareMode = this.compareMode === 'original' ? 'none' : 'original'; this._refreshEditorMedia(); }}>Original</button>
+                <button class="btn btn-sm ${this.compareMode === 'aa' ? 'active' : ''}" @click=${() => { this.compareMode = this.compareMode === 'aa' ? 'none' : 'aa'; this._refreshEditorMedia(); }}>A/A</button>
+                <button class="btn btn-sm ${this.compareMode === 'ab' ? 'active' : ''}" @click=${() => { this.compareMode = this.compareMode === 'ab' ? 'none' : 'ab'; this._refreshEditorMedia(); }}>A/B</button>
+                <button class="btn btn-sm ${this.zoom1to1 ? 'active' : ''}" @click=${() => (this.zoom1to1 = !this.zoom1to1)}>1:1</button>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="canvas-area ${this.zoom1to1 ? 'zoom1' : ''}">
+            ${isVideo ? html`
+              <video class="stage-video" controls playsinline src=${this.backend.getMediaUrl(p)}></video>
+            ` : (this.compareMode === 'aa' || this.compareMode === 'ab') ? html`
+              <div class="compare-grid">
+                <div class="compare-cell"><span class="compare-tag">${this.compareLeftLabel}</span><img src=${this.compareLeftUrl} alt="" /></div>
+                <div class="compare-cell"><span class="compare-tag">${this.compareRightLabel}</span><img src=${this.compareRightUrl} alt="" /></div>
+              </div>
+            ` : html`
+              <div class="img-frame">
+                <img src=${this.previewUrl} alt=${p.filename} draggable="false" />
+                ${this.cropMode ? html`
+                  <div class="crop-veil" @pointerdown=${this._onCropDown} @pointermove=${this._onCropMove} @pointerup=${this._onCropUp}>
+                    <div class="crop-rect" style="left:${this.cropRect.left * 100}%;top:${this.cropRect.top * 100}%;width:${(this.cropRect.right - this.cropRect.left) * 100}%;height:${(this.cropRect.bottom - this.cropRect.top) * 100}%"></div>
+                  </div>
+                ` : ''}
+              </div>
+              ${this.compareMode === 'original' ? html`<div class="orig-pill">ORIGINAL</div>` : ''}
+            `}
+          </div>
+
+          <div class="caption-dock">
+            <input type="text" placeholder="Add a caption… (Enter to save)" .value=${p.caption || ''}
+              @keydown=${async (e) => {
+                if (e.key === 'Enter') {
+                  e.target.blur();
+                  await this.backend.call('Metadata.setCaption', { photo_id: p.id, caption: e.target.value });
+                  this._notify('Caption saved');
+                }
+              }} />
+          </div>
+        </div>
+
+        <aside class="inspector">
+          ${isVideo ? html`
+            <div class="insp-sec">
+              <div class="side-label">Video Tools</div>
+              <div class="tool-grid">
+                <button class="btn" @click=${() => {
+                  const t = this.renderRoot.querySelector('video.stage-video')?.currentTime || 0;
+                  this._upsertOp('video_trim', { type: 'video_trim', start_sec: t, end_sec: trim?.end_sec > t ? trim.end_sec : null });
+                }}>[ Set In</button>
+                <button class="btn" @click=${() => {
+                  const t = this.renderRoot.querySelector('video.stage-video')?.currentTime || 0;
+                  this._upsertOp('video_trim', { type: 'video_trim', start_sec: trim && trim.start_sec < t ? trim.start_sec : 0, end_sec: t });
+                }}>] Set Out</button>
+                <button class="btn" @click=${() => this._upsertOp('video_trim', null, true)}>Reset Trim</button>
+                <button class="btn btn-primary" @click=${async () => {
+                  const t = this.renderRoot.querySelector('video.stage-video')?.currentTime || 0;
+                  try {
+                    const res = await this.backend.call('Video.snapshot', { photo_id: p.id, time_sec: t });
+                    this._notify(`Saved snapshot`);
+                    console.info('Snapshot:', res.saved_path);
+                  } catch (err) { this._notify(err.message); }
+                }}>📷 Snapshot</button>
+              </div>
+              <div class="status-pill">${trim ? `Trim: ${trim.start_sec.toFixed(1)}s → ${trim.end_sec != null ? trim.end_sec.toFixed(1) + 's' : 'end'}` : 'No trim points set'}</div>
+            </div>
+          ` : html`
+            <div class="seg-tabs">
+              ${['basic', 'tuning', 'effects'].map((t) => html`
+                <button class="seg-tab ${this.activeTab === t ? 'active' : ''}" @click=${() => (this.activeTab = t)}>
+                  ${t === 'basic' ? 'Basic' : t === 'tuning' ? 'Tone' : 'Effects'}
+                </button>
+              `)}
+            </div>
+
+            ${this.activeTab === 'basic' ? html`
+              <div class="insp-sec">
+                <div class="tool-grid">
+                  <button class="btn ${this._findOp('feeling_lucky') ? 'active' : ''}" @click=${() => this._toggleOp('feeling_lucky')}>✨ Lucky</button>
+                  <button class="btn ${this._findOp('auto_contrast') ? 'active' : ''}" @click=${() => this._toggleOp('auto_contrast')}>◐ Contrast</button>
+                  <button class="btn ${this._findOp('auto_color') ? 'active' : ''}" @click=${() => this._toggleOp('auto_color')}>🎨 Color</button>
+                  <button class="btn ${this.cropMode ? 'active' : ''}" @click=${() => {
+                    this.cropMode = !this.cropMode;
+                    if (this.cropMode) this.cropRect = { left: 0.1, top: 0.1, right: 0.9, bottom: 0.9 };
+                  }}>✂ Crop</button>
+                </div>
+
+                ${this.cropMode ? html`
+                  <div class="subcard">
+                    <div class="chips">
+                      ${[['Free', 0], ['4×6', 1.5], ['5×7', 1.4], ['16:9', 1.7778], ['1:1', 1]].map(([lbl, r]) => html`
+                        <button class="btn btn-sm ${this.cropRatio === r ? 'active' : ''}" @click=${() => (this.cropRatio = r)}>${lbl}</button>
+                      `)}
+                    </div>
+                    <div class="row">
+                      <button class="btn btn-sm btn-primary" @click=${() => {
+                        if (this.cropRect.right - this.cropRect.left > 0.02) this._upsertOp('crop', { type: 'crop', ...this.cropRect });
+                        this.cropMode = false;
+                      }}>Apply Crop</button>
+                      <button class="btn btn-sm" @click=${() => (this.cropMode = false)}>Cancel</button>
+                    </div>
+                  </div>
+                ` : ''}
+
+                <div class="slider-row">
+                  <div class="slider-head"><strong>Straighten</strong><span>${str.toFixed(1)}°</span></div>
+                  <input type="range" min="-10" max="10" step="0.2" .value=${String(str)}
+                    @change=${(e) => { const v = Number(e.target.value); this._upsertOp('straighten', { type: 'straighten', angle_deg: v }, Math.abs(v) < 0.05); }} />
+                </div>
+              </div>
+            ` : this.activeTab === 'tuning' ? html`
+              <div class="insp-sec">
+                <div class="slider-row">
+                  <div class="slider-head"><strong>Fill Light</strong><span>${Math.round(tun.fill_light * 100)}%</span></div>
+                  <input type="range" min="0" max="1" step="0.02" .value=${String(tun.fill_light)} @change=${(e) => updateTuning({ fill_light: Number(e.target.value) })} />
+                </div>
+                <div class="slider-row">
+                  <div class="slider-head"><strong>Highlights</strong><span>${Math.round(tun.highlights * 100)}%</span></div>
+                  <input type="range" min="0" max="1" step="0.02" .value=${String(tun.highlights)} @change=${(e) => updateTuning({ highlights: Number(e.target.value) })} />
+                </div>
+                <div class="slider-row">
+                  <div class="slider-head"><strong>Shadows</strong><span>${Math.round(tun.shadows * 100)}%</span></div>
+                  <input type="range" min="0" max="1" step="0.02" .value=${String(tun.shadows)} @change=${(e) => updateTuning({ shadows: Number(e.target.value) })} />
+                </div>
+                <div class="slider-row">
+                  <div class="slider-head"><strong>Temperature</strong><span>${Math.round(tun.color_temp * 100)}</span></div>
+                  <input type="range" min="-1" max="1" step="0.04" .value=${String(tun.color_temp)} @change=${(e) => updateTuning({ color_temp: Number(e.target.value) })} />
+                </div>
+              </div>
+            ` : html`
+              <div class="insp-sec">
+                <div class="tool-grid">
+                  <button class="btn ${this._findOp('bw') ? 'active' : ''}" @click=${() => this._toggleOp('bw')}>B&amp;W</button>
+                  <button class="btn ${this._findOp('sepia') ? 'active' : ''}" @click=${() => this._toggleOp('sepia')}>Sepia</button>
+                  <button class="btn ${this._findOp('warmify') ? 'active' : ''}" @click=${() => this._toggleOp('warmify')}>Warmify</button>
+                  <button class="btn ${this._findOp('invert') ? 'active' : ''}" @click=${() => this._toggleOp('invert')}>Invert</button>
+                </div>
+                <div class="slider-row">
+                  <div class="slider-head"><strong>Saturation</strong><span>${Math.round(sat * 100)}%</span></div>
+                  <input type="range" min="-1" max="1" step="0.05" .value=${String(sat)} @change=${(e) => { const v = Number(e.target.value); this._upsertOp('saturation', { type: 'saturation', amount: v }, Math.abs(v) < 0.01); }} />
+                </div>
+                <div class="slider-row">
+                  <div class="slider-head"><strong>Sharpen</strong><span>${shp.toFixed(1)}</span></div>
+                  <input type="range" min="0" max="3" step="0.1" .value=${String(shp)} @change=${(e) => { const v = Number(e.target.value); this._upsertOp('sharpen', { type: 'sharpen', amount: v }, v < 0.05); }} />
+                </div>
+                <div class="slider-row">
+                  <div class="slider-head"><strong>Vignette</strong><span>${Math.round(vig * 100)}%</span></div>
+                  <input type="range" min="0" max="1" step="0.05" .value=${String(vig)} @change=${(e) => { const v = Number(e.target.value); this._upsertOp('vignette', { type: 'vignette', strength: v, radius: 0.65 }, v < 0.02); }} />
+                </div>
+              </div>
+            `}
+          `}
+
+          <div class="insp-sec">
+            <div class="row" style="justify-content:space-between">
+              <span class="side-label" style="padding:0">Edit Stack</span>
+              <div class="row" style="gap:4px">
+                <button class="btn btn-sm" ?disabled=${!this.undoStack.length} @click=${() => { this.redoStack.push(structuredClone(this.currentOps)); this._commitOps(this.undoStack.pop(), false); }}>↶</button>
+                <button class="btn btn-sm" ?disabled=${!this.redoStack.length} @click=${() => { this.undoStack.push(structuredClone(this.currentOps)); this._commitOps(this.redoStack.pop(), false); }}>↷</button>
+                <button class="btn btn-sm btn-danger" ?disabled=${!this.currentOps.length} @click=${async () => {
+                  this.undoStack.push(structuredClone(this.currentOps));
+                  this.redoStack = [];
+                  this.currentPhoto = await this.backend.call('Edit.revert', { photo_id: p.id });
+                  this.currentOps = [];
+                  this._refreshEditorMedia();
+                }}>Revert</button>
+              </div>
+            </div>
+            <div class="chips">
+              ${this.currentOps.length === 0
+                ? html`<span class="status-pill">No edits (original)</span>`
+                : this.currentOps.map((op, i) => html`
+                    <span class="op-chip">${formatOp(op)}<button @click=${() => {
+                      const next = structuredClone(this.currentOps);
+                      next.splice(i, 1);
+                      this._commitOps(next);
+                    }}>×</button></span>
+                  `)}
+            </div>
+            <div class="chips">
+              <button class="btn btn-sm" @click=${() => { this.clipboardOps = structuredClone(this.currentOps); this._notify(`Copied ${this.clipboardOps.length} edit(s)`); }}>Copy FX</button>
+              <button class="btn btn-sm" @click=${() => { if (!this.clipboardOps) return this._notify('Nothing copied'); this._commitOps(structuredClone(this.clipboardOps)); }}>Paste FX</button>
+              ${this.backendMode === 'daemon' && p.kind === 'photo' ? html`
+                <button class="btn btn-sm" @click=${async () => {
+                  if (!confirm('Bake edits to disk? Untouched original will be backed up in .photodeck-originals/')) return;
+                  try {
+                    this.currentPhoto = await this.backend.call('Export.saveBaked', { photo_id: p.id, quality: 94 });
+                    this.currentOps = [];
+                    this._refreshEditorMedia();
+                    this._notify('Saved baked file (original backed up)');
+                  } catch (e) { this._notify(e.message); }
+                }}>Save Baked</button>
+              ` : ''}
+              ${this.backendMode === 'daemon' && p.has_backup ? html`
+                <button class="btn btn-sm btn-danger" @click=${async () => {
+                  this.currentPhoto = await this.backend.call('Export.restoreOriginal', { photo_id: p.id });
+                  this.currentOps = [];
+                  this._refreshEditorMedia();
+                  this._notify('Restored original');
+                }}>Restore Orig</button>
+              ` : ''}
+              <button class="btn btn-sm btn-primary" @click=${() => this._openExport([p.id])}>
+                ${this.backendMode === 'web' ? 'Download…' : 'Export…'}
+              </button>
+            </div>
+          </div>
+
+          <div class="insp-sec" style="border-bottom:none">
+            <div class="side-label" style="padding:0">Histogram &amp; Info</div>
+            <canvas class="hist" width="268" height="82"></canvas>
+            <dl class="exif">
+              <dt>Type</dt><dd>${p.kind.toUpperCase()}</dd>
+              <dt>Dimensions</dt><dd>${p.width && p.height ? `${p.width} × ${p.height}` : '—'}</dd>
+              <dt>Size</dt><dd>${formatBytes(p.size_bytes)}</dd>
+              <dt>Date</dt><dd>${this.currentExif.date_taken || new Date(p.mtime * 1000).toLocaleDateString()}</dd>
+              <dt>Camera</dt><dd>${[this.currentExif.make, this.currentExif.model].filter(Boolean).join(' ') || '—'}</dd>
+              <dt>Exposure</dt><dd>${[this.currentExif.focal_length, this.currentExif.aperture, this.currentExif.exposure_time, this.currentExif.iso ? `ISO ${this.currentExif.iso}` : ''].filter(Boolean).join(' · ') || '—'}</dd>
+            </dl>
+          </div>
+        </aside>
+      </div>
+    `;
+  }
+
+  _openExport(ids) {
+    this.exportTargetIds = ids;
+    this.modal = 'export';
+  }
+
+  _renderModal() {
+    if (!this.modal) return '';
+    if (this.modal === 'add-root') {
+      return html`
+        <div class="modal-backdrop" @click=${(e) => e.target === e.currentTarget && (this.modal = '')}>
+          <form class="modal-card" @submit=${async (e) => {
+            e.preventDefault();
+            const path = e.target.elements.path.value.trim();
+            if (!path) return;
+            this.modal = '';
+            try { await this.backend.call('Library.addRoot', { path }); await this.refreshAll(); }
+            catch (err) { this._notify(err.message); }
+          }}>
+            <h3>Add Watched Folder</h3>
+            <p>Scans recursively at native OS speed and watches for live updates.</p>
+            <div class="field"><label>Folder Path</label><input name="path" type="text" placeholder="/home/tiber/Pictures" required /></div>
+            <div class="modal-foot">
+              <button type="button" class="btn" @click=${() => (this.modal = '')}>Cancel</button>
+              <button type="submit" class="btn btn-primary">Scan &amp; Watch</button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+    if (this.modal === 'connect') {
+      return html`
+        <div class="modal-backdrop" @click=${(e) => e.target === e.currentTarget && (this.modal = '')}>
+          <form class="modal-card" @submit=${async (e) => {
+            e.preventDefault();
+            const url = e.target.elements.url.value.trim();
+            this.modal = '';
+            await this._initBackend(url || 'web');
+          }}>
+            <h3>Engine Mode</h3>
+            <p>Use <strong>Browser Local</strong> for zero-install client-side viewing/editing, or connect to a running <code>photodeck-headless</code> desktop / LAN media server.</p>
+            <div class="field">
+              <label>Headless Server URL</label>
+              <input name="url" type="text" .value=${this.backendMode === 'daemon' ? (this.backend.baseUrl || location.origin) : 'http://127.0.0.1:4390'} placeholder="http://127.0.0.1:4390" />
+            </div>
+            <div class="modal-foot">
+              <button type="button" class="btn" @click=${async () => { this.modal = ''; await this._initBackend('web'); }}>Browser Local Mode</button>
+              <button type="submit" class="btn btn-primary">Connect Server</button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+    if (this.modal === 'export') {
+      const first = this.photoById.get(this.exportTargetIds[0]);
+      const defDir = first?.path?.split('/').slice(0, -1).join('/') + '/PhotoDeck-Export';
+      return html`
+        <div class="modal-backdrop" @click=${(e) => e.target === e.currentTarget && (this.modal = '')}>
+          <form class="modal-card" @submit=${async (e) => {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            this.modal = '';
+            try {
+              const maxD = Number(fd.get('max_dim'));
+              const res = await this.backend.call('Export.toFolder', {
+                photo_ids: this.exportTargetIds,
+                dest_dir: String(fd.get('dest_dir') || ''),
+                max_dim: maxD > 0 ? maxD : null,
+                format: String(fd.get('format') || 'jpeg'),
+                quality: Number(fd.get('quality') || 92),
+                rename_sequential: Boolean(fd.get('seq')),
+                watermark: String(fd.get('watermark') || '').trim() || null,
+              });
+              this._notify(`Exported ${res.exported} item(s) to ${res.dest_dir}`);
+            } catch (err) { this._notify(err.message); }
+          }}>
+            <h3>${this.backendMode === 'web' ? 'Download' : 'Export'} ${this.exportTargetIds.length} item(s)</h3>
+            ${this.backendMode === 'daemon' ? html`
+              <div class="field"><label>Destination Folder</label><input name="dest_dir" type="text" .value=${defDir} required /></div>
+            ` : ''}
+            <div class="field-grid">
+              <div class="field"><label>Format</label><select name="format"><option value="jpeg">JPEG</option><option value="webp">WebP</option><option value="png">PNG</option></select></div>
+              <div class="field"><label>Max Edge</label><select name="max_dim"><option value="0">Original</option><option value="2048">2048px</option><option value="1600">1600px</option><option value="1024">1024px</option></select></div>
+              <div class="field"><label>Quality</label><input name="quality" type="range" min="50" max="100" value="92" /></div>
+            </div>
+            ${this.backendMode === 'daemon' ? html`
+              <div class="field"><label>Watermark (optional)</label><input name="watermark" type="text" placeholder="© 2026 PhotoDeck" /></div>
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:8px"><input type="checkbox" name="seq" /> Sequential prefix (0001_…)</label>
+            ` : ''}
+            <div class="modal-foot">
+              <button type="button" class="btn" @click=${() => (this.modal = '')}>Cancel</button>
+              <button type="submit" class="btn btn-primary">${this.backendMode === 'web' ? 'Download' : 'Export Now'}</button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+    return '';
+  }
+
+  render() {
+    return html`
+      <div style="display:flex;flex-direction:column;width:100%;height:100%"
+           @dragover=${this._onDragOver} @dragleave=${this._onDragLeave} @drop=${this._onDrop}>
+        ${this._renderTopbar()}
+        ${this.mode === 'library' ? this._renderLibrary() : this._renderEditor()}
+        ${this._renderModal()}
+        ${this.dragOver ? html`<div class="drop-veil">Drop photos or videos to open client-side</div>` : ''}
+        ${this.toastMsg ? html`<div class="toast">${this.toastMsg}</div>` : ''}
+        <input id="hidden-file-input" type="file" multiple accept="image/*,video/*" style="display:none" @change=${this._onFilesPicked} />
+      </div>
+    `;
+  }
+}
+
+function formatOp(op) {
+  switch (op.type) {
+    case 'rotate': return `Rotate ${op.turns * 90}°`;
+    case 'crop': return 'Crop';
+    case 'straighten': return `Tilt ${op.angle_deg.toFixed(1)}°`;
+    case 'feeling_lucky': return 'Lucky';
+    case 'auto_contrast': return 'Auto Contrast';
+    case 'auto_color': return 'Auto Color';
+    case 'tuning': return 'Tone';
+    case 'bw': return 'B&W';
+    case 'sepia': return 'Sepia';
+    case 'warmify': return 'Warmify';
+    case 'saturation': return `Sat ${Math.round(op.amount * 100)}%`;
+    case 'sharpen': return `Sharpen ${op.amount.toFixed(1)}`;
+    case 'vignette': return `Vignette ${Math.round(op.strength * 100)}%`;
+    case 'invert': return 'Invert';
+    case 'video_trim': return `Trim ${op.start_sec.toFixed(1)}s`;
+    default: return op.type;
+  }
+}
+
+function formatBytes(n) {
+  if (!n) return '0 B';
+  if (n < 1024) return `${n} B`;
+  if (n < 1048576) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1048576).toFixed(2)} MB`;
+}
+
+customElements.define('tc-photodeck', TcPhotoDeck);

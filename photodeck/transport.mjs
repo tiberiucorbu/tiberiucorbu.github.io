@@ -1,0 +1,542 @@
+// Dual-mode transport layer for PhotoDeck:
+// 1. DaemonBackend  — connects to photodeck-headless (localhost or LAN potato server) over WS + HTTP.
+// 2. WebLocalBackend — 100% browser-only mode (FSA read/write folder + drag-drop + file picker + WASM/Canvas engine).
+
+import {
+  computeHistogramFromBlob,
+  initWasmIfAvailable,
+  isWasmActive,
+  parseSidecar,
+  renderPhotoBlob,
+  serializeFilters,
+  updateSidecar,
+} from './web-engine.mjs';
+
+const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'jpe', 'png', 'gif', 'bmp', 'tif', 'tiff', 'webp', 'avif']);
+const VIDEO_EXTS = new Set(['mp4', 'm4v', 'mov', 'webm', 'ogv']);
+
+function classifyExt(name) {
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  if (IMAGE_EXTS.has(ext)) return 'photo';
+  if (VIDEO_EXTS.has(ext)) return 'video';
+  return null;
+}
+
+function shortHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+export class DaemonBackend {
+  constructor(baseUrl = '') {
+    this.mode = 'daemon';
+    this.baseUrl = baseUrl.replace(/\/$/, '');
+    this.nextId = 1;
+    this.pending = new Map();
+    this.listeners = new Map();
+    this.ws = null;
+    this.connected = false;
+    this.closed = false;
+    this.connect();
+  }
+
+  get label() {
+    return this.baseUrl ? `Server (${this.baseUrl})` : 'Local Daemon';
+  }
+
+  connect() {
+    if (this.closed) return;
+    let wsUrl;
+    if (this.baseUrl) {
+      wsUrl = this.baseUrl.replace(/^http/i, 'ws') + '/ws';
+    } else {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      wsUrl = `${proto}//${location.host}/ws`;
+    }
+    const ws = new WebSocket(wsUrl);
+    this.ws = ws;
+    ws.onopen = () => {
+      this.connected = true;
+      this.emit('connection', true);
+    };
+    ws.onclose = () => {
+      this.connected = false;
+      this.emit('connection', false);
+      if (!this.closed) setTimeout(() => this.connect(), 1800);
+    };
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (typeof msg.id === 'number') {
+        const entry = this.pending.get(msg.id);
+        if (entry) {
+          this.pending.delete(msg.id);
+          if (msg.error) entry.reject(new Error(msg.error.message));
+          else entry.resolve(msg.result);
+        }
+      } else if (msg.event) {
+        this.emit(msg.event, msg.params);
+      }
+    };
+  }
+
+  destroy() {
+    this.closed = true;
+    try { this.ws?.close(); } catch { /* ignore */ }
+  }
+
+  on(event, fn) {
+    if (!this.listeners.has(event)) this.listeners.set(event, []);
+    this.listeners.get(event).push(fn);
+  }
+
+  emit(event, payload) {
+    for (const fn of this.listeners.get(event) || []) fn(payload);
+  }
+
+  async call(method, params = {}) {
+    const id = this.nextId++;
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      return new Promise((resolve, reject) => {
+        this.pending.set(id, { resolve, reject });
+        this.ws.send(JSON.stringify({ id, method, params }));
+      });
+    }
+    const res = await fetch(`${this.baseUrl}/api/rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, method, params }),
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+    return data.result;
+  }
+
+  async getThumbUrl(photo) {
+    return `${this.baseUrl}/api/thumb/${photo.id}?w=360&h=${encodeURIComponent(photo.edit_hash)}&m=${photo.mtime}`;
+  }
+
+  async getPreviewUrl(photo, original = false) {
+    const ep = original ? 'original' : 'preview';
+    return `${this.baseUrl}/api/${ep}/${photo.id}?w=1600&h=${encodeURIComponent(photo.edit_hash)}&m=${photo.mtime}`;
+  }
+
+  getMediaUrl(photo) {
+    return `${this.baseUrl}/api/media/${photo.id}`;
+  }
+
+  async getHistogram(photo) {
+    const res = await fetch(`${this.baseUrl}/api/histogram/${photo.id}?h=${encodeURIComponent(photo.edit_hash)}`);
+    if (!res.ok) return null;
+    return await res.json();
+  }
+}
+
+export class WebLocalBackend {
+  constructor() {
+    this.mode = 'web';
+    this.listeners = new Map();
+    this.folders = new Map(); // folderId -> { id, name, path, dirHandle, sidecarText, photoIds }
+    this.photos = new Map();  // photoId -> { summary, file, ops, thumbUrl, previewUrl, origUrl }
+    this.lastElapsedMs = 0;
+    this.wasmReady = false;
+    initWasmIfAvailable().then((ok) => {
+      this.wasmReady = ok;
+      this.emit('engine', ok ? 'WASM SIMD' : 'Canvas 2D');
+    });
+  }
+
+  get label() {
+    return this.wasmReady || isWasmActive() ? 'Browser WASM' : 'Browser Local';
+  }
+
+  destroy() {
+    for (const rec of this.photos.values()) {
+      if (rec.thumbUrl) URL.revokeObjectURL(rec.thumbUrl);
+      if (rec.previewUrl) URL.revokeObjectURL(rec.previewUrl);
+      if (rec.origUrl) URL.revokeObjectURL(rec.origUrl);
+    }
+  }
+
+  on(event, fn) {
+    if (!this.listeners.has(event)) this.listeners.set(event, []);
+    this.listeners.get(event).push(fn);
+  }
+
+  emit(event, payload) {
+    for (const fn of this.listeners.get(event) || []) fn(payload);
+  }
+
+  /** Open a local folder via File System Access API (Chromium desktop, read/write sidecars). */
+  async openFsaDirectory() {
+    if (!window.showDirectoryPicker) {
+      throw new Error('Folder picker (FSA) is only supported on Chromium desktop. Use "Pick Photos" or Drag & Drop instead.');
+    }
+    const rootHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+    const t0 = performance.now();
+    await this._scanDirHandle(rootHandle, rootHandle.name);
+    this.lastElapsedMs = Math.round(performance.now() - t0);
+    this.emit('Library.changed', this._status());
+  }
+
+  async _scanDirHandle(dirHandle, relPath) {
+    const folderId = shortHash(relPath);
+    let sidecarText = '';
+    try {
+      const sh = await dirHandle.getFileHandle('.photodeck.ini');
+      sidecarText = await (await sh.getFile()).text();
+    } catch { /* no sidecar yet */ }
+    const sidecarMap = parseSidecar(sidecarText);
+
+    const photoIds = [];
+    let latestMtime = 0;
+    const subdirs = [];
+
+    for await (const [name, handle] of dirHandle.entries()) {
+      if (name.startsWith('.')) continue;
+      if (handle.kind === 'directory') {
+        subdirs.push([name, handle]);
+      } else if (handle.kind === 'file') {
+        const kind = classifyExt(name);
+        if (!kind) continue;
+        const file = await handle.getFile();
+        const mtime = Math.floor((file.lastModified || Date.now()) / 1000);
+        latestMtime = Math.max(latestMtime, mtime);
+        const fullPath = `${relPath}/${name}`;
+        const id = shortHash(fullPath);
+        const meta = sidecarMap[name] || { starred: false, caption: '', ops: [] };
+        const editHash = meta.ops.length ? shortHash(serializeFilters(meta.ops) + JSON.stringify(meta.ops)) : 'orig';
+
+        photoIds.push(id);
+        this.photos.set(id, {
+          file,
+          fileHandle: handle,
+          ops: meta.ops,
+          thumbUrl: null,
+          previewUrl: null,
+          origUrl: null,
+          summary: {
+            id,
+            folder_id: folderId,
+            filename: name,
+            path: fullPath,
+            kind,
+            size_bytes: file.size,
+            mtime,
+            width: null,
+            height: null,
+            starred: meta.starred,
+            caption: meta.caption,
+            has_edits: meta.ops.length > 0,
+            has_backup: false,
+            edit_hash: editHash,
+            date_taken: null,
+          },
+        });
+      }
+    }
+
+    if (photoIds.length > 0) {
+      this.folders.set(folderId, {
+        id: folderId,
+        name: dirHandle.name,
+        path: relPath,
+        dirHandle,
+        sidecarText,
+        photoIds,
+        latest_mtime: latestMtime,
+      });
+    }
+
+    // Recurse up to reasonable depth (skipping ignored dirs)
+    for (const [subName, subHandle] of subdirs) {
+      if (/^(node_modules|\.git|target|originals)$/i.test(subName)) continue;
+      await this._scanDirHandle(subHandle, `${relPath}/${subName}`);
+    }
+  }
+
+  /** Add dropped or picked File objects (works on every browser & mobile). */
+  async addFiles(fileList, groupName = 'Dropped Photos') {
+    const t0 = performance.now();
+    const folderId = shortHash(groupName);
+    const existing = this.folders.get(folderId) || {
+      id: folderId,
+      name: groupName,
+      path: groupName,
+      dirHandle: null,
+      sidecarText: '',
+      photoIds: [],
+      latest_mtime: 0,
+    };
+
+    for (const file of Array.from(fileList)) {
+      const kind = classifyExt(file.name);
+      if (!kind) continue;
+      const rel = file.webkitRelativePath || `${groupName}/${file.name}`;
+      const id = shortHash(`${rel}:${file.size}:${file.lastModified}`);
+      const mtime = Math.floor((file.lastModified || Date.now()) / 1000);
+      existing.latest_mtime = Math.max(existing.latest_mtime, mtime);
+      if (!existing.photoIds.includes(id)) existing.photoIds.push(id);
+      this.photos.set(id, {
+        file,
+        fileHandle: null,
+        ops: [],
+        thumbUrl: null,
+        previewUrl: null,
+        origUrl: null,
+        summary: {
+          id,
+          folder_id: folderId,
+          filename: file.name,
+          path: rel,
+          kind,
+          size_bytes: file.size,
+          mtime,
+          width: null,
+          height: null,
+          starred: false,
+          caption: '',
+          has_edits: false,
+          has_backup: false,
+          edit_hash: 'orig',
+          date_taken: null,
+        },
+      });
+    }
+    if (existing.photoIds.length > 0) this.folders.set(folderId, existing);
+    this.lastElapsedMs = Math.round(performance.now() - t0);
+    this.emit('Library.changed', this._status());
+  }
+
+  _status() {
+    return {
+      scanning: false,
+      roots: Array.from(this.folders.values()).map((f) => f.path),
+      folders_found: this.folders.size,
+      photos_found: this.photos.size,
+      elapsed_ms: this.lastElapsedMs,
+    };
+  }
+
+  async _persistSidecar(rec) {
+    const folder = this.folders.get(rec.summary.folder_id);
+    if (!folder?.dirHandle) return; // read-only / dropped files stay in memory
+    try {
+      folder.sidecarText = updateSidecar(folder.sidecarText, rec.summary.filename, {
+        starred: rec.summary.starred,
+        caption: rec.summary.caption,
+        ops: rec.ops,
+      });
+      const fh = await folder.dirHandle.getFileHandle('.photodeck.ini', { create: true });
+      const w = await fh.createWritable();
+      await w.write(folder.sidecarText);
+      await w.close();
+    } catch { /* permission declined or read-only */ }
+  }
+
+  async call(method, params = {}) {
+    switch (method) {
+      case 'Library.getStatus':
+      case 'Library.scan':
+        return this._status();
+
+      case 'Library.listFolders':
+        return Array.from(this.folders.values())
+          .map((f) => ({ id: f.id, name: f.name, path: f.path, photo_count: f.photoIds.length, latest_mtime: f.latest_mtime }))
+          .sort((a, b) => b.latest_mtime - a.latest_mtime);
+
+      case 'Library.listPhotos': {
+        const q = (params.query || '').trim().toLowerCase();
+        return Array.from(this.photos.values())
+          .map((r) => r.summary)
+          .filter((p) => {
+            if (params.folder_id && p.folder_id !== params.folder_id) return false;
+            if (params.starred_only && !p.starred) return false;
+            if (params.edited_only && !p.has_edits) return false;
+            if (params.videos_only && p.kind !== 'video') return false;
+            if (params.raw_only && p.kind !== 'raw') return false;
+            if (q && !(p.filename.toLowerCase().includes(q) || p.caption.toLowerCase().includes(q) || p.path.toLowerCase().includes(q))) return false;
+            return true;
+          })
+          .sort((a, b) => b.mtime - a.mtime);
+      }
+
+      case 'Library.findDuplicates': {
+        const bySize = new Map();
+        for (const r of this.photos.values()) {
+          const arr = bySize.get(r.summary.size_bytes) || [];
+          arr.push(r);
+          bySize.set(r.summary.size_bytes, arr);
+        }
+        const byHash = new Map();
+        for (const grp of bySize.values()) {
+          if (grp.length < 2) continue;
+          for (const r of grp) {
+            const buf = await r.file.arrayBuffer();
+            const digest = await crypto.subtle.digest('SHA-256', buf);
+            const hex = Array.from(new Uint8Array(digest)).slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
+            const arr = byHash.get(hex) || [];
+            arr.push(r.summary);
+            byHash.set(hex, arr);
+          }
+        }
+        return Array.from(byHash.entries())
+          .filter(([, arr]) => arr.length > 1)
+          .map(([hash, photos]) => ({ hash, size_bytes: photos[0].size_bytes, photos }));
+      }
+
+      case 'Metadata.getDetails': {
+        const rec = this.photos.get(params.photo_id);
+        if (!rec) throw new Error('photo not found');
+        if (rec.summary.kind === 'photo' && !rec.summary.width) {
+          try {
+            const bm = await createImageBitmap(rec.file);
+            rec.summary.width = bm.width;
+            rec.summary.height = bm.height;
+            bm.close();
+          } catch { /* ignore */ }
+        }
+        return { summary: { ...rec.summary }, edits: { ops: structuredClone(rec.ops) }, exif: {} };
+      }
+
+      case 'Metadata.setStar': {
+        const rec = this.photos.get(params.photo_id);
+        if (!rec) throw new Error('photo not found');
+        rec.summary.starred = Boolean(params.starred);
+        await this._persistSidecar(rec);
+        this.emit('Photo.updated', { ...rec.summary });
+        return { ...rec.summary };
+      }
+
+      case 'Metadata.setCaption': {
+        const rec = this.photos.get(params.photo_id);
+        if (!rec) throw new Error('photo not found');
+        rec.summary.caption = params.caption || '';
+        await this._persistSidecar(rec);
+        this.emit('Photo.updated', { ...rec.summary });
+        return { ...rec.summary };
+      }
+
+      case 'Edit.setStack': {
+        const rec = this.photos.get(params.photo_id);
+        if (!rec) throw new Error('photo not found');
+        rec.ops = structuredClone(params.ops || []);
+        rec.summary.has_edits = rec.ops.length > 0;
+        rec.summary.edit_hash = rec.ops.length ? shortHash(serializeFilters(rec.ops) + JSON.stringify(rec.ops)) : 'orig';
+        if (rec.thumbUrl) { URL.revokeObjectURL(rec.thumbUrl); rec.thumbUrl = null; }
+        if (rec.previewUrl) { URL.revokeObjectURL(rec.previewUrl); rec.previewUrl = null; }
+        await this._persistSidecar(rec);
+        this.emit('Photo.updated', { ...rec.summary });
+        return { ...rec.summary };
+      }
+
+      case 'Edit.revert':
+        return this.call('Edit.setStack', { photo_id: params.photo_id, ops: [] });
+
+      case 'Edit.batchApply': {
+        const out = [];
+        for (const pid of params.photo_ids || []) {
+          const rec = this.photos.get(pid);
+          if (!rec) continue;
+          const nextOps = params.replace ? structuredClone(params.ops) : [...rec.ops, ...params.ops];
+          out.push(await this.call('Edit.setStack', { photo_id: pid, ops: nextOps }));
+        }
+        return out;
+      }
+
+      case 'Export.toFolder': {
+        // In browser Full-Web mode, download the rendered photo(s) directly
+        const fmtMime = params.format === 'png' ? 'image/png' : params.format === 'webp' ? 'image/webp' : 'image/jpeg';
+        const ext = params.format === 'png' ? 'png' : params.format === 'webp' ? 'webp' : 'jpg';
+        const files = [];
+        for (const pid of params.photo_ids || []) {
+          const rec = this.photos.get(pid);
+          if (!rec) continue;
+          const blob = rec.summary.kind === 'video'
+            ? rec.file
+            : await renderPhotoBlob(rec.file, rec.ops, params.max_dim || 0, (params.quality || 92) / 100, fmtMime);
+          const a = document.createElement('a');
+          const url = URL.createObjectURL(blob);
+          const stem = rec.summary.filename.replace(/\.[^.]+$/, '');
+          const outName = `${stem}_edited.${ext}`;
+          a.href = url;
+          a.download = outName;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          files.push(outName);
+        }
+        return { exported: files.length, failed: 0, dest_dir: 'Browser Downloads', files, errors: [] };
+      }
+
+      default:
+        throw new Error(`${method} requires photodeck-headless server mode`);
+    }
+  }
+
+  async getThumbUrl(photo) {
+    const rec = this.photos.get(photo.id);
+    if (!rec) return '';
+    if (rec.thumbUrl) return rec.thumbUrl;
+    if (rec.summary.kind === 'video') {
+      rec.thumbUrl = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><rect width="320" height="240" fill="#181c24"/><polygon points="130,85 130,155 200,120" fill="#00C9A7"/></svg>');
+      return rec.thumbUrl;
+    }
+    const blob = await renderPhotoBlob(rec.file, rec.ops, 360, 0.8);
+    rec.thumbUrl = URL.createObjectURL(blob);
+    return rec.thumbUrl;
+  }
+
+  async getPreviewUrl(photo, original = false) {
+    const rec = this.photos.get(photo.id);
+    if (!rec) return '';
+    if (original) {
+      if (!rec.origUrl) rec.origUrl = URL.createObjectURL(rec.file);
+      return rec.origUrl;
+    }
+    if (!rec.ops.length) {
+      if (!rec.origUrl) rec.origUrl = URL.createObjectURL(rec.file);
+      return rec.origUrl;
+    }
+    if (!rec.previewUrl) {
+      const blob = await renderPhotoBlob(rec.file, rec.ops, 1600, 0.9);
+      rec.previewUrl = URL.createObjectURL(blob);
+    }
+    return rec.previewUrl;
+  }
+
+  getMediaUrl(photo) {
+    const rec = this.photos.get(photo.id);
+    if (!rec) return '';
+    if (!rec.origUrl) rec.origUrl = URL.createObjectURL(rec.file);
+    return rec.origUrl;
+  }
+
+  async getHistogram(photo) {
+    const rec = this.photos.get(photo.id);
+    if (!rec || rec.summary.kind === 'video') return null;
+    const blob = rec.ops.length ? await renderPhotoBlob(rec.file, rec.ops, 360, 0.85) : rec.file;
+    return await computeHistogramFromBlob(blob);
+  }
+}
+
+/** Auto-detect whether this page is served by photodeck-headless or static hosting. */
+export async function createDefaultBackend() {
+  try {
+    const res = await fetch('/api/rpc', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: 0, method: 'Library.getStatus', params: {} }),
+      signal: AbortSignal.timeout(800),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && !data.error && typeof data.result?.photos_found === 'number') {
+        return new DaemonBackend('');
+      }
+    }
+  } catch { /* not served by daemon -> use Full-Web local mode */ }
+  return new WebLocalBackend();
+}
