@@ -9,6 +9,7 @@ export class TcPhotoDeck extends LitElement {
     statusText: { type: String },
     scanning: { type: Boolean },
     scanProgressText: { type: String },
+    cacheInfo: { type: Object },
     roots: { type: Array },
     folders: { type: Array },
     photos: { type: Array },
@@ -802,6 +803,54 @@ export class TcPhotoDeck extends LitElement {
       background: rgba(20, 25, 35, 0.75);
       border: 1px solid var(--pd-border);
     }
+    .saved-list {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--pd-border);
+      text-align: left;
+    }
+    .saved-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .saved-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: var(--pd-elevated);
+      border: 1px solid var(--pd-border);
+      font-size: 12px;
+      color: var(--pd-text);
+    }
+    .saved-chip button {
+      border: none;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      padding: 0 2px;
+      font: inherit;
+    }
+    .saved-chip button:hover { color: var(--pd-accent); }
+    .cache-box {
+      padding: 8px 10px;
+      border-top: 1px solid var(--pd-border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--pd-muted);
+    }
+    .cache-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
     .health-banner-row {
       display: flex;
       align-items: center;
@@ -847,6 +896,7 @@ export class TcPhotoDeck extends LitElement {
     this.statusText = '';
     this.scanning = false;
     this.scanProgressText = '';
+    this.cacheInfo = null;
     this.roots = [];
     this.folders = [];
     this.photos = [];
@@ -907,12 +957,15 @@ export class TcPhotoDeck extends LitElement {
     this._refreshInFlight = false;
     this._refreshQueued = false;
     this._hasPaintedScanBatch = false;
+    this._pushedEditorHistory = false;
     this._onKeyDown = this._handleKeyDown.bind(this);
+    this._onPopState = this._handlePopState.bind(this);
   }
 
   connectedCallback() {
     super.connectedCallback();
     window.addEventListener('keydown', this._onKeyDown);
+    window.addEventListener('popstate', this._onPopState);
     this._syncThemeAttr();
     this._onThemeChange = () => this._syncThemeAttr();
     window.addEventListener('tc-theme-change', this._onThemeChange);
@@ -922,12 +975,20 @@ export class TcPhotoDeck extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     window.removeEventListener('keydown', this._onKeyDown);
+    window.removeEventListener('popstate', this._onPopState);
     window.removeEventListener('tc-theme-change', this._onThemeChange);
     clearTimeout(this._progressTimer);
     clearTimeout(this._toastTimer);
     clearTimeout(this._histTimer);
     this._resizeObs?.disconnect();
     this.backend?.destroy();
+  }
+
+  _handlePopState() {
+    // On Android/browser Back gesture while viewing a photo, return to Library instead of leaving the app
+    if (this.mode === 'editor' && history.state?.photodeckView !== 'editor') {
+      this.closeEditor({ fromPopstate: true });
+    }
   }
 
   _syncThemeAttr() {
@@ -983,7 +1044,11 @@ export class TcPhotoDeck extends LitElement {
       this.healthReport = report;
       if (report?.possible_bug) this.healthDismissed = false;
     });
+    this.backend.on('Cache.changed', (info) => {
+      this.cacheInfo = info;
+    });
     this.backend.on('Photo.updated', (summary) => this._onPhotoUpdated(summary));
+    this.cacheInfo = this.backend.getCacheInfo?.() || null;
 
     if (token && this.backend.mode === 'daemon') {
       try { await this.backend.authenticate(token); }
@@ -1146,6 +1211,44 @@ export class TcPhotoDeck extends LitElement {
     }
   }
 
+  async _reopenSavedFolder(savedId) {
+    if (this.backendMode !== 'web') await this._initBackend('web');
+    try {
+      const res = await this.backend.reopenSavedFolder(savedId);
+      this._notify(res?.cancelled ? `Scan stopped (${res.photos} loaded)` : `Reopened (${res?.photos ?? 0} item(s))`);
+    } catch (e) {
+      if (e.name !== 'AbortError') this._notify(e.message);
+    }
+  }
+
+  async _pickCacheFolder() {
+    if (this.backendMode !== 'web') await this._initBackend('web');
+    try {
+      const info = await this.backend.pickCacheFolder();
+      this._notify(`Cache folder set: ${info.cacheFolderName}`);
+    } catch (e) {
+      if (e.name !== 'AbortError') this._notify(e.message);
+    }
+  }
+
+  async _resumeCacheFolder() {
+    if (this.backendMode !== 'web') return;
+    const res = await this.backend.resumeCacheFolder();
+    this._notify(res.ok ? `Cache folder active: ${res.info.cacheFolderName}` : 'Cache folder permission declined');
+  }
+
+  async _detachCacheFolder() {
+    if (this.backendMode !== 'web') return;
+    await this.backend.detachCacheFolder();
+    this._notify('Switched back to browser IndexedDB cache');
+  }
+
+  async _clearThumbCache() {
+    if (this.backendMode !== 'web') return;
+    await this.backend.clearThumbCache();
+    this._notify('Thumbnail cache cleared');
+  }
+
   _triggerFilePicker() {
     this.renderRoot.querySelector('#hidden-file-input')?.click();
   }
@@ -1203,6 +1306,17 @@ export class TcPhotoDeck extends LitElement {
     ++this._mediaReqId;
     clearTimeout(this._histTimer);
 
+    // Push a history entry when entering 1-up view so Android Back returns to Library instead of leaving the page
+    const enteringEditor = this.mode !== 'editor';
+    try {
+      if (enteringEditor) {
+        history.pushState({ photodeckView: 'editor', photoId }, '');
+        this._pushedEditorHistory = true;
+      } else if (this._pushedEditorHistory) {
+        history.replaceState({ photodeckView: 'editor', photoId }, '');
+      }
+    } catch { /* ignore history errors in sandboxed iframes */ }
+
     // Pause background FSA scan & thumb queue so opening this photo gets 100% I/O & CPU
     this.backend?.setBackgroundPaused?.(true);
 
@@ -1237,7 +1351,10 @@ export class TcPhotoDeck extends LitElement {
     }
   }
 
-  closeEditor() {
+  closeEditor({ fromPopstate = false } = {}) {
+    const shouldPopHistory = !fromPopstate && this._pushedEditorHistory && history.state?.photodeckView === 'editor';
+    this._pushedEditorHistory = false;
+
     ++this._editorReqId;
     ++this._mediaReqId;
     clearTimeout(this._histTimer);
@@ -1254,6 +1371,10 @@ export class TcPhotoDeck extends LitElement {
       if (this.scanning) this.refreshAll();
       else this._recomputeVirtualWindow();
     });
+
+    if (shouldPopHistory) {
+      try { history.back(); } catch { /* ignore */ }
+    }
   }
 
   async _refreshEditorMedia(expectedEditorReqId = this._editorReqId) {
@@ -1617,6 +1738,44 @@ export class TcPhotoDeck extends LitElement {
               </button>
             `)}
           </div>
+          ${this.backendMode === 'web' && this.cacheInfo?.savedFolders?.length ? html`
+            <div class="side-group">
+              <div class="side-label">Saved (IndexedDB)</div>
+              ${this.cacheInfo.savedFolders.map((sf) => html`
+                <div class="folder-btn" style="padding-right:4px">
+                  <span class="folder-name" title="Reopen ${sf.name}" @click=${() => this._reopenSavedFolder(sf.id)}>↻ ${sf.name}</span>
+                  <button class="btn btn-sm btn-ghost" style="height:20px;padding:0 5px" title="Forget saved folder"
+                    @click=${(e) => { e.stopPropagation(); this.backend.removeSavedFolder(sf.id); }}>✕</button>
+                </div>
+              `)}
+            </div>
+          ` : ''}
+          ${this.backendMode === 'web' && this.cacheInfo ? html`
+            <div class="cache-box">
+              <div class="cache-row">
+                <span>
+                  ${this.cacheInfo.mode === 'fsa-folder'
+                    ? `💾 Cache: ${this.cacheInfo.cacheFolderName}`
+                    : this.cacheInfo.cacheNeedsPermission
+                      ? `💾 Cache paused: ${this.cacheInfo.cacheFolderName}`
+                      : `💾 Cache: IndexedDB (${this.cacheInfo.idbThumbCount})`}
+                </span>
+              </div>
+              <div class="cache-row">
+                ${this.cacheInfo.cacheNeedsPermission ? html`
+                  <button class="btn btn-sm btn-primary" @click=${() => this._resumeCacheFolder()}>↻ Grant Cache</button>
+                ` : html`
+                  <button class="btn btn-sm" title="Pick a second local folder for persistent thumbnail caching" @click=${() => this._pickCacheFolder()}>
+                    ${this.cacheInfo.mode === 'fsa-folder' ? 'Change Dir' : '+ Cache Folder'}
+                  </button>
+                `}
+                ${this.cacheInfo.cacheFolderName ? html`
+                  <button class="btn btn-sm btn-ghost" title="Detach cache folder" @click=${() => this._detachCacheFolder()}>Detach</button>
+                ` : ''}
+                <button class="btn btn-sm btn-ghost" title="Clear cached thumbnails" @click=${() => this._clearThumbCache()}>Clear</button>
+              </div>
+            </div>
+          ` : ''}
           <div class="side-footer" title=${this.roots.join(', ')}>
             ${this.roots.length ? this.roots.join(', ') : (this.backendMode === 'web' ? '100% client-side · private' : 'No folders watched')}
           </div>
@@ -1633,11 +1792,25 @@ export class TcPhotoDeck extends LitElement {
                 ${this.backendMode === 'web' ? html`
                   <button class="btn btn-primary" @click=${() => this._openFsaFolder()}>📂 Open Folder (FSA)</button>
                   <button class="btn" @click=${() => this._triggerFilePicker()}>🖼️ Pick Photos / Videos</button>
+                  <button class="btn" title="Optional second folder for disk thumbnail cache" @click=${() => this._pickCacheFolder()}>💾 Cache Folder</button>
                   <button class="btn" @click=${() => (this.modal = 'connect')}>🔌 Connect Server</button>
                 ` : html`
                   <button class="btn btn-primary" @click=${() => (this.modal = 'add-root')}>+ Add Photo Folder</button>
                 `}
               </div>
+              ${this.backendMode === 'web' && this.cacheInfo?.savedFolders?.length ? html`
+                <div class="saved-list">
+                  <div class="side-label">Saved Folders (1-click reopen)</div>
+                  <div class="saved-chips">
+                    ${this.cacheInfo.savedFolders.map((sf) => html`
+                      <span class="saved-chip">
+                        <button @click=${() => this._reopenSavedFolder(sf.id)}>↻ ${sf.name}</button>
+                        <button title="Forget" @click=${() => this.backend.removeSavedFolder(sf.id)}>×</button>
+                      </span>
+                    `)}
+                  </div>
+                </div>
+              ` : ''}
               <div class="hero-note">Non-destructive edits saved to <code>.photodeck.ini</code> · Originals never touched</div>
             </div>
           ` : html`

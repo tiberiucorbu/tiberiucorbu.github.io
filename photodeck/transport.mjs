@@ -12,6 +12,7 @@ import {
   serializeFilters,
   updateSidecar,
 } from './web-engine.mjs';
+import { WebCacheManager, makeThumbCacheKey } from './web-cache.mjs';
 
 const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'jpe', 'png', 'gif', 'bmp', 'tif', 'tiff', 'webp', 'avif']);
 const VIDEO_EXTS = new Set(['mp4', 'm4v', 'mov', 'webm', 'ogv']);
@@ -180,6 +181,8 @@ export class WebLocalBackend {
     this._failed = new Map(); // photoId -> { photo_id, filename, path, error }
     this._lastFlagged = false;
     this._lastFailedCount = 0;
+    this.cache = new WebCacheManager();
+    this.cache.init().then((info) => this.emit('Cache.changed', info));
     initWasmIfAvailable().then((ok) => {
       this.wasmReady = ok;
       this.emit('engine', ok ? 'WASM SIMD' : 'Canvas 2D');
@@ -282,16 +285,85 @@ export class WebLocalBackend {
     for (const fn of this.listeners.get(event) || []) fn(payload);
   }
 
+  getCacheInfo() {
+    return this.cache.getInfo();
+  }
+
+  async pickCacheFolder() {
+    if (!window.showDirectoryPicker) {
+      throw new Error('Cache folder picker (FSA) requires Chromium.');
+    }
+    const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+    await this.cache.setCacheFolder(handle);
+    const info = this.cache.getInfo();
+    this.emit('Cache.changed', info);
+    return info;
+  }
+
+  async resumeCacheFolder() {
+    const ok = await this.cache.resumeCacheFolder();
+    const info = this.cache.getInfo();
+    this.emit('Cache.changed', info);
+    return { ok, info };
+  }
+
+  async detachCacheFolder() {
+    await this.cache.detachCacheFolder();
+    const info = this.cache.getInfo();
+    this.emit('Cache.changed', info);
+    return info;
+  }
+
+  async clearThumbCache() {
+    await this.cache.clearThumbs();
+    const info = this.cache.getInfo();
+    this.emit('Cache.changed', info);
+    return info;
+  }
+
+  async reopenSavedFolder(savedId) {
+    const handle = await this.cache.getSavedFolderHandle(savedId);
+    if (!handle) throw new Error('Saved folder handle no longer available');
+    return this.openFsaDirectory(handle);
+  }
+
+  async removeSavedFolder(savedId) {
+    await this.cache.removeSavedFolder(savedId);
+    const info = this.cache.getInfo();
+    this.emit('Cache.changed', info);
+    return info;
+  }
+
   /**
-   * Open a local folder via File System Access API (Chromium desktop, read/write sidecars).
+   * Open a local folder via File System Access API (Chromium, read/write sidecars).
+   * Accepts an optional saved FileSystemDirectoryHandle from IndexedDB for 1-click reopen.
    * Streams entries directly in small progressive batches (breadth-first, one folder at a time),
    * yielding between batches so massive folders show live progress immediately.
    */
-  async openFsaDirectory() {
-    if (!window.showDirectoryPicker) {
-      throw new Error('Folder picker (FSA) is only supported on Chromium desktop. Use "Pick Photos" or Drag & Drop instead.');
+  async openFsaDirectory(existingHandle = null) {
+    let rootHandle = existingHandle;
+    if (rootHandle) {
+      let perm = await rootHandle.queryPermission?.({ mode: 'readwrite' });
+      if (perm !== 'granted') {
+        perm = await rootHandle.requestPermission?.({ mode: 'readwrite' }).catch(() => 'denied');
+      }
+      if (perm !== 'granted') {
+        perm = await rootHandle.requestPermission?.({ mode: 'read' }).catch(() => 'denied');
+      }
+      if (perm !== 'granted') {
+        throw new Error(`Permission denied for "${rootHandle.name}"`);
+      }
+    } else {
+      if (!window.showDirectoryPicker) {
+        throw new Error('Folder picker (FSA) is only supported on Chromium. Use "Pick Photos" or Drag & Drop instead.');
+      }
+      rootHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
     }
-    const rootHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+
+    // Persist handle in IndexedDB so the user can reopen in 1 click next visit
+    await this.cache.saveLibraryFolder(rootHandle);
+    this.emit('Cache.changed', this.cache.getInfo());
+
     // Cancel any previous in-flight scan before starting a new one
     if (this.scanning) {
       this.cancelScan();
@@ -776,10 +848,20 @@ export class WebLocalBackend {
             job.resolve(job.rec.thumbUrl);
             return;
           }
+          const cacheKey = makeThumbCacheKey(job.rec.summary);
+          const cachedBlob = await this.cache.getThumbBlob(cacheKey);
+          if (cachedBlob) {
+            job.rec.thumbUrl = URL.createObjectURL(cachedBlob);
+            this._recordOk(job.photo.id);
+            job.resolve(job.rec.thumbUrl);
+            return;
+          }
           const blob = await renderPhotoBlob(job.rec.file, job.rec.ops, 360, 0.8);
           job.rec.thumbUrl = URL.createObjectURL(blob);
           this._recordOk(job.photo.id);
           job.resolve(job.rec.thumbUrl);
+          // Persist thumbnail asynchronously without blocking paint
+          this.cache.putThumbBlob(cacheKey, blob).catch(() => {});
         } catch (err) {
           this._recordFailure(job.photo.id, job.rec.summary.filename, job.rec.summary.path, err?.message || 'cannot decode image');
           job.rec.thumbUrl = UNREADABLE_SVG_URL;
