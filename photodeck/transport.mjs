@@ -135,6 +135,12 @@ export class DaemonBackend {
   }
 }
 
+const UNREADABLE_SVG_URL =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><rect width="320" height="240" fill="#181c24"/><path d="M136 86 L184 134 M184 86 L136 134" stroke="#7d899d" stroke-width="6" stroke-linecap="round"/><text x="160" y="176" text-anchor="middle" fill="#8b949e" font-family="system-ui,sans-serif" font-size="14" font-weight="600">Cannot read</text></svg>'
+  );
+
 export class WebLocalBackend {
   constructor() {
     this.mode = 'web';
@@ -143,10 +149,48 @@ export class WebLocalBackend {
     this.photos = new Map();  // photoId -> { summary, file, ops, thumbUrl, previewUrl, origUrl }
     this.lastElapsedMs = 0;
     this.wasmReady = false;
+    this._attempted = new Set();
+    this._failed = new Map(); // photoId -> { photo_id, filename, path, error }
+    this._lastFlagged = false;
+    this._lastFailedCount = 0;
     initWasmIfAvailable().then((ok) => {
       this.wasmReady = ok;
       this.emit('engine', ok ? 'WASM SIMD' : 'Canvas 2D');
     });
+  }
+
+  _recordOk(id) {
+    this._attempted.add(id);
+    this._failed.delete(id);
+  }
+
+  _recordFailure(id, filename, path, error) {
+    this._attempted.add(id);
+    this._failed.set(id, { photo_id: id, filename, path, error: String(error || 'unreadable') });
+    const rep = this._healthReport();
+    const crossed = rep.possible_bug && !this._lastFlagged;
+    const jumped = rep.possible_bug && rep.failed_count >= this._lastFailedCount + 5;
+    if (crossed || jumped) {
+      this._lastFlagged = rep.possible_bug;
+      this._lastFailedCount = rep.failed_count;
+      this.emit('Library.health', rep);
+    }
+  }
+
+  _healthReport() {
+    const attempted = this._attempted.size;
+    const failed_count = this._failed.size;
+    const ratio = attempted > 0 ? failed_count / attempted : 0;
+    const possible_bug = (failed_count >= 5 && ratio >= 0.25) || failed_count >= 15;
+    return {
+      attempted,
+      failed_count,
+      possible_bug,
+      summary: possible_bug
+        ? `${failed_count} of ${attempted} files could not be read — this may indicate a decoder bug, unsupported format, or unreadable storage.`
+        : null,
+      samples: Array.from(this._failed.values()).slice(0, 20),
+    };
   }
 
   get label() {
@@ -202,11 +246,17 @@ export class WebLocalBackend {
       } else if (handle.kind === 'file') {
         const kind = classifyExt(name);
         if (!kind) continue;
-        const file = await handle.getFile();
-        const mtime = Math.floor((file.lastModified || Date.now()) / 1000);
-        latestMtime = Math.max(latestMtime, mtime);
         const fullPath = `${relPath}/${name}`;
         const id = shortHash(fullPath);
+        let file;
+        try {
+          file = await handle.getFile();
+        } catch (err) {
+          this._recordFailure(id, name, fullPath, err?.message || 'cannot read file');
+          continue;
+        }
+        const mtime = Math.floor((file.lastModified || Date.now()) / 1000);
+        latestMtime = Math.max(latestMtime, mtime);
         const meta = sidecarMap[name] || { starred: false, caption: '', ops: [] };
         const editHash = meta.ops.length ? shortHash(serializeFilters(meta.ops) + JSON.stringify(meta.ops)) : 'orig';
 
@@ -251,10 +301,12 @@ export class WebLocalBackend {
       });
     }
 
-    // Recurse up to reasonable depth (skipping ignored dirs)
+    // Recurse up to reasonable depth (skipping ignored or unreadable dirs)
     for (const [subName, subHandle] of subdirs) {
       if (/^(node_modules|\.git|target|originals)$/i.test(subName)) continue;
-      await this._scanDirHandle(subHandle, `${relPath}/${subName}`);
+      try {
+        await this._scanDirHandle(subHandle, `${relPath}/${subName}`);
+      } catch { /* skip unreadable subfolder without breaking the full scan */ }
     }
   }
 
@@ -343,6 +395,9 @@ export class WebLocalBackend {
       case 'Library.scan':
         return this._status();
 
+      case 'Library.getHealth':
+        return this._healthReport();
+
       case 'Library.listFolders':
         return Array.from(this.folders.values())
           .map((f) => ({ id: f.id, name: f.name, path: f.path, photo_count: f.photoIds.length, latest_mtime: f.latest_mtime }))
@@ -375,12 +430,16 @@ export class WebLocalBackend {
         for (const grp of bySize.values()) {
           if (grp.length < 2) continue;
           for (const r of grp) {
-            const buf = await r.file.arrayBuffer();
-            const digest = await crypto.subtle.digest('SHA-256', buf);
-            const hex = Array.from(new Uint8Array(digest)).slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
-            const arr = byHash.get(hex) || [];
-            arr.push(r.summary);
-            byHash.set(hex, arr);
+            try {
+              const buf = await r.file.arrayBuffer();
+              const digest = await crypto.subtle.digest('SHA-256', buf);
+              const hex = Array.from(new Uint8Array(digest)).slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
+              const arr = byHash.get(hex) || [];
+              arr.push(r.summary);
+              byHash.set(hex, arr);
+            } catch (err) {
+              this._recordFailure(r.summary.id, r.summary.filename, r.summary.path, err?.message || 'cannot read file');
+            }
           }
         }
         return Array.from(byHash.entries())
@@ -448,27 +507,34 @@ export class WebLocalBackend {
       }
 
       case 'Export.toFolder': {
-        // In browser Full-Web mode, download the rendered photo(s) directly
+        // In browser Full-Web mode, download the rendered photo(s) directly (per-file isolated)
         const fmtMime = params.format === 'png' ? 'image/png' : params.format === 'webp' ? 'image/webp' : 'image/jpeg';
         const ext = params.format === 'png' ? 'png' : params.format === 'webp' ? 'webp' : 'jpg';
         const files = [];
+        const errors = [];
         for (const pid of params.photo_ids || []) {
           const rec = this.photos.get(pid);
           if (!rec) continue;
-          const blob = rec.summary.kind === 'video'
-            ? rec.file
-            : await renderPhotoBlob(rec.file, rec.ops, params.max_dim || 0, (params.quality || 92) / 100, fmtMime);
-          const a = document.createElement('a');
-          const url = URL.createObjectURL(blob);
-          const stem = rec.summary.filename.replace(/\.[^.]+$/, '');
-          const outName = `${stem}_edited.${ext}`;
-          a.href = url;
-          a.download = outName;
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(url), 5000);
-          files.push(outName);
+          try {
+            const blob = rec.summary.kind === 'video'
+              ? rec.file
+              : await renderPhotoBlob(rec.file, rec.ops, params.max_dim || 0, (params.quality || 92) / 100, fmtMime);
+            const a = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            const stem = rec.summary.filename.replace(/\.[^.]+$/, '');
+            const outName = `${stem}_edited.${ext}`;
+            a.href = url;
+            a.download = outName;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+            files.push(outName);
+          } catch (err) {
+            const msg = `${rec.summary.filename}: ${err?.message || 'cannot read'}`;
+            errors.push(msg);
+            this._recordFailure(rec.summary.id, rec.summary.filename, rec.summary.path, err?.message || 'export failed');
+          }
         }
-        return { exported: files.length, failed: 0, dest_dir: 'Browser Downloads', files, errors: [] };
+        return { exported: files.length, failed: errors.length, dest_dir: 'Browser Downloads', files, errors };
       }
 
       default:
@@ -478,33 +544,47 @@ export class WebLocalBackend {
 
   async getThumbUrl(photo) {
     const rec = this.photos.get(photo.id);
-    if (!rec) return '';
+    if (!rec) return UNREADABLE_SVG_URL;
     if (rec.thumbUrl) return rec.thumbUrl;
     if (rec.summary.kind === 'video') {
       rec.thumbUrl = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><rect width="320" height="240" fill="#181c24"/><polygon points="130,85 130,155 200,120" fill="#00C9A7"/></svg>');
+      this._recordOk(photo.id);
       return rec.thumbUrl;
     }
-    const blob = await renderPhotoBlob(rec.file, rec.ops, 360, 0.8);
-    rec.thumbUrl = URL.createObjectURL(blob);
-    return rec.thumbUrl;
+    try {
+      const blob = await renderPhotoBlob(rec.file, rec.ops, 360, 0.8);
+      rec.thumbUrl = URL.createObjectURL(blob);
+      this._recordOk(photo.id);
+      return rec.thumbUrl;
+    } catch (err) {
+      this._recordFailure(photo.id, rec.summary.filename, rec.summary.path, err?.message || 'cannot decode image');
+      rec.thumbUrl = UNREADABLE_SVG_URL;
+      return rec.thumbUrl;
+    }
   }
 
   async getPreviewUrl(photo, original = false) {
     const rec = this.photos.get(photo.id);
-    if (!rec) return '';
-    if (original) {
-      if (!rec.origUrl) rec.origUrl = URL.createObjectURL(rec.file);
-      return rec.origUrl;
+    if (!rec) throw new Error('photo not found');
+    try {
+      if (original || !rec.ops.length) {
+        // Verify decodability once so corrupt images show a clean "Cannot read" state
+        const bm = await createImageBitmap(rec.file);
+        bm.close();
+        if (!rec.origUrl) rec.origUrl = URL.createObjectURL(rec.file);
+        this._recordOk(photo.id);
+        return rec.origUrl;
+      }
+      if (!rec.previewUrl) {
+        const blob = await renderPhotoBlob(rec.file, rec.ops, 1600, 0.9);
+        rec.previewUrl = URL.createObjectURL(blob);
+      }
+      this._recordOk(photo.id);
+      return rec.previewUrl;
+    } catch (err) {
+      this._recordFailure(photo.id, rec.summary.filename, rec.summary.path, err?.message || 'cannot decode image');
+      throw new Error(`Cannot read file (${err?.message || 'corrupted or unsupported format'})`);
     }
-    if (!rec.ops.length) {
-      if (!rec.origUrl) rec.origUrl = URL.createObjectURL(rec.file);
-      return rec.origUrl;
-    }
-    if (!rec.previewUrl) {
-      const blob = await renderPhotoBlob(rec.file, rec.ops, 1600, 0.9);
-      rec.previewUrl = URL.createObjectURL(blob);
-    }
-    return rec.previewUrl;
   }
 
   getMediaUrl(photo) {
@@ -517,8 +597,12 @@ export class WebLocalBackend {
   async getHistogram(photo) {
     const rec = this.photos.get(photo.id);
     if (!rec || rec.summary.kind === 'video') return null;
-    const blob = rec.ops.length ? await renderPhotoBlob(rec.file, rec.ops, 360, 0.85) : rec.file;
-    return await computeHistogramFromBlob(blob);
+    try {
+      const blob = rec.ops.length ? await renderPhotoBlob(rec.file, rec.ops, 360, 0.85) : rec.file;
+      return await computeHistogramFromBlob(blob);
+    } catch {
+      return null;
+    }
   }
 }
 
