@@ -1,0 +1,441 @@
+// Pure ES-module client-side photo engine for Full-Web mode.
+// Auto-upgrades to Rust WASM (`./pkg/photodeck_wasm.js`) when compiled & present,
+// otherwise runs an equivalent zero-dependency Canvas 2D pixel pipeline + sidecar parser.
+
+let wasmMod = null;
+let wasmInitTried = false;
+
+export async function initWasmIfAvailable() {
+  if (wasmInitTried) return Boolean(wasmMod);
+  wasmInitTried = true;
+  try {
+    const url = new URL('./pkg/photodeck_wasm.js', import.meta.url).href;
+    const probe = await fetch(url, { method: 'HEAD' });
+    if (!probe.ok) return false;
+    const mod = await import(url);
+    await mod.default();
+    wasmMod = mod;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function isWasmActive() {
+  return Boolean(wasmMod);
+}
+
+// --- Sidecar (.photodeck.ini) Parser & Serializer (lossless) ---
+
+export function decodeCrop64(hex) {
+  const cleaned = hex.trim().replace(/^0x/i, '');
+  if (!/^[0-9a-f]{1,16}$/i.test(cleaned)) return null;
+  const packed = BigInt('0x' + cleaned);
+  const left = Number((packed >> 48n) & 0xffffn) / 65535;
+  const top = Number((packed >> 32n) & 0xffffn) / 65535;
+  const right = Number((packed >> 16n) & 0xffffn) / 65535;
+  const bottom = Number(packed & 0xffffn) / 65535;
+  return right > left && bottom > top ? { left, top, right, bottom } : null;
+}
+
+export function encodeCrop64(left, top, right, bottom) {
+  const u16 = (v) => BigInt(Math.round(Math.max(0, Math.min(1, v)) * 65535));
+  const packed = (u16(left) << 48n) | (u16(top) << 32n) | (u16(right) << 16n) | u16(bottom);
+  return packed.toString(16).padStart(16, '0');
+}
+
+export function parseSidecar(iniText) {
+  if (wasmMod) {
+    try {
+      return JSON.parse(wasmMod.parse_sidecar_json(iniText));
+    } catch { /* fallback below */ }
+  }
+  const map = {};
+  let section = null;
+  for (const rawLine of (iniText || '').split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith(';') || line.startsWith('#')) continue;
+    if (line.startsWith('[') && line.endsWith(']')) {
+      section = line.slice(1, -1);
+      if (!/^(folder|contacts|encoding)$/i.test(section)) {
+        map[section] ??= { starred: false, caption: '', ops: [] };
+      } else {
+        section = null;
+      }
+      continue;
+    }
+    if (!section) continue;
+    const eq = line.indexOf('=');
+    if (eq < 0) continue;
+    const k = line.slice(0, eq).trim().toLowerCase();
+    const v = line.slice(eq + 1).trim();
+    const entry = map[section];
+    if (k === 'star') entry.starred = /^(yes|1|true)$/i.test(v);
+    else if (k === 'caption') entry.caption = v;
+    else if (k === 'rotate') {
+      const m = v.match(/rotate\((\d+)\)/i) || v.match(/^(\d+)$/);
+      const turns = m ? Number(m[1]) % 4 : 0;
+      if (turns) entry.ops.unshift({ type: 'rotate', turns });
+    } else if (k === 'filters') {
+      entry.ops.push(...parseFilters(v));
+    }
+  }
+  return map;
+}
+
+export function updateSidecar(existingIni, filename, { starred, caption, ops }) {
+  if (wasmMod) {
+    try {
+      return wasmMod.update_sidecar_entry(existingIni || '', filename, Boolean(starred), caption || '', JSON.stringify(ops || []));
+    } catch { /* fallback below */ }
+  }
+  // Lossless section-preserving update
+  const sections = [];
+  let cur = null;
+  for (const rawLine of (existingIni || '').split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith(';') || line.startsWith('#')) continue;
+    if (line.startsWith('[') && line.endsWith(']')) {
+      const name = line.slice(1, -1);
+      cur = sections.find((s) => s.name === name);
+      if (!cur) {
+        cur = { name, pairs: [] };
+        sections.push(cur);
+      }
+    } else if (cur && line.includes('=')) {
+      const eq = line.indexOf('=');
+      const k = line.slice(0, eq).trim();
+      const v = line.slice(eq + 1).trim();
+      const ex = cur.pairs.find((p) => p[0].toLowerCase() === k.toLowerCase());
+      if (ex) ex[1] = v;
+      else cur.pairs.push([k, v]);
+    }
+  }
+
+  let target = sections.find((s) => s.name.toLowerCase() === filename.toLowerCase());
+  if (!target) {
+    target = { name: filename, pairs: [] };
+    sections.push(target);
+  }
+  const setOrDel = (key, val) => {
+    const i = target.pairs.findIndex((p) => p[0].toLowerCase() === key);
+    if (val) {
+      if (i >= 0) target.pairs[i][1] = val;
+      else target.pairs.push([key, val]);
+    } else if (i >= 0) {
+      target.pairs.splice(i, 1);
+    }
+  };
+
+  setOrDel('star', starred ? 'yes' : null);
+  setOrDel('caption', caption ? caption.replace(/[\r\n]/g, ' ') : null);
+  const turns = (ops || []).reduce((acc, o) => acc + (o.type === 'rotate' ? o.turns : 0), 0) % 4;
+  setOrDel('rotate', turns ? `rotate(${turns})` : null);
+  const flt = serializeFilters(ops || []);
+  setOrDel('filters', flt || null);
+
+  let out = '';
+  for (const s of sections) {
+    if (!s.pairs.length) continue;
+    out += `[${s.name}]\n`;
+    for (const [k, v] of s.pairs) out += `${k}=${v}\n`;
+  }
+  return out;
+}
+
+function parseFilters(raw) {
+  const ops = [];
+  for (const tok of raw.split(';')) {
+    const t = tok.trim();
+    if (!t || !t.includes('=')) continue;
+    const eq = t.indexOf('=');
+    const name = t.slice(0, eq).trim();
+    const args = t.slice(eq + 1).split(',').map((s) => s.trim());
+    const f = (i, d) => {
+      const n = Number(args[i]);
+      return Number.isFinite(n) ? n : d;
+    };
+    if (name === 'crop64' && args[1]) {
+      const c = decodeCrop64(args[1]);
+      if (c) ops.push({ type: 'crop', ...c });
+    } else if (name === 'tilt') {
+      const deg = Math.max(-10, Math.min(10, f(1, 0) * 10));
+      if (Math.abs(deg) > 0.01) ops.push({ type: 'straighten', angle_deg: deg });
+    } else if (name === 'enhance') ops.push({ type: 'feeling_lucky' });
+    else if (name === 'autolight' || name === 'autocontrast') ops.push({ type: 'auto_contrast' });
+    else if (name === 'autocolor') ops.push({ type: 'auto_color' });
+    else if (name === 'finetune2' || name === 'finetune') {
+      ops.push({ type: 'tuning', fill_light: f(1, 0), highlights: f(2, 0), shadows: f(3, 0), color_temp: f(4, 0) });
+    } else if (name === 'bw') ops.push({ type: 'bw' });
+    else if (name === 'sepia') ops.push({ type: 'sepia' });
+    else if (name === 'warm') ops.push({ type: 'warmify' });
+    else if (name === 'sat') ops.push({ type: 'saturation', amount: f(1, 0) });
+    else if (name === 'unsharp2' || name === 'unsharp') ops.push({ type: 'sharpen', amount: f(1, 0.6) });
+    else if (name.toLowerCase() === 'vignette') ops.push({ type: 'vignette', strength: f(1, 0.5), radius: f(2, 0.65) });
+    else if (name.toLowerCase() === 'invert') ops.push({ type: 'invert' });
+    else if (name === 'vtrim') {
+      const start = Math.max(0, f(1, 0));
+      const end = f(2, -1);
+      ops.push({ type: 'video_trim', start_sec: start, end_sec: end > start ? end : null });
+    }
+  }
+  return ops;
+}
+
+export function serializeFilters(ops) {
+  const parts = [];
+  for (const op of ops || []) {
+    switch (op.type) {
+      case 'crop': parts.push(`crop64=1,${encodeCrop64(op.left, op.top, op.right, op.bottom)}`); break;
+      case 'straighten': parts.push(`tilt=1,${(op.angle_deg / 10).toFixed(6)},0`); break;
+      case 'feeling_lucky': parts.push('enhance=1'); break;
+      case 'auto_contrast': parts.push('autolight=1'); break;
+      case 'auto_color': parts.push('autocolor=1'); break;
+      case 'tuning': parts.push(`finetune2=1,${op.fill_light.toFixed(6)},${op.highlights.toFixed(6)},${op.shadows.toFixed(6)},${op.color_temp.toFixed(6)},0`); break;
+      case 'bw': parts.push('bw=1'); break;
+      case 'sepia': parts.push('sepia=1'); break;
+      case 'warmify': parts.push('warm=1'); break;
+      case 'saturation': parts.push(`sat=1,${op.amount.toFixed(6)}`); break;
+      case 'sharpen': parts.push(`unsharp2=1,${op.amount.toFixed(6)}`); break;
+      case 'vignette': parts.push(`vignette=1,${op.strength.toFixed(6)},${op.radius.toFixed(6)}`); break;
+      case 'invert': parts.push('invert=1'); break;
+      case 'video_trim': parts.push(`vtrim=1,${op.start_sec.toFixed(3)},${(op.end_sec ?? -1).toFixed(3)}`); break;
+    }
+  }
+  return parts.length ? parts.join(';') + ';' : '';
+}
+
+// --- Client-Side Image Pipeline (WASM when available, Canvas 2D fallback otherwise) ---
+
+export async function renderPhotoBlob(file, ops, maxDim = 1600, quality = 0.88, format = 'image/jpeg') {
+  if (wasmMod && format === 'image/jpeg') {
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const q = Math.round(quality * 100);
+      const out = maxDim <= 420
+        ? wasmMod.render_thumb_jpeg(bytes, JSON.stringify(ops || []), maxDim, q)
+        : (() => {
+            const p = new wasmMod.WasmPhoto(bytes, maxDim);
+            try { return p.render_jpeg(JSON.stringify(ops || []), maxDim, q); }
+            finally { p.free(); }
+          })();
+      return new Blob([out], { type: 'image/jpeg' });
+    } catch { /* fallback to Canvas 2D */ }
+  }
+
+  const bitmap = await createImageBitmap(file);
+  try {
+    let w = bitmap.width;
+    let h = bitmap.height;
+    const preLimit = maxDim > 0 ? maxDim : Math.max(w, h);
+    if (Math.max(w, h) > preLimit) {
+      const s = preLimit / Math.max(w, h);
+      w = Math.max(1, Math.round(w * s));
+      h = Math.max(1, Math.round(h * s));
+    }
+
+    let canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    let ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bitmap, 0, 0, w, h);
+
+    for (const op of ops || []) {
+      canvas = applyCanvasOp(canvas, op);
+    }
+
+    return await new Promise((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('encode failed'))), format, quality)
+    );
+  } finally {
+    bitmap.close();
+  }
+}
+
+export async function computeHistogramFromBlob(blob) {
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const scale = Math.min(1, 320 / Math.max(bitmap.width, bitmap.height));
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    const d = ctx.getImageData(0, 0, w, h).data;
+    const r = new Array(256).fill(0);
+    const g = new Array(256).fill(0);
+    const b = new Array(256).fill(0);
+    const luma = new Array(256).fill(0);
+    for (let i = 0; i < d.length; i += 4) {
+      const pr = d[i], pg = d[i + 1], pb = d[i + 2];
+      r[pr]++; g[pg]++; b[pb]++;
+      luma[Math.min(255, (pr * 54 + pg * 183 + pb * 19) >> 8)]++;
+    }
+    return { r, g, b, luma };
+  } finally {
+    bitmap.close();
+  }
+}
+
+function applyCanvasOp(src, op) {
+  const w = src.width, h = src.height;
+  if (op.type === 'rotate') {
+    const turns = ((op.turns % 4) + 4) % 4;
+    if (!turns) return src;
+    const dst = document.createElement('canvas');
+    dst.width = turns % 2 === 1 ? h : w;
+    dst.height = turns % 2 === 1 ? w : h;
+    const ctx = dst.getContext('2d');
+    ctx.translate(dst.width / 2, dst.height / 2);
+    ctx.rotate((turns * Math.PI) / 2);
+    ctx.drawImage(src, -w / 2, -h / 2);
+    return dst;
+  }
+  if (op.type === 'crop') {
+    const x0 = Math.round(Math.max(0, Math.min(1, op.left)) * w);
+    const y0 = Math.round(Math.max(0, Math.min(1, op.top)) * h);
+    const cw = Math.max(1, Math.round(Math.max(0, Math.min(1, op.right)) * w) - x0);
+    const ch = Math.max(1, Math.round(Math.max(0, Math.min(1, op.bottom)) * h) - y0);
+    const dst = document.createElement('canvas');
+    dst.width = cw;
+    dst.height = ch;
+    dst.getContext('2d').drawImage(src, x0, y0, cw, ch, 0, 0, cw, ch);
+    return dst;
+  }
+  if (op.type === 'straighten' && Math.abs(op.angle_deg) > 0.05) {
+    const rad = (op.angle_deg * Math.PI) / 180;
+    const c = Math.abs(Math.cos(rad)), s = Math.abs(Math.sin(rad));
+    const scale = Math.min(w / (w * c + h * s), h / (h * c + w * s));
+    const ow = Math.max(1, Math.floor(w * scale));
+    const oh = Math.max(1, Math.floor(h * scale));
+    const dst = document.createElement('canvas');
+    dst.width = ow;
+    dst.height = oh;
+    const ctx = dst.getContext('2d');
+    ctx.translate(ow / 2, oh / 2);
+    ctx.rotate(-rad);
+    ctx.drawImage(src, -w / 2, -h / 2);
+    return dst;
+  }
+
+  const ctx = src.getContext('2d', { willReadFrequently: true });
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+
+  if (op.type === 'bw') {
+    for (let i = 0; i < d.length; i += 4) {
+      const y = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) | 0;
+      d[i] = d[i + 1] = d[i + 2] = y;
+    }
+  } else if (op.type === 'sepia') {
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      d[i] = Math.min(255, 0.393 * r + 0.769 * g + 0.189 * b);
+      d[i + 1] = Math.min(255, 0.349 * r + 0.686 * g + 0.168 * b);
+      d[i + 2] = Math.min(255, 0.272 * r + 0.534 * g + 0.131 * b);
+    }
+  } else if (op.type === 'invert') {
+    for (let i = 0; i < d.length; i += 4) {
+      d[i] = 255 - d[i]; d[i + 1] = 255 - d[i + 1]; d[i + 2] = 255 - d[i + 2];
+    }
+  } else if (op.type === 'saturation') {
+    const f = 1 + op.amount;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      d[i] = clamp255(l + (r - l) * f);
+      d[i + 1] = clamp255(l + (g - l) * f);
+      d[i + 2] = clamp255(l + (b - l) * f);
+    }
+  } else if (op.type === 'tuning' || op.type === 'warmify') {
+    const fill = op.type === 'warmify' ? 0.05 : op.fill_light;
+    const hi = op.type === 'warmify' ? 0 : op.highlights;
+    const sh = op.type === 'warmify' ? 0.05 : op.shadows;
+    const temp = op.type === 'warmify' ? 0.28 : op.color_temp;
+    const lut = new Float32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let x = i / 255;
+      if (fill > 0.001) {
+        const lifted = Math.pow(x, 1 / (1 + fill * 1.4));
+        x = x + (lifted - x) * (0.35 + 0.65 * Math.pow(1 - x, 1.2));
+      }
+      if (hi > 0.001) x += hi * 0.45 * x * x * (1 - x * 0.4);
+      if (sh > 0.001) x -= sh * 0.45 * (1 - x) * (1 - x) * Math.sqrt(x);
+      lut[i] = Math.max(0, Math.min(1, x));
+    }
+    const rm = (1 + temp * 0.22) * 255, gm = (1 + temp * 0.03) * 255, bm = (1 - temp * 0.22) * 255;
+    for (let i = 0; i < d.length; i += 4) {
+      d[i] = clamp255(lut[d[i]] * rm);
+      d[i + 1] = clamp255(lut[d[i + 1]] * gm);
+      d[i + 2] = clamp255(lut[d[i + 2]] * bm);
+    }
+  } else if (op.type === 'auto_contrast' || op.type === 'auto_color' || op.type === 'feeling_lucky') {
+    autoStretchPixels(d, op.type);
+  } else if (op.type === 'vignette') {
+    const cx = w / 2, cy = h / 2, maxR = Math.hypot(cx, cy) || 1;
+    const inner = (op.radius ?? 0.65) * 0.55;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const dist = Math.hypot(x - cx, y - cy) / maxR;
+        const t = Math.max(0, Math.min(1, (dist - inner) / Math.max(0.01, 1 - inner)));
+        const mul = 1 - t * t * (3 - 2 * t) * op.strength * 0.85;
+        const idx = (y * w + x) * 4;
+        d[idx] *= mul; d[idx + 1] *= mul; d[idx + 2] *= mul;
+      }
+    }
+  } else if (op.type === 'sharpen' && op.amount > 0.05) {
+    // Fast 3x3 unsharp kernel on canvas
+    const copy = new Uint8ClampedArray(d);
+    const amt = op.amount * 0.45;
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const i = (y * w + x) * 4;
+        for (let c = 0; c < 3; c++) {
+          const blur = (copy[i - 4 + c] + copy[i + 4 + c] + copy[i - w * 4 + c] + copy[i + w * 4 + c]) * 0.25;
+          d[i + c] = clamp255(copy[i + c] + (copy[i + c] - blur) * amt);
+        }
+      }
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+  return src;
+}
+
+function autoStretchPixels(d, mode) {
+  const total = d.length / 4;
+  if (!total) return;
+  const hists = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
+  for (let i = 0; i < d.length; i += 4) {
+    hists[0][d[i]]++; hists[1][d[i + 1]]++; hists[2][d[i + 2]]++;
+  }
+  const bounds = (hist) => {
+    let acc = 0, lo = 0, hi = 255, gotLo = false;
+    const loT = total * 0.005, hiT = total * 0.995;
+    for (let i = 0; i < 256; i++) {
+      acc += hist[i];
+      if (!gotLo && acc >= loT) { lo = i; gotLo = true; }
+      if (acc >= hiT) { hi = i; break; }
+    }
+    return [lo, hi];
+  };
+  const blend = mode === 'auto_contrast' ? 1.0 : 0.7;
+  const luts = [0, 1, 2].map((c) => {
+    const [lo, hi] = bounds(hists[c]);
+    const sc = hi > lo + 4 ? 255 / (hi - lo) : 1;
+    const lut = new Uint8Array(256);
+    for (let i = 0; i < 256; i++) {
+      lut[i] = clamp255(i * (1 - blend) + Math.max(0, Math.min(255, (i - lo) * sc)) * blend);
+    }
+    return lut;
+  });
+  for (let i = 0; i < d.length; i += 4) {
+    d[i] = luts[0][d[i]]; d[i + 1] = luts[1][d[i + 1]]; d[i + 2] = luts[2][d[i + 2]];
+  }
+}
+
+function clamp255(v) {
+  return v < 0 ? 0 : v > 255 ? 255 : v | 0;
+}
