@@ -5,10 +5,9 @@ Fast, local-first photo viewer & non-destructive editor built with Lit 2.8 (`<tc
 ## Architecture
 
 - `photodeck.mjs` — `<tc-photodeck>` LitElement studio UI (virtualized 100k-ready grid, Photo Tray hold dock, A/A & A/B side-by-side compare, Basic/Tone/Effects non-destructive editing, live RGB histogram, EXIF inspector, video player).
-- `transport.mjs` — Dual backend:
-  - **`WebLocalBackend`** (default on static `tibi.rocks`): 100% client-side using File System Access API (`showDirectoryPicker({ mode: 'readwrite' })`), drag & drop, and `<input type="file" multiple>`, persisting edits to `.photodeck.ini` when folder write access is granted.
-  - **`DaemonBackend`** (optional): click the status pill in the top bar to connect to a local or LAN `photodeck-headless` Rust binary over standard HTTP POST `/api/rpc` + SSE `/api/events` (no WebSockets). Works cleanly behind HTTPS reverse proxies (Caddy, Nginx, Tailscale Serve) with strict `--allow-origin` CORS and optional `--token` exchanged via `POST /api/auth` into an `HttpOnly; SameSite=Strict` cookie (no secrets in query strings).
-- `web-engine.mjs` — Automatically loads `./pkg/photodeck_wasm.js` (compiled from the sibling `photodeck` Rust repo's `photodeck-wasm` crate) when present, and falls back seamlessly to a built-in Canvas 2D pixel pipeline + `.photodeck.ini` sidecar parser when `./pkg/` is absent.
+- `transport.mjs` — Standalone client-side **`WebLocalBackend`** using File System Access API (`showDirectoryPicker({ mode: 'readwrite' })`), drag & drop, and `<input type="file" multiple>`, persisting edits to `.photodeck.ini` when folder write access is granted. (Server/daemon connect removed so public PhotoDeck is purely standalone.)
+- `web-engine.mjs` — Automatically loads `./pkg/photodeck_wasm.js` (compiled from the sibling `photodeck` Rust repo's `photodeck-wasm` crate) when present, hosts pluggable THMB ABI v1 `.wasm` thumbnailer plugins (`wasm-plugins.mjs` + `plugins/plugins.json`), and falls back seamlessly to a built-in Canvas 2D pixel pipeline + `.photodeck.ini` sidecar parser when `./pkg/` is absent.
+- `wasm-plugins.mjs` & `plugins/` — Lazy-loading THMB ABI v1 WASM thumbnailer host (`0 KB` fetched at page load; fetches ~75 KB zero-import Rust SIMD `.wasm` modules like `thumb_stl.wasm` on demand inside `render-worker.mjs`). Built from the same Rust crate (`crates/photodeck-thumb-stl`) used natively by `photodeck-headless` and `photodeck-desktop` (`make wasm-plugins`).
 
 ## Upgrading Client-Side Engine to Rust WASM (`pkg/`)
 

@@ -1,15 +1,16 @@
-// Dual-mode transport layer for PhotoDeck:
-// 1. DaemonBackend  — connects to photodeck-headless over standard HTTP POST /api/rpc + SSE (/api/events).
-//                     Proxy-friendly (Caddy, Nginx, Traefik, Tailscale) with HttpOnly cookie / Bearer token auth.
-// 2. WebLocalBackend — 100% browser-only mode (FSA read/write folder + drag-drop + file picker + WASM/Canvas engine).
+// Standalone browser-only transport layer for PhotoDeck:
+// WebLocalBackend — 100% browser-only mode (FSA read/write folder + drag-drop + file picker + WASM/Canvas engine).
 
 import {
+  broadcastPluginsToWorkers,
   computeHistogramFromBlob,
+  initThumbPlugins,
   initWasmIfAvailable,
   isWasmActive,
   parseSidecar,
   renderPhotoBlob,
   serializeFilters,
+  thumbPlugins,
   updateSidecar,
 } from './web-engine.mjs';
 import { WebCacheManager, makeThumbCacheKey } from './web-cache.mjs';
@@ -21,6 +22,7 @@ function classifyExt(name) {
   const ext = (name.split('.').pop() || '').toLowerCase();
   if (IMAGE_EXTS.has(ext)) return 'photo';
   if (VIDEO_EXTS.has(ext)) return 'video';
+  if (thumbPlugins.getActiveExtensions().has(ext)) return 'plugin';
   return null;
 }
 
@@ -31,126 +33,6 @@ function shortHash(str) {
     h = Math.imul(h, 16777619);
   }
   return (h >>> 0).toString(16).padStart(8, '0');
-}
-
-export class DaemonBackend {
-  constructor(baseUrl = '', token = '') {
-    this.mode = 'daemon';
-    this.baseUrl = baseUrl.replace(/\/$/, '');
-    this.token = (token || '').trim();
-    this.nextId = 1;
-    this.listeners = new Map();
-    this.eventSource = null;
-    this.connected = false;
-    this.closed = false;
-    this._start();
-  }
-
-  get label() {
-    return this.baseUrl ? `Server (${this.baseUrl})` : 'Local Daemon';
-  }
-
-  async _start() {
-    if (this.token) {
-      await this.authenticate(this.token).catch(() => {});
-    }
-    this.connectSse();
-  }
-
-  async authenticate(token) {
-    this.token = (token || '').trim();
-    const res = await fetch(`${this.baseUrl}/api/auth`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: this.token }),
-    });
-    if (!res.ok) throw new Error('Authentication failed (invalid token)');
-    return true;
-  }
-
-  connectSse() {
-    if (this.closed) return;
-    try { this.eventSource?.close(); } catch { /* ignore */ }
-
-    const es = new EventSource(`${this.baseUrl}/api/events`, { withCredentials: true });
-    this.eventSource = es;
-
-    es.onopen = () => {
-      this.connected = true;
-      this.emit('connection', true);
-    };
-
-    es.onerror = () => {
-      this.connected = false;
-      this.emit('connection', false);
-      // EventSource automatically reconnects with backoff
-    };
-
-    for (const evName of ['Library.changed', 'Photo.updated', 'Library.health']) {
-      es.addEventListener(evName, (ev) => {
-        try {
-          this.emit(evName, JSON.parse(ev.data));
-        } catch { /* ignore malformed frame */ }
-      });
-    }
-  }
-
-  destroy() {
-    this.closed = true;
-    try { this.eventSource?.close(); } catch { /* ignore */ }
-  }
-
-  on(event, fn) {
-    if (!this.listeners.has(event)) this.listeners.set(event, []);
-    this.listeners.get(event).push(fn);
-  }
-
-  emit(event, payload) {
-    for (const fn of this.listeners.get(event) || []) fn(payload);
-  }
-
-  async call(method, params = {}) {
-    const id = this.nextId++;
-    const headers = { 'Content-Type': 'application/json' };
-    if (this.token) headers['Authorization'] = `Bearer ${this.token}`;
-    const res = await fetch(`${this.baseUrl}/api/rpc`, {
-      method: 'POST',
-      credentials: 'include',
-      headers,
-      body: JSON.stringify({ id, method, params }),
-    });
-    if (res.status === 401) {
-      throw new Error('Unauthorized — click the mode badge to enter your server token');
-    }
-    const data = await res.json();
-    if (data.error) throw new Error(data.error.message);
-    return data.result;
-  }
-
-  async getThumbUrl(photo) {
-    return `${this.baseUrl}/api/thumb/${photo.id}?w=360&h=${encodeURIComponent(photo.edit_hash)}&m=${photo.mtime}`;
-  }
-
-  async getPreviewUrl(photo, original = false) {
-    const ep = original ? 'original' : 'preview';
-    return `${this.baseUrl}/api/${ep}/${photo.id}?w=1600&h=${encodeURIComponent(photo.edit_hash)}&m=${photo.mtime}`;
-  }
-
-  getMediaUrl(photo) {
-    return `${this.baseUrl}/api/media/${photo.id}`;
-  }
-
-  async getHistogram(photo) {
-    const headers = {};
-    if (this.token) headers['Authorization'] = `Bearer ${this.token}`;
-    const res = await fetch(
-      `${this.baseUrl}/api/histogram/${photo.id}?h=${encodeURIComponent(photo.edit_hash)}`,
-      { credentials: 'include', headers }
-    );
-    if (!res.ok) return null;
-    return await res.json();
-  }
 }
 
 const UNREADABLE_SVG_URL =
@@ -182,11 +64,112 @@ export class WebLocalBackend {
     this._lastFlagged = false;
     this._lastFailedCount = 0;
     this.cache = new WebCacheManager();
-    this.cache.init().then((info) => this.emit('Cache.changed', info));
+    this._pluginOverrides = {};
+    this._pluginsReadyPromise = this.cache.init().then(async (info) => {
+      this.emit('Cache.changed', info);
+      const saved = await this.cache.getPluginConfigState();
+      this._pluginOverrides = saved.overrides || {};
+      await initThumbPlugins(this._pluginOverrides, saved.customPlugins || []);
+      this.emit('Plugins.changed', this.listPlugins());
+      return info;
+    });
     initWasmIfAvailable().then((ok) => {
       this.wasmReady = ok;
       this.emit('engine', ok ? 'WASM SIMD' : 'Canvas 2D');
     });
+  }
+
+  listPlugins() {
+    return thumbPlugins.list();
+  }
+
+  getAcceptedExtensions() {
+    const exts = [...IMAGE_EXTS, ...VIDEO_EXTS, ...thumbPlugins.getActiveExtensions()];
+    return Array.from(new Set(exts)).map((e) => '.' + e);
+  }
+
+  async _persistPluginStateAndInvalidate() {
+    const overrides = {};
+    const customItems = [];
+    for (const p of thumbPlugins.plugins.values()) {
+      overrides[p.id] = {
+        enabled: p.enabled,
+        priority: p.priority,
+        options: { ...p.options },
+      };
+      if (p.custom && p._bytes) {
+        customItems.push({
+          config: {
+            id: p.id,
+            name: p.name,
+            version: p.version,
+            description: p.description,
+            custom: true,
+            enabled: p.enabled,
+            priority: p.priority,
+            extensions: [...p.extensions],
+            options: { ...p.options },
+          },
+          bytes: p._bytes,
+        });
+      }
+    }
+    this._pluginOverrides = overrides;
+    await this.cache.savePluginOverrides(overrides);
+    await this.cache.saveCustomPlugins(customItems);
+    broadcastPluginsToWorkers();
+
+    // Invalidate in-memory rendered URLs for plugin-backed items so new options take effect immediately
+    for (const rec of this.photos.values()) {
+      if (rec.summary.kind === 'plugin' || thumbPlugins.hasEnabledPluginFor(rec.summary.filename)) {
+        if (rec.thumbUrl) { URL.revokeObjectURL(rec.thumbUrl); rec.thumbUrl = null; }
+        if (rec.previewUrl) { URL.revokeObjectURL(rec.previewUrl); rec.previewUrl = null; }
+      }
+    }
+    this.emit('Plugins.changed', this.listPlugins());
+  }
+
+  async setPluginEnabled(id, enabled) {
+    await this._pluginsReadyPromise;
+    thumbPlugins.setEnabled(id, enabled);
+    await this._persistPluginStateAndInvalidate();
+    return this.listPlugins();
+  }
+
+  async updatePluginOptions(id, patch) {
+    await this._pluginsReadyPromise;
+    thumbPlugins.updateOptions(id, patch);
+    await this._persistPluginStateAndInvalidate();
+    return this.listPlugins();
+  }
+
+  async installCustomPlugin(file) {
+    await this._pluginsReadyPromise;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const id = `custom:${file.name.replace(/\.wasm$/i, '')}`;
+    const plugin = await thumbPlugins.loadFromBytes(bytes, {
+      id,
+      custom: true,
+      enabled: true,
+      priority: 120,
+    });
+    await this._persistPluginStateAndInvalidate();
+    return plugin.toSummary();
+  }
+
+  async removeCustomPlugin(id) {
+    await this._pluginsReadyPromise;
+    thumbPlugins.remove(id);
+    await this._persistPluginStateAndInvalidate();
+    return this.listPlugins();
+  }
+
+  _thumbCacheKeyFor(rec) {
+    const base = makeThumbCacheKey(rec.summary);
+    const plugin = thumbPlugins.resolveForFilename(rec.summary.filename);
+    if (!plugin) return base;
+    const sig = shortHash(`${plugin.id}:${plugin.version}:${JSON.stringify(plugin.options)}`);
+    return `${base}_p${sig}`;
   }
 
   _recordOk(id) {
@@ -359,6 +342,9 @@ export class WebLocalBackend {
       }
       rootHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
     }
+
+    // Ensure WASM thumbnailer plugins & their extension routes are loaded before scanning
+    await this._pluginsReadyPromise;
 
     // Persist handle in IndexedDB so the user can reopen in 1 click next visit
     await this.cache.saveLibraryFolder(rootHandle);
@@ -557,6 +543,7 @@ export class WebLocalBackend {
 
   /** Add dropped or picked File objects in progressive batches (works on every browser & mobile). */
   async addFiles(fileList, groupName = 'Dropped Photos') {
+    await this._pluginsReadyPromise;
     const t0 = performance.now();
     const files = Array.from(fileList);
     const folderId = shortHash(groupName);
@@ -856,7 +843,7 @@ export class WebLocalBackend {
             job.resolve(job.rec.thumbUrl);
             return;
           }
-          const cacheKey = makeThumbCacheKey(job.rec.summary);
+          const cacheKey = this._thumbCacheKeyFor(job.rec);
           const cachedBlob = await this.cache.getThumbBlob(cacheKey);
           if (cachedBlob) {
             job.rec.thumbUrl = URL.createObjectURL(cachedBlob);
@@ -864,7 +851,9 @@ export class WebLocalBackend {
             job.resolve(job.rec.thumbUrl);
             return;
           }
-          const blob = await renderPhotoBlob(job.rec.file, job.rec.ops, 360, 0.8);
+          const isPlugin = job.rec.summary.kind === 'plugin' || thumbPlugins.hasEnabledPluginFor(job.rec.summary.filename);
+          const fmt = isPlugin ? 'image/png' : 'image/jpeg';
+          const blob = await renderPhotoBlob(job.rec.file, job.rec.ops, 360, 0.85, fmt);
           job.rec.thumbUrl = URL.createObjectURL(blob);
           this._recordOk(job.photo.id);
           job.resolve(job.rec.thumbUrl);
@@ -889,6 +878,22 @@ export class WebLocalBackend {
     const rec = this.photos.get(photo.id);
     if (!rec) throw new Error('photo not found');
     try {
+      if (rec.summary.kind === 'plugin') {
+        if (original) {
+          if (!rec.origUrl) {
+            const blob = await renderPhotoBlob(rec.file, [], 1024, 0.92, 'image/png');
+            rec.origUrl = URL.createObjectURL(blob);
+          }
+          this._recordOk(photo.id);
+          return rec.origUrl;
+        }
+        if (!rec.previewUrl) {
+          const blob = await renderPhotoBlob(rec.file, rec.ops, 1024, 0.92, 'image/png');
+          rec.previewUrl = URL.createObjectURL(blob);
+        }
+        this._recordOk(photo.id);
+        return rec.previewUrl;
+      }
       if (original || !rec.ops.length) {
         // Return Blob URL immediately (0ms); let <img> decode natively and report @error if corrupt
         if (!rec.origUrl) rec.origUrl = URL.createObjectURL(rec.file);
@@ -918,7 +923,8 @@ export class WebLocalBackend {
     const rec = this.photos.get(photo.id);
     if (!rec || rec.summary.kind === 'video') return null;
     try {
-      const blob = rec.ops.length ? await renderPhotoBlob(rec.file, rec.ops, 360, 0.85) : rec.file;
+      const needsRender = rec.summary.kind === 'plugin' || rec.ops.length > 0;
+      const blob = needsRender ? await renderPhotoBlob(rec.file, rec.ops, 360, 0.85, 'image/png') : rec.file;
       return await computeHistogramFromBlob(blob);
     } catch {
       return null;
@@ -926,25 +932,7 @@ export class WebLocalBackend {
   }
 }
 
-/** Auto-detect whether this page is served by photodeck-headless or static hosting. */
+/** Standalone client-side local backend. */
 export async function createDefaultBackend() {
-  try {
-    const res = await fetch('/api/rpc', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: 0, method: 'Library.getStatus', params: {} }),
-      signal: AbortSignal.timeout(800),
-    });
-    if (res.status === 401) {
-      return new DaemonBackend('');
-    }
-    if (res.ok) {
-      const data = await res.json();
-      if (data && !data.error && typeof data.result?.photos_found === 'number') {
-        return new DaemonBackend('');
-      }
-    }
-  } catch { /* not served by daemon -> use Full-Web local mode */ }
   return new WebLocalBackend();
 }

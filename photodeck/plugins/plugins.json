@@ -1,0 +1,22 @@
+{
+  "abi": 1,
+  "plugins": [
+    {
+      "id": "thumb-stl",
+      "name": "thumb-stl",
+      "version": "0.2.0",
+      "description": "Pure-Rust SIMD 3D STL software rasterizer (lazy-loaded ~75 KB)",
+      "path": "./thumb_stl.wasm",
+      "extensions": ["stl"],
+      "enabled": true,
+      "priority": 100,
+      "options": {
+        "bg": "#141422",
+        "color": "#00C9A7",
+        "yaw_deg": 38,
+        "pitch_deg": 26,
+        "ssaa": 2
+      }
+    }
+  ]
+}

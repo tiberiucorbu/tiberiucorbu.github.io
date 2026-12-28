@@ -1,9 +1,67 @@
 // Pure ES-module client-side photo engine for Full-Web mode.
 // Auto-upgrades to Rust WASM (`./pkg/photodeck_wasm.js`) when compiled & present,
-// otherwise runs an equivalent zero-dependency Canvas 2D pixel pipeline + sidecar parser.
+// hosts pluggable THMB ABI v1 .wasm thumbnailers (e.g. thumb-stl.wasm, thumb-image.wasm),
+// and falls back seamlessly to a built-in Canvas 2D pixel pipeline + sidecar parser.
+
+import { WasmThumbRegistry } from './wasm-plugins.mjs';
 
 let wasmMod = null;
 let wasmInitTried = false;
+
+export const thumbPlugins = new WasmThumbRegistry();
+let pluginInitPromise = null;
+
+export async function initThumbPlugins(savedOverrides = {}, customPlugins = []) {
+  if (!pluginInitPromise) {
+    pluginInitPromise = (async () => {
+      await thumbPlugins.loadDefaults(savedOverrides);
+      for (const item of customPlugins || []) {
+        if (!item?.bytes || !item?.config) continue;
+        try {
+          const ov = savedOverrides?.[item.config.id] || {};
+          await thumbPlugins.loadFromBytes(item.bytes, {
+            ...item.config,
+            custom: true,
+            enabled: ov.enabled !== undefined ? Boolean(ov.enabled) : item.config.enabled !== false,
+            options: { ...(item.config.options || {}), ...(ov.options || {}) },
+          });
+        } catch (err) {
+          console.warn('[PhotoDeck] Could not restore custom WASM plugin:', err?.message || err);
+        }
+      }
+      broadcastPluginsToWorkers();
+      return thumbPlugins.list();
+    })();
+  }
+  return pluginInitPromise;
+}
+
+export async function applyPluginSnapshotInWorker(snapshot) {
+  const seen = new Set();
+  for (const entry of snapshot || []) {
+    if (!entry?.config?.id) continue;
+    const id = entry.config.id;
+    seen.add(id);
+    const existing = thumbPlugins.plugins.get(id);
+    if (existing) {
+      thumbPlugins.setEnabled(id, entry.config.enabled !== false);
+      thumbPlugins.updateOptions(id, entry.config.options || {});
+    } else if (entry.bytes) {
+      await thumbPlugins.loadFromBytes(entry.bytes, entry.config);
+    } else {
+      thumbPlugins.registerLazy(entry.config);
+    }
+  }
+  for (const id of Array.from(thumbPlugins.plugins.keys())) {
+    if (!seen.has(id)) thumbPlugins.remove(id);
+  }
+}
+
+export function broadcastPluginsToWorkers() {
+  if (!workerPool || !workerPool.broadcast) return;
+  const snapshot = thumbPlugins.exportForWorkers();
+  workerPool.broadcast({ type: 'sync-plugins', snapshot });
+}
 
 export async function initWasmIfAvailable() {
   if (wasmInitTried) return Boolean(wasmMod);
@@ -344,6 +402,14 @@ function getWorkerPool() {
     return null;
   }
 
+  // Immediately push any already-loaded WASM plugins into freshly spawned workers
+  const initialSnapshot = thumbPlugins.exportForWorkers();
+  if (initialSnapshot.length > 0) {
+    for (const slot of workers) {
+      try { slot.worker.postMessage({ type: 'sync-plugins', snapshot: initialSnapshot }); } catch { /* ignore */ }
+    }
+  }
+
   function pump() {
     for (const slot of workers) {
       if (slot.busy || queue.length === 0) continue;
@@ -361,6 +427,11 @@ function getWorkerPool() {
         queue.push({ payload: { ...payload, id }, resolve, reject });
         pump();
       });
+    },
+    broadcast(message) {
+      for (const slot of workers) {
+        try { slot.worker.postMessage(message); } catch { /* ignore */ }
+      }
     },
   };
   return workerPool;
@@ -398,6 +469,27 @@ export async function renderPhotoBlob(file, ops, maxDim = 1600, quality = 0.88, 
 }
 
 export async function renderPhotoBlobDirect(file, ops, maxDim = 1600, quality = 0.88, format = 'image/jpeg') {
+  // 1. Check pluggable THMB v1 WASM thumbnailers (lazily fetched on demand, ~75 KB each)
+  const plugin = thumbPlugins.resolveForFilename(file?.name || '');
+  if (plugin) {
+    const dim = maxDim > 0 ? maxDim : 1024;
+    const rawBytes = new Uint8Array(await file.arrayBuffer());
+    const rendered = await plugin.renderRGBA(rawBytes, {
+      width: dim,
+      height: dim,
+      fit: 'contain',
+      filename: file?.name || '',
+    });
+    let canvas = makeCanvas(rendered.width, rendered.height);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.putImageData(new ImageData(rendered.rgba, rendered.width, rendered.height), 0, 0);
+    for (const op of ops || []) {
+      canvas = applyCanvasOp(canvas, op);
+    }
+    return await canvasToBlob(canvas, format, quality);
+  }
+
+  // 2. PhotoDeck Rust SIMD photo engine (when ./pkg/photodeck_wasm.js is present)
   if (wasmMod && format === 'image/jpeg') {
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());

@@ -373,4 +373,27 @@ export class WebCacheManager {
     }
     this.sessionDiskHits = 0;
   }
+
+  async getPluginConfigState() {
+    await this.init();
+    if (!this.db) return { overrides: {}, customPlugins: [] };
+    const ovRec = await idbGet(this.db, STORE_HANDLES, 'wasmPluginOverrides');
+    const customRec = await idbGet(this.db, STORE_HANDLES, 'customWasmPlugins');
+    return {
+      overrides: (ovRec && typeof ovRec.overrides === 'object') ? ovRec.overrides : {},
+      customPlugins: Array.isArray(customRec?.items) ? customRec.items : [],
+    };
+  }
+
+  async savePluginOverrides(overrides) {
+    await this.init();
+    if (!this.db) return;
+    await idbPut(this.db, STORE_HANDLES, { key: 'wasmPluginOverrides', overrides: overrides || {} });
+  }
+
+  async saveCustomPlugins(items) {
+    await this.init();
+    if (!this.db) return;
+    await idbPut(this.db, STORE_HANDLES, { key: 'customWasmPlugins', items: items || [] });
+  }
 }

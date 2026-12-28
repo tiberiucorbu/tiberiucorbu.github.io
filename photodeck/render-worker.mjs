@@ -1,7 +1,8 @@
 // Off-main-thread Web Worker for PhotoDeck Full-Web image decoding,
-// filter pipeline (WASM SIMD or OffscreenCanvas 2D), thumbnailing, and histograms.
+// pluggable THMB v1 WASM thumbnailers, filter pipeline, and histograms.
 
 import {
+  applyPluginSnapshotInWorker,
   computeHistogramDirect,
   initWasmIfAvailable,
   renderPhotoBlobDirect,
@@ -11,7 +12,20 @@ const wasmReadyPromise = initWasmIfAvailable().catch(() => false);
 
 self.onmessage = async (ev) => {
   const msg = ev.data;
-  if (!msg || !msg.id) return;
+  if (!msg) return;
+
+  // Broadcast plugin sync (no response id required, or optional ack id)
+  if (msg.type === 'sync-plugins') {
+    try {
+      await applyPluginSnapshotInWorker(msg.snapshot || []);
+      if (msg.id) self.postMessage({ id: msg.id, ok: true, result: true });
+    } catch (err) {
+      if (msg.id) self.postMessage({ id: msg.id, ok: false, error: err?.message || String(err) });
+    }
+    return;
+  }
+
+  if (!msg.id) return;
   try {
     await wasmReadyPromise;
     if (msg.type === 'render') {

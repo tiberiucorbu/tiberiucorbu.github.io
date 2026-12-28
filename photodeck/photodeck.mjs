@@ -1,15 +1,16 @@
 import { LitElement, html, css } from 'lit';
-import { createDefaultBackend, DaemonBackend, WebLocalBackend } from './transport.mjs';
+import { createDefaultBackend, WebLocalBackend } from './transport.mjs';
 
 export class TcPhotoDeck extends LitElement {
   static properties = {
     mode: { type: String },            // 'library' | 'editor'
-    backendMode: { type: String },     // 'daemon' | 'web'
+    backendMode: { type: String },     // 'web'
     backendLabel: { type: String },
     statusText: { type: String },
     scanning: { type: Boolean },
     scanProgressText: { type: String },
     cacheInfo: { type: Object },
+    wasmPlugins: { type: Array },
     roots: { type: Array },
     folders: { type: Array },
     photos: { type: Array },
@@ -42,7 +43,7 @@ export class TcPhotoDeck extends LitElement {
     compareLeftLabel: { type: String },
     compareRightLabel: { type: String },
     // Modals
-    modal: { type: String },           // '' | 'add-root' | 'connect' | 'export'
+    modal: { type: String },           // '' | 'plugins' | 'export'
     exportTargetIds: { type: Array },
     toastMsg: { type: String },
     healthReport: { type: Object },
@@ -383,6 +384,18 @@ export class TcPhotoDeck extends LitElement {
     .chip-badge.edit { color: var(--pd-accent); }
     .chip-badge.raw { background: rgba(142, 68, 173, 0.85); }
     .chip-badge.video { background: rgba(231, 76, 60, 0.85); }
+    .chip-badge.plugin { background: rgba(0, 201, 167, 0.88); color: #041915; }
+    .plugin-list { display: flex; flex-direction: column; gap: 10px; max-height: 52vh; overflow-y: auto; margin: 10px 0; }
+    .plugin-card { background: var(--pd-elevated); border: 1px solid var(--pd-border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .plugin-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .plugin-title { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
+    .plugin-meta { font-size: 11px; color: var(--pd-muted); }
+    .plugin-exts { display: flex; flex-wrap: wrap; gap: 4px; }
+    .plugin-ext { font-size: 10px; font-family: monospace; padding: 1px 6px; border-radius: 999px; background: rgba(0, 201, 167, 0.14); color: var(--pd-accent); border: 1px solid rgba(0, 201, 167, 0.3); }
+    .plugin-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 6px; border-top: 1px solid var(--pd-border); font-size: 11.5px; }
+    .plugin-opt { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--pd-muted); }
+    .plugin-opt input[type="color"] { width: 32px; height: 22px; border: 1px solid var(--pd-border); border-radius: 4px; background: transparent; padding: 0; cursor: pointer; }
+    .plugin-opt input[type="number"], .plugin-opt select { width: 72px; height: 24px; border-radius: 6px; border: 1px solid var(--pd-border); background: var(--pd-bg); color: var(--pd-text); font-size: 11.5px; padding: 0 6px; }
 
     .tile-foot {
       position: absolute;
@@ -969,6 +982,7 @@ export class TcPhotoDeck extends LitElement {
     this.scanning = false;
     this.scanProgressText = '';
     this.cacheInfo = null;
+    this.wasmPlugins = [];
     this.roots = [];
     this.folders = [];
     this.photos = [];
@@ -1078,12 +1092,10 @@ export class TcPhotoDeck extends LitElement {
     else this.removeAttribute('data-light');
   }
 
-  async _initBackend(explicitServerUrl = null, token = '') {
+  async _initBackend() {
     this.backend?.destroy();
     this.thumbUrlCache.clear();
-    this.backend = explicitServerUrl != null
-      ? (explicitServerUrl === 'web' ? new WebLocalBackend() : new DaemonBackend(explicitServerUrl, token))
-      : await createDefaultBackend();
+    this.backend = await createDefaultBackend();
 
     this.backendMode = this.backend.mode;
     this.backendLabel = this.backend.label;
@@ -1129,13 +1141,16 @@ export class TcPhotoDeck extends LitElement {
     this.backend.on('Cache.changed', (info) => {
       this.cacheInfo = info;
     });
+    this.backend.on('Plugins.changed', (list) => {
+      this.wasmPlugins = list || [];
+      this.thumbUrlCache.clear();
+      if (this.mode === 'library') this._ensureVisibleThumbs();
+      else if (this.currentPhoto?.kind === 'plugin') this._loadEditorMedia(this.currentPhoto);
+    });
     this.backend.on('Photo.updated', (summary) => this._onPhotoUpdated(summary));
     this.cacheInfo = this.backend.getCacheInfo?.() || null;
+    this.wasmPlugins = this.backend.listPlugins?.() || [];
 
-    if (token && this.backend.mode === 'daemon') {
-      try { await this.backend.authenticate(token); }
-      catch (e) { this._notify(e.message); }
-    }
     await this.refreshAll();
   }
 
@@ -1344,6 +1359,19 @@ export class TcPhotoDeck extends LitElement {
     await this.backend.addFiles(files, 'Opened Photos');
     e.target.value = '';
     this._notify(`Loaded ${files.length} file(s) locally`);
+  }
+
+  async _onWasmPluginPicked(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+    if (this.backendMode !== 'web') await this._initBackend('web');
+    try {
+      const info = await this.backend.installCustomPlugin(file);
+      this._notify(`Installed WASM plugin "${info.name}" (${info.extensions.map((x) => '.' + x).join(', ')})`);
+    } catch (err) {
+      this._notify(`Plugin load failed: ${err?.message || err}`);
+    }
   }
 
   _onDragOver(e) {
@@ -1843,9 +1871,9 @@ export class TcPhotoDeck extends LitElement {
             <span class="brand-mark">P</span>
             <span class="brand-name">PhotoDeck</span>
           </div>
-          <button class="mode-pill" title="Switch mode or connect to a PhotoDeck server" @click=${() => (this.modal = 'connect')}>
+          <span class="mode-pill" title="100% client-side standalone browser studio">
             ● ${this.backendLabel}
-          </button>
+          </span>
           <span class="status-pill">${this.statusText}</span>
         </div>
 
@@ -1875,7 +1903,8 @@ export class TcPhotoDeck extends LitElement {
             </label>
           ` : ''}
           ${this.backendMode === 'web' ? html`
-            <button class="btn" title="Pick Photos / Videos" @click=${() => this._triggerFilePicker()}>🖼️<span class="btn-label-sm"> Photos</span></button>
+            <button class="btn" title="WASM Thumbnailer Plugins" @click=${() => (this.modal = 'plugins')}>🧩<span class="btn-label-sm"> Plugins (${this.wasmPlugins.filter((p) => p.enabled).length})</span></button>
+            <button class="btn" title="Pick Photos / Videos / 3D Models" @click=${() => this._triggerFilePicker()}>🖼️<span class="btn-label-sm"> Files</span></button>
             <button class="btn btn-primary" title="Open Local Folder (FSA)" @click=${() => this._openFsaFolder()}>📂<span class="btn-label-sm"> Folder</span></button>
           ` : html`
             <button class="btn" title="Rescan" @click=${async () => { await this.backend.call('Library.scan'); await this.refreshAll(); }}>↻</button>
@@ -1914,6 +1943,7 @@ export class TcPhotoDeck extends LitElement {
             <div class="badges">
               ${p.kind === 'video' ? html`<span class="chip-badge video">▶ VIDEO</span>` : ''}
               ${p.kind === 'raw' ? html`<span class="chip-badge raw">RAW</span>` : ''}
+              ${p.kind === 'plugin' || p.kind === 'asset' ? html`<span class="chip-badge plugin">${(p.filename.split('.').pop() || '3D').toUpperCase()}</span>` : ''}
               ${p.starred ? html`<span class="chip-badge star">★</span>` : ''}
               ${p.has_edits ? html`<span class="chip-badge edit">●</span>` : ''}
             </div>
@@ -1998,14 +2028,9 @@ export class TcPhotoDeck extends LitElement {
                 ? 'Open a local folder, pick photos, or drag & drop anywhere — everything runs client-side in your browser tab. Close the tab when done, zero drama.'
                 : 'Add a folder path to scan recursively at native disk speed with live watching.'}</p>
               <div class="hero-actions">
-                ${this.backendMode === 'web' ? html`
-                  <button class="btn btn-primary" @click=${() => this._openFsaFolder()}>📂 Open Folder (FSA)</button>
-                  <button class="btn" @click=${() => this._triggerFilePicker()}>🖼️ Pick Photos / Videos</button>
-                  <button class="btn" title="Optional second folder for disk thumbnail cache" @click=${() => this._pickCacheFolder()}>💾 Cache Folder</button>
-                  <button class="btn" @click=${() => (this.modal = 'connect')}>🔌 Connect Server</button>
-                ` : html`
-                  <button class="btn btn-primary" @click=${() => (this.modal = 'add-root')}>+ Add Photo Folder</button>
-                `}
+                <button class="btn btn-primary" @click=${() => this._openFsaFolder()}>📂 Open Folder (FSA)</button>
+                <button class="btn" @click=${() => this._triggerFilePicker()}>🖼️ Pick Photos / Videos</button>
+                <button class="btn" title="Optional second folder for disk thumbnail cache" @click=${() => this._pickCacheFolder()}>💾 Cache Folder</button>
               </div>
               ${this.backendMode === 'web' && this.cacheInfo?.savedFolders?.length ? html`
                 <div class="saved-list">
@@ -2498,28 +2523,7 @@ export class TcPhotoDeck extends LitElement {
             <div class="chips">
               <button class="btn btn-sm" @click=${() => { this.clipboardOps = structuredClone(this.currentOps); this._notify(`Copied ${this.clipboardOps.length} edit(s)`); }}>Copy FX</button>
               <button class="btn btn-sm" @click=${() => { if (!this.clipboardOps) return this._notify('Nothing copied'); this._commitOps(structuredClone(this.clipboardOps)); }}>Paste FX</button>
-              ${this.backendMode === 'daemon' && p.kind === 'photo' ? html`
-                <button class="btn btn-sm" @click=${async () => {
-                  if (!confirm('Bake edits to disk? Untouched original will be backed up in .photodeck-originals/')) return;
-                  try {
-                    this.currentPhoto = await this.backend.call('Export.saveBaked', { photo_id: p.id, quality: 94 });
-                    this.currentOps = [];
-                    this._refreshEditorMedia();
-                    this._notify('Saved baked file (original backed up)');
-                  } catch (e) { this._notify(e.message); }
-                }}>Save Baked</button>
-              ` : ''}
-              ${this.backendMode === 'daemon' && p.has_backup ? html`
-                <button class="btn btn-sm btn-danger" @click=${async () => {
-                  this.currentPhoto = await this.backend.call('Export.restoreOriginal', { photo_id: p.id });
-                  this.currentOps = [];
-                  this._refreshEditorMedia();
-                  this._notify('Restored original');
-                }}>Restore Orig</button>
-              ` : ''}
-              <button class="btn btn-sm btn-primary" @click=${() => this._openExport([p.id])}>
-                ${this.backendMode === 'web' ? 'Download…' : 'Export…'}
-              </button>
+              <button class="btn btn-sm btn-primary" @click=${() => this._openExport([p.id])}>Download…</button>
             </div>
           </div>
 
@@ -2547,53 +2551,74 @@ export class TcPhotoDeck extends LitElement {
 
   _renderModal() {
     if (!this.modal) return '';
-    if (this.modal === 'add-root') {
+    if (this.modal === 'plugins') {
       return html`
         <div class="modal-backdrop" @click=${(e) => e.target === e.currentTarget && (this.modal = '')}>
-          <form class="modal-card" @submit=${async (e) => {
-            e.preventDefault();
-            const path = e.target.elements.path.value.trim();
-            if (!path) return;
-            this.modal = '';
-            try { await this.backend.call('Library.addRoot', { path }); await this.refreshAll(); }
-            catch (err) { this._notify(err.message); }
-          }}>
-            <h3>Add Watched Folder</h3>
-            <p>Scans recursively at native OS speed and watches for live updates.</p>
-            <div class="field"><label>Folder Path</label><input name="path" type="text" placeholder="/home/tiber/Pictures" required /></div>
+          <div class="modal-card" style="max-width:540px">
+            <h3>🧩 Lazy Rust WASM Thumbnailers (THMB ABI v1)</h3>
+            <p>Each format decoder compiles from the same Rust crate used natively by PhotoDeck Desktop/Server into a tiny (~75 KB) zero-import SIMD <code>.wasm</code> fetched lazily on first use.</p>
+            <div class="plugin-list">
+              ${this.wasmPlugins.length === 0 ? html`<div class="plugin-meta">No WASM plugins loaded yet.</div>` : this.wasmPlugins.map((p) => html`
+                <div class="plugin-card">
+                  <div class="plugin-head">
+                    <div>
+                      <div class="plugin-title">
+                        <span>${p.name}</span>
+                        <span class="plugin-meta">v${p.version}</span>
+                        ${p.custom ? html`<span class="plugin-ext">custom</span>` : ''}
+                      </div>
+                      ${p.description ? html`<div class="plugin-meta">${p.description}</div>` : ''}
+                    </div>
+                    <div class="row" style="gap:6px">
+                      <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer">
+                        <input type="checkbox" .checked=${p.enabled}
+                          @change=${(e) => this.backend.setPluginEnabled(p.id, e.target.checked)} />
+                        ${p.enabled ? 'On' : 'Off'}
+                      </label>
+                      ${p.custom ? html`
+                        <button class="btn btn-sm btn-danger" title="Remove custom plugin"
+                          @click=${() => this.backend.removeCustomPlugin(p.id)}>✕</button>
+                      ` : ''}
+                    </div>
+                  </div>
+                  <div class="plugin-exts">
+                    ${p.extensions.map((ext) => html`<span class="plugin-ext">.${ext}</span>`)}
+                  </div>
+                  ${p.id === 'thumb-stl' ? html`
+                    <div class="plugin-opts">
+                      <label class="plugin-opt">Mesh Color
+                        <input type="color" .value=${p.options?.color || '#00C9A7'}
+                          @change=${(e) => this.backend.updatePluginOptions(p.id, { color: e.target.value })} />
+                      </label>
+                      <label class="plugin-opt">Background
+                        <input type="color" .value=${p.options?.bg || '#141422'}
+                          @change=${(e) => this.backend.updatePluginOptions(p.id, { bg: e.target.value })} />
+                      </label>
+                      <label class="plugin-opt">Yaw (°)
+                        <input type="number" step="5" .value=${String(p.options?.yaw_deg ?? 38)}
+                          @change=${(e) => this.backend.updatePluginOptions(p.id, { yaw_deg: Number(e.target.value) })} />
+                      </label>
+                      <label class="plugin-opt">Pitch (°)
+                        <input type="number" step="5" .value=${String(p.options?.pitch_deg ?? 26)}
+                          @change=${(e) => this.backend.updatePluginOptions(p.id, { pitch_deg: Number(e.target.value) })} />
+                      </label>
+                      <label class="plugin-opt">Anti-alias
+                        <select .value=${String(p.options?.ssaa ?? 2)}
+                          @change=${(e) => this.backend.updatePluginOptions(p.id, { ssaa: Number(e.target.value) })}>
+                          <option value="1">1× (Fastest)</option>
+                          <option value="2">2× SSAA</option>
+                        </select>
+                      </label>
+                    </div>
+                  ` : ''}
+                </div>
+              `)}
+            </div>
             <div class="modal-foot">
-              <button type="button" class="btn" @click=${() => (this.modal = '')}>Cancel</button>
-              <button type="submit" class="btn btn-primary">Scan &amp; Watch</button>
+              <button type="button" class="btn" @click=${() => this.renderRoot.querySelector('#hidden-wasm-input')?.click()}>+ Add .wasm Plugin</button>
+              <button type="button" class="btn btn-primary" @click=${() => (this.modal = '')}>Done</button>
             </div>
-          </form>
-        </div>
-      `;
-    }
-    if (this.modal === 'connect') {
-      return html`
-        <div class="modal-backdrop" @click=${(e) => e.target === e.currentTarget && (this.modal = '')}>
-          <form class="modal-card" @submit=${async (e) => {
-            e.preventDefault();
-            const url = e.target.elements.url.value.trim();
-            const token = e.target.elements.token.value.trim();
-            this.modal = '';
-            await this._initBackend(url || 'web', token);
-          }}>
-            <h3>Engine Mode</h3>
-            <p>Use <strong>Browser Local</strong> for zero-install client-side viewing/editing, or connect to a running <code>photodeck-headless</code> server over HTTPS/HTTP (JSON-RPC + SSE).</p>
-            <div class="field">
-              <label>Headless Server URL</label>
-              <input name="url" type="text" .value=${this.backendMode === 'daemon' ? (this.backend.baseUrl || location.origin) : 'http://127.0.0.1:4390'} placeholder="https://photos.home.arpa" />
-            </div>
-            <div class="field">
-              <label>Access Token (optional, if server uses <code>--token</code>)</label>
-              <input name="token" type="password" placeholder="Leave empty if unprotected or using HTTPS proxy auth" style="height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--pd-border);background:var(--pd-elevated);color:var(--pd-text);font-size:12.5px" />
-            </div>
-            <div class="modal-foot">
-              <button type="button" class="btn" @click=${async () => { this.modal = ''; await this._initBackend('web'); }}>Browser Local Mode</button>
-              <button type="submit" class="btn btn-primary">Connect Server</button>
-            </div>
-          </form>
+          </div>
         </div>
       `;
     }
@@ -2620,22 +2645,15 @@ export class TcPhotoDeck extends LitElement {
               this._notify(`Exported ${res.exported} item(s) to ${res.dest_dir}`);
             } catch (err) { this._notify(err.message); }
           }}>
-            <h3>${this.backendMode === 'web' ? 'Download' : 'Export'} ${this.exportTargetIds.length} item(s)</h3>
-            ${this.backendMode === 'daemon' ? html`
-              <div class="field"><label>Destination Folder</label><input name="dest_dir" type="text" .value=${defDir} required /></div>
-            ` : ''}
+            <h3>Download ${this.exportTargetIds.length} item(s)</h3>
             <div class="field-grid">
               <div class="field"><label>Format</label><select name="format"><option value="jpeg">JPEG</option><option value="webp">WebP</option><option value="png">PNG</option></select></div>
               <div class="field"><label>Max Edge</label><select name="max_dim"><option value="0">Original</option><option value="2048">2048px</option><option value="1600">1600px</option><option value="1024">1024px</option></select></div>
               <div class="field"><label>Quality</label><input name="quality" type="range" min="50" max="100" value="92" /></div>
             </div>
-            ${this.backendMode === 'daemon' ? html`
-              <div class="field"><label>Watermark (optional)</label><input name="watermark" type="text" placeholder="© 2026 PhotoDeck" /></div>
-              <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:8px"><input type="checkbox" name="seq" /> Sequential prefix (0001_…)</label>
-            ` : ''}
             <div class="modal-foot">
               <button type="button" class="btn" @click=${() => (this.modal = '')}>Cancel</button>
-              <button type="submit" class="btn btn-primary">${this.backendMode === 'web' ? 'Download' : 'Export Now'}</button>
+              <button type="submit" class="btn btn-primary">Download</button>
             </div>
           </form>
         </div>
@@ -2689,9 +2707,10 @@ export class TcPhotoDeck extends LitElement {
         ${this._renderHealthBanner()}
         ${this.mode === 'library' ? this._renderLibrary() : this._renderEditor()}
         ${this._renderModal()}
-        ${this.dragOver ? html`<div class="drop-veil">Drop photos or videos to open client-side</div>` : ''}
+        ${this.dragOver ? html`<div class="drop-veil">Drop photos, videos, or plugin files (e.g. .stl) to open client-side</div>` : ''}
         ${this.toastMsg ? html`<div class="toast">${this.toastMsg}</div>` : ''}
-        <input id="hidden-file-input" type="file" multiple accept="image/*,video/*" style="display:none" @change=${this._onFilesPicked} />
+        <input id="hidden-file-input" type="file" multiple accept=${this.backend?.getAcceptedExtensions ? `image/*,video/*,${this.backend.getAcceptedExtensions().join(',')}` : 'image/*,video/*,.stl'} style="display:none" @change=${this._onFilesPicked} />
+        <input id="hidden-wasm-input" type="file" accept=".wasm,application/wasm" style="display:none" @change=${this._onWasmPluginPicked} />
       </div>
     `;
   }
