@@ -133,4 +133,6 @@ export class Motivation extends LitElement {
 }
 
 
-customElements.define('tc-motivation', Motivation);
+if (!customElements.get('tc-motivation')) {
+    customElements.define('tc-motivation', Motivation);
+}

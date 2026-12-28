@@ -61,7 +61,7 @@ export class TcPictureBook extends LitElement {
         .chip { font-size: 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; color: var(--muted); cursor: copy; }
         .spacer { flex: 1; }
         .work { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220px, 280px) 1fr minmax(250px, 300px); gap: 10px; }
-        @media (max-width: 900px) { :host { overflow: auto; } .work { flex: none; height: auto; grid-template-columns: 1fr; } .stagebox { height: 110vw; max-height: 80vh; } .panel { max-height: 360px; } }
+        @media (max-width: 900px) { :host { overflow: auto; padding-bottom: 34px; } .work { flex: none; height: auto; grid-template-columns: 1fr; } .stagebox { height: 110vw; max-height: 80vh; } .panel { max-height: 360px; } }
         .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px; overflow: auto; min-height: 0; }
         .tabs { display: flex; gap: 4px; margin-bottom: 8px; flex-wrap: wrap; }
         .tabs button { padding: 3px 8px; font-size: 13px; border-color: var(--border); color: var(--text); }

@@ -678,7 +678,7 @@ export class DocOrganizer extends LitElement {
                 top: 38px;
                 left: 8px;
                 right: 8px;
-                max-height: calc(100dvh - 48px);
+                max-height: calc(100dvh - 76px);
                 overflow-y: auto;
                 -webkit-overflow-scrolling: touch;
                 overscroll-behavior: contain;

@@ -77,6 +77,7 @@ baseSheet.replaceSync(/* css */`
 
   body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr auto;
     gap: var(--tc-space-md);
     padding: var(--tc-space-md);

@@ -87,8 +87,9 @@ export class TcVorschuleStory extends LitElement {
       width: 100%;
       max-width: 100vw;
       overflow-x: hidden;
+      overflow-y: auto;
       box-sizing: border-box;
-      padding: 8px 12px;
+      padding: 8px 12px 34px;
       justify-content: space-between;
       align-items: center;
     }

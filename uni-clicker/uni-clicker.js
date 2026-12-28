@@ -600,7 +600,7 @@ export class UniClicker extends LitElement {
             /* Shop spans wide across the bottom with room for full descriptions */
             .shop-panel {
                 position: absolute;
-                bottom: 8px;
+                bottom: 30px;
                 left: 10px;
                 right: 10px;
                 max-width: 480px;

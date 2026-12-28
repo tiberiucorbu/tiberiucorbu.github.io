@@ -1279,4 +1279,4 @@ export class VoiceSelector extends LitElement {
 }
 
 customElements.get('tc-voice-selector') || customElements.define('tc-voice-selector', VoiceSelector);
-customElements.get('tc-settings-pane') || customElements.define('tc-settings-pane', VoiceSelector);
+customElements.get('tc-settings-pane') || customElements.define('tc-settings-pane', class extends VoiceSelector {});

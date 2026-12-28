@@ -51,4 +51,6 @@ export class LiquidBackdrop extends LitElement {
     }
 
 }
-customElements.define('tc-liquid-backdrop', LiquidBackdrop)
+if (!customElements.get('tc-liquid-backdrop')) {
+    customElements.define('tc-liquid-backdrop', LiquidBackdrop);
+}

@@ -4,4 +4,6 @@ export class Card extends LitElement {
 
 
 }
-customElements.define('tc-card', Card);
+if (!customElements.get('tc-card')) {
+    customElements.define('tc-card', Card);
+}

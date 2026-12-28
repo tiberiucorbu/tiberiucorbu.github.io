@@ -25,20 +25,33 @@ export class TCVibePicker extends LitElement {
             display: flex;
             justify-content: center;
             gap: 15px;
-            padding: 20px;
+            padding: 20px 8px;
             perspective: 1000px;
+            --reel-size: 140px;
         }
 
         .reel {
             position: relative;
-            width: 140px;
-            height: 140px;
+            width: var(--reel-size);
+            height: var(--reel-size);
             overflow: hidden;
             background: rgba(255, 255, 255, 0.1);
             /* Film Strip Edges */
             border-left: 12px solid #111;
             border-right: 12px solid #111;
             box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            flex-shrink: 0;
+        }
+
+        @media (max-width: 560px) {
+            .film-row {
+                gap: 8px;
+                --reel-size: 92px;
+            }
+            .reel {
+                border-left-width: 8px;
+                border-right-width: 8px;
+            }
         }
 
         /* Film Perforations (Holes) */
@@ -66,7 +79,7 @@ export class TCVibePicker extends LitElement {
         }
 
         .frame {
-            height: 140px;
+            height: var(--reel-size);
             width: 100%;
             display: flex;
             align-items: center;
@@ -82,6 +95,12 @@ export class TCVibePicker extends LitElement {
             width: 140px;
             height: 140px;
             pointer-events: none;
+        }
+
+        @media (max-width: 560px) {
+            .frame tc-tool-item {
+                transform: scale(0.5);
+            }
         }
 
         .spinning {
@@ -134,12 +153,13 @@ export class TCVibePicker extends LitElement {
         const winnerIndex = Math.floor(Math.random() * this._items.length);
         const winner = this._items[winnerIndex];
 
+        const frameHeight = strips[0]?.querySelector('.frame')?.offsetHeight || 140;
         strips.forEach((strip, i) => {
             strip.classList.add('spinning');
             
             setTimeout(() => {
                 strip.classList.remove('spinning');
-                const finalPos = -(winnerIndex * 140);
+                const finalPos = -(winnerIndex * frameHeight);
                 
                 strip.style.transition = `transform ${0.8 + i * 0.4}s cubic-bezier(0.15, 0.85, 0.35, 1)`;
                 strip.style.transform = `translateY(${finalPos}px)`;

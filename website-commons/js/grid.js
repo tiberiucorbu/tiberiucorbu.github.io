@@ -24,12 +24,20 @@ export class Grid extends LitElement {
         return html`
         <style>
             :host {
-                grid-template-columns: repeat(auto-fill, ${this.columnWidth});
-                grid-auto-rows: ${this.columnWidth};
+                grid-template-columns: repeat(auto-fill, minmax(min(100%, ${this.columnWidth}), 1fr));
+                grid-auto-rows: minmax(${this.columnWidth}, auto);
+            }
+            @media (max-width: 520px) {
+                :host {
+                    grid-gap: 1rem;
+                    grid-auto-rows: auto;
+                }
             }
         </style>
         <slot>`
     }
 
 }
-customElements.define('tc-grid', Grid)
+if (!customElements.get('tc-grid')) {
+    customElements.define('tc-grid', Grid)
+}

@@ -182,8 +182,14 @@ export class TcKidsPlanner extends LitElement {
       border-bottom: 2px solid #BAE6FD;
       flex-shrink: 0;
       overflow-x: auto;
-      justify-content: center;
+      justify-content: safe center;
       box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+
+    @media (max-width: 600px) {
+      .slot-tabs {
+        justify-content: flex-start;
+      }
     }
 
     .slot-tab {

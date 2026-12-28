@@ -26,11 +26,11 @@ export class OptionsDialog extends LitElement {
 
         .options-trigger {
             position: fixed;
-            bottom: 24px;
-            right: 24px;
+            bottom: 14px;
+            right: 14px;
             z-index: 1000;
-            width: 48px;
-            height: 48px;
+            width: 44px;
+            height: 44px;
             border-radius: 50%;
             background: var(--tc-accent);
             color: white;
@@ -40,7 +40,7 @@ export class OptionsDialog extends LitElement {
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 24px;
+            font-size: 22px;
             transition: transform 0.2s;
         }
 
@@ -94,6 +94,7 @@ export class OptionsDialog extends LitElement {
 
         .action-banner {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
             background: #2b1f1f;
@@ -463,4 +464,6 @@ export class OptionsDialog extends LitElement {
     }
 }
 
-customElements.define('tc-options-dialog', OptionsDialog);
+if (!customElements.get('tc-options-dialog')) {
+    customElements.define('tc-options-dialog', OptionsDialog);
+}

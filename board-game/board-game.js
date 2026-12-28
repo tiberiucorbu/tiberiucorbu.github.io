@@ -1207,7 +1207,7 @@ export class TcBoardGame extends LitElement {
       width: 100%;
       display: flex;
       flex-direction: column;
-      padding: 10px 14px;
+      padding: 10px 14px 38px;
       overflow-y: auto;
       touch-action: pan-y;
       -webkit-overflow-scrolling: touch;
@@ -1347,7 +1347,7 @@ export class TcBoardGame extends LitElement {
 
     .players-list {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
       gap: 6px;
     }
 
@@ -1355,10 +1355,12 @@ export class TcBoardGame extends LitElement {
       display: flex;
       align-items: center;
       gap: 6px;
+      min-width: 0;
       background: #1b2330;
       padding: 4px 8px;
       border-radius: 6px;
       border: 1px solid #283548;
+      box-sizing: border-box;
     }
 
     .player-color-picker {
@@ -1371,7 +1373,9 @@ export class TcBoardGame extends LitElement {
 
     .player-name-input {
       flex: 1;
+      width: 100%;
       min-width: 0;
+      box-sizing: border-box;
       background: #0f141c;
       border: 1px solid #334155;
       color: #fff;

@@ -33,6 +33,10 @@ export class Cookie extends LitElement {
 
         #buttons {
             grid-area : footer;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
         }
 
     `
@@ -84,4 +88,6 @@ export class Cookie extends LitElement {
     }
 
 }
-customElements.define('tc-cookie', Cookie);
+if (!customElements.get('tc-cookie')) {
+    customElements.define('tc-cookie', Cookie);
+}

@@ -284,7 +284,7 @@ export class TcStickerBoard extends LitElement {
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 8px 12px;
+      padding: 8px 12px 30px;
       overflow-x: auto;
       overflow-y: hidden;
       white-space: nowrap;

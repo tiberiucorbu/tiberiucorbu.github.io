@@ -207,10 +207,14 @@ export class TheeScene extends LitElement {
             pointer-events: none;
         }
         .picker {
-            position: fixed;
+            position: absolute;
             top: 12px;
             left: 12px;
             z-index: 1000;
+            max-width: calc(100% - 76px);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
             font: 13px system-ui, sans-serif;
             color: #e8f6ff;
             background: rgba(8, 10, 20, .6);
@@ -319,4 +323,6 @@ export class TheeScene extends LitElement {
     }
 }
 
-customElements.define('tc-3d-scene', TheeScene);
+if (!customElements.get('tc-3d-scene')) {
+    customElements.define('tc-3d-scene', TheeScene);
+}

@@ -59,7 +59,7 @@
 <body>
 <noscript>
   <div class="no-js-banner">
-    ⚡ JavaScript is disabled. All tools, educational games, 3D models, and resources are fully functional in static mode below.
+    ⚡ JavaScript is disabled. All tools, educational games, and resources are fully functional in static mode below.
   </div>
 </noscript>
 <div id=snowflakes style="pointer-events: none; position: absolute; inset: 0; overflow: hidden"></div>
@@ -311,22 +311,6 @@
         <img src="/barcode/icon.svg" alt="QR Studio" class="no-js-thumb" width="28" height="28">
       </div>
       <span class="no-js-summary">Create halftone photo QR codes and custom AI stickers.</span>
-      <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🤖 AI</span><span class="no-js-badge">🔌 Serverless</span></div>
-      <div class="no-js-rating"><span>🏆</span><span>Masterpiece of Chaos</span></div>
-    </a>
-    </tc-tool-item>
-                  
-    <tc-tool-item title="Audio Pipe" color="#FFD700"
-                  summary="Record and transcribe audio locally with AI."
-                  rating="5"
-                  badges='[{"keyword": "new"}, {"keyword": "AI"}, {"keyword": "serverless"}]'
-                  action="/audio-pipe">
-    <a href="/audio-pipe" class="no-js-card" style="background: #FFD700;">
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
-        <span class="no-js-title">Audio Pipe</span>
-        
-      </div>
-      <span class="no-js-summary">Record and transcribe audio locally with AI.</span>
       <div class="no-js-badges"><span class="no-js-badge">🔥 New</span><span class="no-js-badge">🤖 AI</span><span class="no-js-badge">🔌 Serverless</span></div>
       <div class="no-js-rating"><span>🏆</span><span>Masterpiece of Chaos</span></div>
     </a>
@@ -624,7 +608,7 @@
       background: rgba(255, 255, 255, 0.05);
       border-radius: 16px;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
       gap: 24px;
       font-size: 0.85em;
       border: 1px solid rgba(255,255,255,0.1);
@@ -656,7 +640,7 @@
     }
     .legend-risk {
         font-size: 0.8em;
-        color: #666;
+        color: var(--tc-text-muted, #888);
         font-style: italic;
     }
   </style>
@@ -690,61 +674,6 @@
         <p class="legend-risk">"What could possibly go wrong?" - Each tool has its own risk level. Hover over an award icon on a tool card to see the full assessment. Use at your own peril.</p>
     </div>
   </div>
-</section>
-<section id="models-section" style="
-
-  /* ... */
-  
-    padding: 16px;
-        ">
-  <h2>Raw Models</h2>
-  <tc-grid column-width="200px">
-    <tc-scad-model title="Drone Frame" src="/scad-models/parametric_drone_frame.scad" color="#1a1a2e">
-    <a href="/scad-models/parametric_drone_frame.scad" class="no-js-card" style="background: #1a1a2e;" download>
-      <span class="no-js-title">Drone Frame</span>
-      <span class="no-js-summary">OpenSCAD 3D Model (.scad)</span>
-      <div class="no-js-badges">
-        <span class="no-js-badge">📥 Download .scad</span>
-      </div>
-    </a>
-    </tc-scad-model>
-    <tc-scad-model title="Fan Servo Holder" src="/scad-models/fan_servo_holder.scad" color="#72006a">
-    <a href="/scad-models/fan_servo_holder.scad" class="no-js-card" style="background: #72006a;" download>
-      <span class="no-js-title">Fan Servo Holder</span>
-      <span class="no-js-summary">OpenSCAD 3D Model (.scad)</span>
-      <div class="no-js-badges">
-        <span class="no-js-badge">📥 Download .scad</span>
-      </div>
-    </a>
-    </tc-scad-model>
-    <tc-scad-model title="Battery Holder" src="/scad-models/2x1330_battery_holder.scad" color="#568203">
-    <a href="/scad-models/2x1330_battery_holder.scad" class="no-js-card" style="background: #568203;" download>
-      <span class="no-js-title">Battery Holder</span>
-      <span class="no-js-summary">OpenSCAD 3D Model (.scad)</span>
-      <div class="no-js-badges">
-        <span class="no-js-badge">📥 Download .scad</span>
-      </div>
-    </a>
-    </tc-scad-model>
-    <tc-scad-model title="Charge Dock" src="/scad-models/suunto-9-pro-charge-dock.scad" color="#FF6B35">
-    <a href="/scad-models/suunto-9-pro-charge-dock.scad" class="no-js-card" style="background: #FF6B35;" download>
-      <span class="no-js-title">Charge Dock</span>
-      <span class="no-js-summary">OpenSCAD 3D Model (.scad)</span>
-      <div class="no-js-badges">
-        <span class="no-js-badge">📥 Download .scad</span>
-      </div>
-    </a>
-    </tc-scad-model>
-    <tc-scad-model title="Tumbler Bracket" src="/scad-models/thumbler_bracket.scad" color="#00C9A7">
-    <a href="/scad-models/thumbler_bracket.scad" class="no-js-card" style="background: #00C9A7;" download>
-      <span class="no-js-title">Tumbler Bracket</span>
-      <span class="no-js-summary">OpenSCAD 3D Model (.scad)</span>
-      <div class="no-js-badges">
-        <span class="no-js-badge">📥 Download .scad</span>
-      </div>
-    </a>
-    </tc-scad-model>
-  </tc-grid>
 </section>
 <section id="music-section" style="background: #ffc107">
   <h3 class="vibration">VIBES</h3>
@@ -793,7 +722,7 @@
 <footer id="cookie-section">
   <tc-cookie></tc-cookie>
   <center>💻 🧔🤸‍♂️🚵‍♀️🏂</center>
-  <center style="margin-top: 8px; font-size: 12px; gap: 16px; display: flex; justify-content: center;"><a href="/privacy.html" style="color: #666; text-decoration: none;">Privacy Policy</a> <a href="/impressum.html" style="color: #666; text-decoration: none;">Impressum</a> <a href="/licenses.html" style="color: #666; text-decoration: none;">Licenses</a></center>
+  <center style="margin-top: 8px; font-size: 12px; gap: 16px; display: flex; flex-wrap: wrap; justify-content: center; padding: 0 56px;"><a href="/privacy.html" style="color: #666; text-decoration: none;">Privacy Policy</a> <a href="/impressum.html" style="color: #666; text-decoration: none;">Impressum</a> <a href="/licenses.html" style="color: #666; text-decoration: none;">Licenses</a></center>
 </footer>
 <script src="/index.js" type="module"></script>
 

@@ -215,7 +215,7 @@
             inset: auto 0 0 0;
             display: none;
             justify-content: space-between;
-            padding: 0 max(16px, env(safe-area-inset-left)) max(22px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-right));
+            padding: 0 max(16px, env(safe-area-inset-left)) max(42px, calc(env(safe-area-inset-bottom) + 34px)) max(16px, env(safe-area-inset-right));
             z-index: 4;
         }
         body.touch #touch { display: flex; }
@@ -298,10 +298,10 @@
 
 <script type="module" src="./water-blob.js"></script>
 
-<div style="position: fixed; bottom: 8px; right: 8px; font-size: 12px; gap: 16px; display: flex; z-index: 9999; background: rgba(255,255,255,0.8); padding: 4px 8px; border-radius: 4px;">
-  <a href="/privacy.html" style="color: #666; text-decoration: none;">Privacy Policy</a>
-  <a href="/impressum.html" style="color: #666; text-decoration: none;">Impressum</a>
-  <a href="/licenses.html" style="color: #666; text-decoration: none;">Licenses</a>
+<div style="position: fixed; bottom: 4px; right: 6px; font-size: 10px; gap: 10px; display: flex; z-index: 9999; background: rgba(0,0,0,0.55); padding: 2px 6px; border-radius: 4px; backdrop-filter: blur(4px);">
+  <a href="/privacy.html" style="color: #aaa; text-decoration: none;">Privacy Policy</a>
+  <a href="/impressum.html" style="color: #aaa; text-decoration: none;">Impressum</a>
+  <a href="/licenses.html" style="color: #aaa; text-decoration: none;">Licenses</a>
 </div>
 
 </body>
