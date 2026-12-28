@@ -34,10 +34,9 @@ tiberiucorbu.github.io/
 ├── barcode/                # Barcode scanner (gozxing wasm + camera)
 ├── qrcode-sticker/         # QR stickers with local background removal
 ├── emoji/                  # Text to emoji converter
-├── audio-pipe/             # Audio recorder with live transcription
 ├── be-more-agent/          # Browser-local voice agent
 ├── screen-recorder/        # Screen recorder (getUserMedia)
-├── stl-viewer/             # 3D STL file viewer (three.js)
+├── photodeck/              # Local photo, video & 3D (STL / OpenSCAD) studio
 ├── activity-tracker/       # Activity tracker with SQLite
 ├── habit-tracker/          # Habit tracker
 ├── meal-planner/           # Meal planner with semantic search
@@ -102,10 +101,9 @@ the site is served exactly as it sits on disk.
 | [Activity Tracker](/activity-tracker) | Track activities with offline SQLite |
 | [Habit Tracker](/habit-tracker) | Track daily habits |
 | [Meal Planner](/meal-planner) | Plan meals with AI-powered semantic recipe search |
-| [STL Viewer](/stl-viewer) | View 3D STL models (three.js) |
+| [PhotoDeck](/photodeck) | Local photo, video & 3D (STL / OpenSCAD) studio |
 | [Road Bingo](/road-bingo) | Road sign bingo card generator |
 | [QR Sticker](/qrcode-sticker) | Create and edit QR stickers with local AI background removal |
-| [Audio Pipe](/audio-pipe) | Record and transcribe audio locally |
 | [Be More Agent](/be-more-agent) | Browser-local voice agent with a pluggable brain |
 | [Title Extractor](/title-extractor) | Pull a title out of any text with a local multilingual model |
 | [VibeCheck](/vibecheck) | Entity attribute & metrics tracker for items, products and code modules |

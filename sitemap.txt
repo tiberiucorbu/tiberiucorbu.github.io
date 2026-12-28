@@ -26,7 +26,6 @@ https://tiberiucorbu.github.io/preschool-games/words
 https://tiberiucorbu.github.io/qrcode-sticker
 https://tiberiucorbu.github.io/robo
 https://tiberiucorbu.github.io/screen-recorder
-https://tiberiucorbu.github.io/stl-viewer
 https://tiberiucorbu.github.io/text-cleaner
 https://tiberiucorbu.github.io/tts
 https://tiberiucorbu.github.io/uni-clicker

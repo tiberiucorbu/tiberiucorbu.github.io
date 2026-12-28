@@ -20,6 +20,7 @@ export class TcPhotoDeck extends LitElement {
     editedOnly: { type: Boolean },
     videosOnly: { type: Boolean },
     rawOnly: { type: Boolean },
+    modelsOnly: { type: Boolean },
     duplicatesMode: { type: Boolean },
     duplicates: { type: Array },
     selectedId: { type: String },
@@ -60,6 +61,16 @@ export class TcPhotoDeck extends LitElement {
     textY: { type: Number },
     textSize: { type: Number },
     textColor: { type: String },
+    // 3D STL / OpenSCAD viewer state
+    model3dReady: { type: Boolean },
+    model3dMaterial: { type: String },
+    model3dGrid: { type: Boolean },
+    model3dAutoRotate: { type: Boolean },
+    model3dStats: { type: Object },
+    scadCode: { type: String },
+    scadParams: { type: Array },
+    scadParamValues: { type: Object },
+    scadShowCode: { type: Boolean },
     // Virtual grid window
     _vStartRow: { type: Number, state: true },
     _vEndRow: { type: Number, state: true },
@@ -152,10 +163,19 @@ export class TcPhotoDeck extends LitElement {
       background: var(--pd-accent-dim);
       color: var(--pd-accent);
       border: 1px solid rgba(0, 201, 167, 0.35);
-      cursor: pointer;
       white-space: nowrap;
     }
-    .mode-pill:hover { background: rgba(0, 201, 167, 0.25); }
+    .scad-param { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; font-size: 12px; color: var(--pd-muted); }
+    .scad-param .sp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .scad-param input[type="number"], .scad-param input[type="text"], .scad-param select {
+      width: 100%; height: 28px; padding: 0 8px; border-radius: 6px;
+      border: 1px solid var(--pd-border); background: var(--pd-elevated); color: var(--pd-text); font-size: 12px;
+    }
+    .scad-code {
+      width: 100%; min-height: 150px; padding: 8px; border-radius: 6px; resize: vertical;
+      border: 1px solid var(--pd-border); background: #0c1016; color: #dbe7f3;
+      font: 11.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 6px;
+    }
 
     .status-pill {
       font-size: 11.5px;
@@ -992,6 +1012,7 @@ export class TcPhotoDeck extends LitElement {
     this.editedOnly = false;
     this.videosOnly = false;
     this.rawOnly = false;
+    this.modelsOnly = false;
     this.duplicatesMode = false;
     this.duplicates = [];
     this.selectedId = '';
@@ -1032,6 +1053,16 @@ export class TcPhotoDeck extends LitElement {
     this.textY = 0.88;
     this.textSize = 0.055;
     this.textColor = '#FFFFFF';
+    this.model3dReady = false;
+    this.model3dMaterial = 'studio';
+    this.model3dGrid = true;
+    this.model3dAutoRotate = false;
+    this.model3dStats = null;
+    this.scadCode = '';
+    this.scadParams = [];
+    this.scadParamValues = {};
+    this.scadShowCode = false;
+    this._model3dMod = null;
 
     this._vStartRow = 0;
     this._vEndRow = 20;
@@ -1215,6 +1246,7 @@ export class TcPhotoDeck extends LitElement {
       edited_only: this.editedOnly,
       videos_only: this.videosOnly,
       raw_only: this.rawOnly,
+      models_only: this.modelsOnly,
     });
     this.photos = photos;
     for (const p of photos) this.photoById.set(p.id, p);
@@ -1451,6 +1483,11 @@ export class TcPhotoDeck extends LitElement {
     this.compareLeftUrl = '';
     this.compareRightUrl = '';
     this.previewError = '';
+    this.model3dStats = null;
+    this.scadCode = '';
+    this.scadParams = [];
+    this.scadParamValues = {};
+    this.scadShowCode = false;
 
     try {
       const details = await this.backend.call('Metadata.getDetails', { photo_id: photoId });
@@ -1487,6 +1524,11 @@ export class TcPhotoDeck extends LitElement {
     this.compareLeftUrl = '';
     this.compareRightUrl = '';
     this.previewError = '';
+    this.model3dStats = null;
+    this.scadCode = '';
+    this.scadParams = [];
+    this.scadParamValues = {};
+    this.scadShowCode = false;
     this.mode = 'library';
     this.cropMode = false;
     this.canvasTool = '';
@@ -1503,9 +1545,81 @@ export class TcPhotoDeck extends LitElement {
     }
   }
 
+  async _ensureModel3dLoaded() {
+    if (!this._model3dMod) {
+      this._model3dMod = await import('./model3d-viewer.mjs');
+    }
+    if (!this.model3dReady) this.model3dReady = true;
+    return this._model3dMod;
+  }
+
+  _getModel3dViewer() {
+    return this.renderRoot.querySelector('pd-model3d-viewer');
+  }
+
+  _onModel3dStats(e) {
+    this.model3dStats = e.detail || null;
+  }
+
+  _onScadLoaded(e) {
+    const { code = '', parameters = [] } = e.detail || {};
+    this.scadCode = code;
+    this.scadParams = parameters;
+    this.scadParamValues = Object.fromEntries(parameters.map((p) => [p.name, p.value]));
+  }
+
+  async _recompileScad({ fromCode = false } = {}) {
+    const viewer = this._getModel3dViewer();
+    if (!viewer) return;
+    const mod = await this._ensureModel3dLoaded();
+    const nextCode = fromCode
+      ? this.scadCode
+      : mod.updateScadParameters(this.scadCode, this.scadParamValues, this.scadParams);
+    this.scadCode = nextCode;
+    if (fromCode) {
+      const parsed = mod.parseScadParameters(nextCode);
+      this.scadParams = parsed;
+      this.scadParamValues = Object.fromEntries(parsed.map((p) => [p.name, p.value]));
+    }
+    await viewer.renderScadCode(nextCode, this.currentPhoto?.filename || 'model.scad');
+  }
+
+  _downloadCurrentStl() {
+    const viewer = this._getModel3dViewer();
+    const bytes = viewer?.getStlBytes?.();
+    if (!bytes) return this._notify('No compiled STL ready yet');
+    const stem = (this.currentPhoto?.filename || 'model').replace(/\.[^.]+$/, '');
+    const blob = new Blob([bytes], { type: 'model/stl' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${stem}.stl`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    this._notify(`Downloaded ${stem}.stl`);
+  }
+
+  async _snapshotCurrent3d() {
+    const viewer = this._getModel3dViewer();
+    const blob = await viewer?.captureSnapshotBlob?.();
+    if (!blob) return this._notify('3D viewport not ready');
+    const stem = (this.currentPhoto?.filename || 'model').replace(/\.[^.]+$/, '');
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${stem}_3d.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    this._notify(`Saved ${stem}_3d.png`);
+  }
+
   async _refreshEditorMedia(expectedEditorReqId = this._editorReqId) {
     const p = this.currentPhoto;
     if (!p || !this.backend || p.kind === 'video') return;
+    if (p.kind === 'model3d') {
+      await this._ensureModel3dLoaded();
+      return;
+    }
     const mediaReqId = ++this._mediaReqId;
     clearTimeout(this._histTimer);
     this.previewError = '';
@@ -1887,6 +2001,7 @@ export class TcPhotoDeck extends LitElement {
             <button class="btn ${this.editedOnly ? 'active' : ''}" title="Edited" @click=${() => { this.editedOnly = !this.editedOnly; this.refreshPhotos(); }}>✎</button>
             <button class="btn ${this.videosOnly ? 'active' : ''}" title="Videos" @click=${() => { this.videosOnly = !this.videosOnly; this.refreshPhotos(); }}>🎬</button>
             <button class="btn ${this.rawOnly ? 'active' : ''}" title="RAW" @click=${() => { this.rawOnly = !this.rawOnly; this.refreshPhotos(); }}>RAW</button>
+            <button class="btn ${this.modelsOnly ? 'active' : ''}" title="3D Models (STL / OpenSCAD)" @click=${() => { this.modelsOnly = !this.modelsOnly; this.refreshPhotos(); }}>🧊<span class="btn-label-sm"> 3D</span></button>
             <button class="btn ${this.duplicatesMode ? 'active' : ''}" title="Find Duplicates" @click=${async () => {
               this.duplicatesMode = !this.duplicatesMode;
               if (this.duplicatesMode) await this._loadDuplicates();
@@ -1943,7 +2058,7 @@ export class TcPhotoDeck extends LitElement {
             <div class="badges">
               ${p.kind === 'video' ? html`<span class="chip-badge video">▶ VIDEO</span>` : ''}
               ${p.kind === 'raw' ? html`<span class="chip-badge raw">RAW</span>` : ''}
-              ${p.kind === 'plugin' || p.kind === 'asset' ? html`<span class="chip-badge plugin">${(p.filename.split('.').pop() || '3D').toUpperCase()}</span>` : ''}
+              ${p.kind === 'model3d' || p.kind === 'plugin' || p.kind === 'asset' ? html`<span class="chip-badge plugin">${(p.filename.split('.').pop() || '3D').toUpperCase()}</span>` : ''}
               ${p.starred ? html`<span class="chip-badge star">★</span>` : ''}
               ${p.has_edits ? html`<span class="chip-badge edit">●</span>` : ''}
             </div>
@@ -2029,7 +2144,7 @@ export class TcPhotoDeck extends LitElement {
                 : 'Add a folder path to scan recursively at native disk speed with live watching.'}</p>
               <div class="hero-actions">
                 <button class="btn btn-primary" @click=${() => this._openFsaFolder()}>📂 Open Folder (FSA)</button>
-                <button class="btn" @click=${() => this._triggerFilePicker()}>🖼️ Pick Photos / Videos</button>
+                <button class="btn" @click=${() => this._triggerFilePicker()}>🖼️ Pick Photos / Videos / 3D</button>
                 <button class="btn" title="Optional second folder for disk thumbnail cache" @click=${() => this._pickCacheFolder()}>💾 Cache Folder</button>
               </div>
               ${this.backendMode === 'web' && this.cacheInfo?.savedFolders?.length ? html`
@@ -2122,6 +2237,8 @@ export class TcPhotoDeck extends LitElement {
     if (!p) return '';
     const idx = this.photos.findIndex((x) => x.id === p.id);
     const isVideo = p.kind === 'video';
+    const isModel3d = p.kind === 'model3d';
+    const isScad = isModel3d && (p.filename || '').toLowerCase().endsWith('.scad');
     const tunBase = this._findOp('tuning') || { fill_light: 0, highlights: 0, shadows: 0, color_temp: 0 };
     const s = this.scrubPreview || {};
     const tun = {
@@ -2160,7 +2277,16 @@ export class TcPhotoDeck extends LitElement {
               </button>
               <button class="btn btn-sm ${this.heldIds.has(p.id) ? 'active' : ''}" title="Hold in Tray" @click=${() => this._toggleHold(p.id)}>📌<span class="btn-label-sm"> Hold</span></button>
               <button class="btn btn-sm ${p.starred ? 'active' : ''}" title="Star" @click=${() => this._toggleStar()}>${p.starred ? '★' : '☆'}<span class="btn-label-sm"> ${p.starred ? 'Starred' : 'Star'}</span></button>
-              ${!isVideo ? html`
+              ${isModel3d ? html`
+                <button class="btn btn-sm" title="Reset 3D camera" @click=${() => this._getModel3dViewer()?.resetCamera?.()}>⌖ Reset</button>
+                <button class="btn btn-sm ${this.model3dMaterial === 'wireframe' ? 'active' : ''}" title="Toggle wireframe"
+                        @click=${() => { this.model3dMaterial = this.model3dMaterial === 'wireframe' ? 'studio' : 'wireframe'; }}>Wire</button>
+                <button class="btn btn-sm ${this.model3dGrid ? 'active' : ''}" title="Toggle build-plate grid"
+                        @click=${() => { this.model3dGrid = !this.model3dGrid; }}>Grid</button>
+                <button class="btn btn-sm ${this.model3dAutoRotate ? 'active' : ''}" title="Auto-rotate"
+                        @click=${() => { this.model3dAutoRotate = !this.model3dAutoRotate; }}>↻ Auto</button>
+                <button class="btn btn-sm btn-primary" title="Download STL" @click=${() => this._downloadCurrentStl()}>⬇ STL</button>
+              ` : !isVideo ? html`
                 <button class="btn btn-sm" title="Rotate CCW" @click=${() => this._rotate(3)}>↺</button>
                 <button class="btn btn-sm" title="Rotate CW" @click=${() => this._rotate(1)}>↻</button>
                 <button class="btn btn-sm ${this.compareMode === 'original' ? 'active' : ''}" @click=${() => { this.compareMode = this.compareMode === 'original' ? 'none' : 'original'; this._refreshEditorMedia(); }}>Orig</button>
@@ -2172,9 +2298,20 @@ export class TcPhotoDeck extends LitElement {
           </div>
 
           <div class="canvas-area ${this.zoom1to1 ? 'zoom1' : ''}"
-               @touchstart=${this._onStageTouchStart}
-               @touchend=${this._onStageTouchEnd}>
-            ${isVideo ? html`
+               @touchstart=${isModel3d ? null : this._onStageTouchStart}
+               @touchend=${isModel3d ? null : this._onStageTouchEnd}>
+            ${isModel3d ? html`
+              ${this.model3dReady ? html`
+                <pd-model3d-viewer
+                  .file=${this.backend.getFile(p)}
+                  .materialMode=${this.model3dMaterial}
+                  .showGrid=${this.model3dGrid}
+                  .autoRotate=${this.model3dAutoRotate}
+                  @model-stats=${this._onModel3dStats}
+                  @scad-loaded=${this._onScadLoaded}>
+                </pd-model3d-viewer>
+              ` : html`<div class="stage-loading">Loading 3D viewer…</div>`}
+            ` : isVideo ? html`
               <video class="stage-video" controls playsinline src=${this.backend.getMediaUrl(p)}></video>
             ` : (this.compareMode === 'aa' || this.compareMode === 'ab') ? html`
               <div class="compare-grid">
@@ -2232,7 +2369,88 @@ export class TcPhotoDeck extends LitElement {
             <span class="side-label" style="padding:0">Adjustments</span>
             <button class="btn btn-sm" @click=${() => (this.mobileInspectorOpen = false)}>✕ Hide</button>
           </div>
-          ${isVideo ? html`
+          ${isModel3d ? html`
+            <div class="insp-sec">
+              <div class="side-label">3D Viewport</div>
+              <div class="chips" style="margin-bottom:8px">
+                ${[['studio', 'Studio'], ['clay', 'Clay'], ['metal', 'Metal'], ['wireframe', 'Wireframe']].map(([m, label]) => html`
+                  <button class="btn btn-sm ${this.model3dMaterial === m ? 'active' : ''}" @click=${() => { this.model3dMaterial = m; }}>${label}</button>
+                `)}
+              </div>
+              <div class="tool-grid">
+                <button class="btn ${this.model3dGrid ? 'active' : ''}" @click=${() => { this.model3dGrid = !this.model3dGrid; }}>▦ Grid</button>
+                <button class="btn ${this.model3dAutoRotate ? 'active' : ''}" @click=${() => { this.model3dAutoRotate = !this.model3dAutoRotate; }}>↻ Spin</button>
+                <button class="btn" @click=${() => this._getModel3dViewer()?.resetCamera?.()}>⌖ Reset View</button>
+                <button class="btn" @click=${() => this._snapshotCurrent3d()}>📷 PNG Snap</button>
+              </div>
+              <div class="chips" style="margin-top:8px">
+                <button class="btn btn-sm btn-primary" ?disabled=${!this.model3dStats?.hasStl} @click=${() => this._downloadCurrentStl()}>⬇ Download STL</button>
+              </div>
+            </div>
+
+            ${isScad ? html`
+              <div class="insp-sec">
+                <div class="side-label">OpenSCAD (Experimental)</div>
+                ${this.scadParams.length > 0 ? html`
+                  ${this.scadParams.map((param) => html`
+                    <div class="scad-param">
+                      <div class="sp-row">
+                        <label>${param.name}</label>
+                        ${param.type === 'boolean' ? html`
+                          <input type="checkbox" ?checked=${Boolean(this.scadParamValues[param.name])}
+                            @change=${(e) => { this.scadParamValues = { ...this.scadParamValues, [param.name]: e.target.checked }; }} />
+                        ` : html`<span style="color:var(--pd-text)">${this.scadParamValues[param.name]}</span>`}
+                      </div>
+                      ${param.type === 'select' ? html`
+                        <select @change=${(e) => { this.scadParamValues = { ...this.scadParamValues, [param.name]: e.target.value }; }}>
+                          ${param.options.map((opt) => html`<option value=${opt} ?selected=${String(this.scadParamValues[param.name]) === String(opt)}>${opt}</option>`)}
+                        </select>
+                      ` : param.type === 'number' ? html`
+                        <input type="number" .value=${String(this.scadParamValues[param.name] ?? '')}
+                          min=${param.min ?? ''} max=${param.max ?? ''} step=${param.step || 'any'}
+                          @input=${(e) => {
+                            const v = parseFloat(e.target.value);
+                            if (!Number.isNaN(v)) this.scadParamValues = { ...this.scadParamValues, [param.name]: v };
+                          }} />
+                      ` : param.type === 'boolean' ? '' : html`
+                        <input type="text" .value=${String(this.scadParamValues[param.name] ?? '')}
+                          @input=${(e) => { this.scadParamValues = { ...this.scadParamValues, [param.name]: e.target.value }; }} />
+                      `}
+                    </div>
+                  `)}
+                  <button class="btn btn-sm btn-primary" style="width:100%" ?disabled=${this.model3dStats?.loading}
+                          @click=${() => this._recompileScad({ fromCode: false })}>
+                    ${this.model3dStats?.loading ? '⏳ Compiling…' : '▶ Render Parameters'}
+                  </button>
+                ` : html`<div class="status-pill" style="margin-bottom:8px">No top-level customizer parameters detected.</div>`}
+
+                <div class="chips" style="margin-top:8px">
+                  <button class="btn btn-sm" @click=${() => { this.scadShowCode = !this.scadShowCode; }}>
+                    ${this.scadShowCode ? '▾ Hide SCAD Code' : '▸ Edit SCAD Code'}
+                  </button>
+                </div>
+                ${this.scadShowCode ? html`
+                  <textarea class="scad-code" .value=${this.scadCode}
+                    @input=${(e) => { this.scadCode = e.target.value; }}></textarea>
+                  <button class="btn btn-sm btn-primary" style="width:100%;margin-top:6px" ?disabled=${this.model3dStats?.loading}
+                          @click=${() => this._recompileScad({ fromCode: true })}>
+                    ${this.model3dStats?.loading ? '⏳ Compiling…' : '▶ Compile Code'}
+                  </button>
+                ` : ''}
+              </div>
+            ` : ''}
+
+            <div class="insp-sec" style="border-bottom:none">
+              <div class="side-label" style="padding:0">3D Mesh Info</div>
+              <dl class="exif" style="margin-top:8px">
+                <dt>Format</dt><dd>${this.model3dStats?.format || (isScad ? 'SCAD' : 'STL')}</dd>
+                <dt>Triangles</dt><dd>${this.model3dStats?.triangles ? this.model3dStats.triangles.toLocaleString() : '—'}</dd>
+                <dt>Bounds (mm)</dt><dd>${this.model3dStats?.sizeX != null ? `${this.model3dStats.sizeX} × ${this.model3dStats.sizeY} × ${this.model3dStats.sizeZ}` : '—'}</dd>
+                <dt>Size</dt><dd>${formatBytes(p.size_bytes)}</dd>
+                <dt>Date</dt><dd>${new Date(p.mtime * 1000).toLocaleDateString()}</dd>
+              </dl>
+            </div>
+          ` : isVideo ? html`
             <div class="insp-sec">
               <div class="side-label">Video Tools</div>
               <div class="tool-grid">
@@ -2494,6 +2712,7 @@ export class TcPhotoDeck extends LitElement {
             `}
           `}
 
+          ${!isModel3d ? html`
           <div class="insp-sec">
             <div class="row" style="justify-content:space-between">
               <span class="side-label" style="padding:0">Edit Stack</span>
@@ -2539,6 +2758,7 @@ export class TcPhotoDeck extends LitElement {
               <dt>Exposure</dt><dd>${[this.currentExif.focal_length, this.currentExif.aperture, this.currentExif.exposure_time, this.currentExif.iso ? `ISO ${this.currentExif.iso}` : ''].filter(Boolean).join(' · ') || '—'}</dd>
             </dl>
           </div>
+          ` : ''}
         </aside>
       </div>
     `;
@@ -2709,7 +2929,7 @@ export class TcPhotoDeck extends LitElement {
         ${this._renderModal()}
         ${this.dragOver ? html`<div class="drop-veil">Drop photos, videos, or plugin files (e.g. .stl) to open client-side</div>` : ''}
         ${this.toastMsg ? html`<div class="toast">${this.toastMsg}</div>` : ''}
-        <input id="hidden-file-input" type="file" multiple accept=${this.backend?.getAcceptedExtensions ? `image/*,video/*,${this.backend.getAcceptedExtensions().join(',')}` : 'image/*,video/*,.stl'} style="display:none" @change=${this._onFilesPicked} />
+        <input id="hidden-file-input" type="file" multiple accept=${this.backend?.getAcceptedExtensions ? `image/*,video/*,${this.backend.getAcceptedExtensions().join(',')}` : 'image/*,video/*,.stl,.scad'} style="display:none" @change=${this._onFilesPicked} />
         <input id="hidden-wasm-input" type="file" accept=".wasm,application/wasm" style="display:none" @change=${this._onWasmPluginPicked} />
       </div>
     `;

@@ -17,13 +17,23 @@ import { WebCacheManager, makeThumbCacheKey } from './web-cache.mjs';
 
 const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'jpe', 'png', 'gif', 'bmp', 'tif', 'tiff', 'webp', 'avif']);
 const VIDEO_EXTS = new Set(['mp4', 'm4v', 'mov', 'webm', 'ogv']);
+const MODEL3D_EXTS = new Set(['stl', 'scad']);
 
 function classifyExt(name) {
   const ext = (name.split('.').pop() || '').toLowerCase();
   if (IMAGE_EXTS.has(ext)) return 'photo';
   if (VIDEO_EXTS.has(ext)) return 'video';
+  if (MODEL3D_EXTS.has(ext)) return 'model3d';
   if (thumbPlugins.getActiveExtensions().has(ext)) return 'plugin';
   return null;
+}
+
+function model3dPlaceholderSvg(ext) {
+  const label = (ext || '3D').toUpperCase();
+  const accent = label === 'SCAD' ? '#FFB84D' : '#00C9A7';
+  return 'data:image/svg+xml,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><rect width="320" height="240" fill="#141a23"/><polygon points="160,44 226,82 226,154 160,192 94,154 94,82" fill="none" stroke="${accent}" stroke-width="5" stroke-linejoin="round"/><polyline points="94,82 160,120 226,82" fill="none" stroke="${accent}" stroke-width="4" stroke-linejoin="round"/><line x1="160" y1="120" x2="160" y2="192" stroke="${accent}" stroke-width="4"/><text x="160" y="220" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="14" font-weight="700" letter-spacing="1.5">${label} 3D</text></svg>`
+  );
 }
 
 function shortHash(str) {
@@ -84,7 +94,7 @@ export class WebLocalBackend {
   }
 
   getAcceptedExtensions() {
-    const exts = [...IMAGE_EXTS, ...VIDEO_EXTS, ...thumbPlugins.getActiveExtensions()];
+    const exts = [...IMAGE_EXTS, ...VIDEO_EXTS, ...MODEL3D_EXTS, ...thumbPlugins.getActiveExtensions()];
     return Array.from(new Set(exts)).map((e) => '.' + e);
   }
 
@@ -676,6 +686,7 @@ export class WebLocalBackend {
             if (params.edited_only && !p.has_edits) return false;
             if (params.videos_only && p.kind !== 'video') return false;
             if (params.raw_only && p.kind !== 'raw') return false;
+            if (params.models_only && p.kind !== 'model3d') return false;
             if (q && !(p.filename.toLowerCase().includes(q) || p.caption.toLowerCase().includes(q) || p.path.toLowerCase().includes(q))) return false;
             return true;
           })
@@ -773,13 +784,14 @@ export class WebLocalBackend {
           const rec = this.photos.get(pid);
           if (!rec) continue;
           try {
-            const blob = rec.summary.kind === 'video'
+            const isPassthrough = rec.summary.kind === 'video' || rec.summary.kind === 'model3d';
+            const blob = isPassthrough
               ? rec.file
               : await renderPhotoBlob(rec.file, rec.ops, params.max_dim || 0, (params.quality || 92) / 100, fmtMime);
             const a = document.createElement('a');
             const url = URL.createObjectURL(blob);
             const stem = rec.summary.filename.replace(/\.[^.]+$/, '');
-            const outName = `${stem}_edited.${ext}`;
+            const outName = isPassthrough ? rec.summary.filename : `${stem}_edited.${ext}`;
             a.href = url;
             a.download = outName;
             a.click();
@@ -805,6 +817,12 @@ export class WebLocalBackend {
     if (rec.thumbUrl) return rec.thumbUrl;
     if (rec.summary.kind === 'video') {
       rec.thumbUrl = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><rect width="320" height="240" fill="#181c24"/><polygon points="130,85 130,155 200,120" fill="#00C9A7"/></svg>');
+      this._recordOk(photo.id);
+      return rec.thumbUrl;
+    }
+    if (rec.summary.kind === 'model3d' && !thumbPlugins.hasEnabledPluginFor(rec.summary.filename)) {
+      const ext = (rec.summary.filename.split('.').pop() || '3D').toLowerCase();
+      rec.thumbUrl = model3dPlaceholderSvg(ext);
       this._recordOk(photo.id);
       return rec.thumbUrl;
     }
@@ -912,6 +930,10 @@ export class WebLocalBackend {
     }
   }
 
+  getFile(photo) {
+    return this.photos.get(photo?.id)?.file || null;
+  }
+
   getMediaUrl(photo) {
     const rec = this.photos.get(photo.id);
     if (!rec) return '';
@@ -921,7 +943,7 @@ export class WebLocalBackend {
 
   async getHistogram(photo) {
     const rec = this.photos.get(photo.id);
-    if (!rec || rec.summary.kind === 'video') return null;
+    if (!rec || rec.summary.kind === 'video' || rec.summary.kind === 'model3d') return null;
     try {
       const needsRender = rec.summary.kind === 'plugin' || rec.ops.length > 0;
       const blob = needsRender ? await renderPhotoBlob(rec.file, rec.ops, 360, 0.85, 'image/png') : rec.file;
