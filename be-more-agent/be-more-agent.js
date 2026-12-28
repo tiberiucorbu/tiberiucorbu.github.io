@@ -1,6 +1,6 @@
 import {LitElement, html, css, svg} from 'lit';
 import '/website-commons/js/button.js';
-import {brain, loadModel, onBrainStatus, isBrainReady} from '/components/brain/brain.js';
+import {brain, loadModel, onBrainStatus, isBrainReady, MODEL_PRESETS} from '/components/brain/brain.js';
 import '/components/brain/brain-selector.js';
 import '/components/voice-selector/voice-selector.js';
 import {speakWithActiveVoice} from '/components/voice-selector/voice-selector.js';
@@ -41,10 +41,15 @@ const State = Object.freeze({
   LOADING: 'loading',
 });
 
+const CHAT_HISTORY_KEY = 'be-more-agent-chat-history';
+const CHAT_HISTORY_PROMPT_LIMIT = 20;
+const CHAT_HISTORY_STORAGE_LIMIT = 40;
+const MEMORY_MAX_CHARS = 2000;
+
 const BMA_TOOL_DOC = `
 # BMA Tool Documentation & Screen Control API:
-You are an embodied companion pet living inside the screen. You control your animated face, expressions, tricks, and companion stats using inline commands:
-Command Syntax: bma -eyes <movement> [--state <stat_deltas>] [--trick <animation>]
+You are an embodied companion pet living inside the screen. You control your animated face, expressions, tricks, companion stats, and text memory using inline commands:
+Command Syntax: bma -eyes <movement> [--state <stat_deltas>] [--trick <animation>] [--memory "<short fact>"]
 
 1. -eyes <movement> (Animated Eyes & Facial Expressions):
    - rolling    : Circular rolling eye movement
@@ -74,12 +79,16 @@ Command Syntax: bma -eyes <movement> [--state <stat_deltas>] [--trick <animation
    - bounce  : Bouncy hop dance
    - wiggle  : Playful anti-gravity wiggle
 
+4. --memory "<fact>" / [📝 <fact>] (Long-Term Text Memory):
+   - Saves a short persistent fact about your human or your conversation.
+   Example: --memory "User's name is Alex and they love coffee"
+
 Examples of responses:
-- "Beep boop! That is so fascinating! bma -eyes stars --state +3happy +1iq"
+- "Beep boop! Nice to meet you, Alex! bma -eyes hearts --state +3happy --memory \"User's name is Alex\""
 - "Watch this awesome backflip! bma -eyes wide --trick flip --state +5happy"
 - "I love hanging out with you! bma -eyes hearts --state +5happy"
 
-Always reply warmly in 1-2 concise sentences and include your bma command tag.
+Always reply warmly and conversationally in 1-2 concise sentences and include your bma command tag.
 `;
 
 // =========================================================================
@@ -113,6 +122,7 @@ class BeMoreAgent extends LitElement {
     _selectedSproutNode: {state: true},
     _iqGame: {state: true},
     _showVirtualBody: {state: true},
+    _memoryOpen: {state: true},
   };
 
   // ── lifecycle ──────────────────────────────────────────────────────────
@@ -121,7 +131,12 @@ class BeMoreAgent extends LitElement {
     super();
     this._state = State.IDLE;
     this._status = 'Ready';
-    this._log = [];
+    this._chatHistory = this._loadChatHistory();
+    this._log = this._chatHistory.map(m => ({
+      role: m.role === 'assistant' ? 'bot' : 'user',
+      text: m.content,
+      ts: m.ts || Date.now(),
+    }));
     this._volume = 0;
     this._textInput = '';
     this._loadProgress = -1;
@@ -135,6 +150,7 @@ class BeMoreAgent extends LitElement {
     this._iqGame = null;
     this._micOn = false;
     this._modelId = null;
+    this._memoryOpen = false;
 
     const savedModel = localStorage.getItem('brain-model-id') || localStorage.getItem('brain-selected-preset');
     this._modelSelectorOpen = !savedModel;
@@ -424,21 +440,19 @@ class BeMoreAgent extends LitElement {
   }
 
   _getModelLabel() {
-    if (this._modelPreset && this._modelPreset.label) {
+    if (this._modelId === 'remote-openai' || this._modelPreset === 'byo-openai') {
+      const byoModel = (localStorage.getItem('brain-byo-model') || '').trim();
+      return byoModel ? `BYO: ${byoModel}` : (MODEL_PRESETS['byo-openai']?.label || 'Bring Your Own API');
+    }
+    if (this._modelPreset && typeof this._modelPreset === 'object' && this._modelPreset.label) {
       return this._modelPreset.label;
     }
-    const savedPreset = localStorage.getItem('brain-selected-preset');
-    if (savedPreset) {
-      if (savedPreset === 'qwen-0.5b') return 'Qwen 2.5 0.5B (Fastest)';
-      if (savedPreset === 'deepseek-r1') return 'DeepSeek R1 1.5B (Fast)';
-      if (savedPreset === 'qwen-1.5b') return 'Qwen 2.5 1.5B (Balanced)';
-      if (savedPreset === 'llama-3.2-1b') return 'Llama 3.2 1B';
-      if (savedPreset === 'smollm2-1.7b') return 'SmolLM2 1.7B';
-      return savedPreset;
+    if (typeof this._modelPreset === 'string' && MODEL_PRESETS[this._modelPreset]?.label) {
+      return MODEL_PRESETS[this._modelPreset].label;
     }
-    const savedId = localStorage.getItem('brain-model-id');
-    if (savedId) return savedId.split('/').pop();
-    return this._modelId ? this._modelId.split('/').pop() : 'Qwen 2.5 0.5B (Local)';
+    const byId = Object.values(MODEL_PRESETS).find(p => p.id === this._modelId);
+    if (byId?.label) return byId.label;
+    return MODEL_PRESETS['chrome-ai']?.label || 'Chrome Built-in AI (Gemini Nano)';
   }
 
   _insertHelpCmd(cmd) {
@@ -525,12 +539,75 @@ class BeMoreAgent extends LitElement {
     return details;
   }
 
+  _getMemoryLines() {
+    const raw = (this._pet?.memory || '').trim();
+    if (!raw) return [];
+    return raw.split('\n').map(l => l.trim()).filter(Boolean);
+  }
+
+  addMemory(note) {
+    if (!note || typeof note !== 'string') return null;
+    let clean = note
+      .replace(/^[\s\-*•📝]+/, '')
+      .replace(/^(?:memory|mem|remember)\s*:\s*/i, '')
+      .replace(/^["'`]+|["'`]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (!clean || clean.length < 3) return null;
+    // Ignore template placeholders or empty negations that small models sometimes echo
+    if (/^<[^>]*>$/.test(clean)) return null;
+    if (/^(?:none|nothing|n\/a|na|null|nil|no|nope|no change|unchanged|nothing new|short fact to remember|new fact to remember|fact to remember|fact|\.{2,})$/i.test(clean)) {
+      return null;
+    }
+
+    const existingLines = this._getMemoryLines();
+    const normNew = clean.toLowerCase();
+    const alreadyExists = existingLines.some(line => {
+      const normExisting = line.replace(/^[\s\-*•]+/, '').trim().toLowerCase();
+      return normExisting === normNew || normExisting.includes(normNew);
+    });
+    if (alreadyExists) return null;
+
+    const updated = [...existingLines, `- ${clean}`];
+    // Keep within MEMORY_MAX_CHARS by dropping oldest lines first
+    while (updated.length > 1 && updated.join('\n').length > MEMORY_MAX_CHARS) {
+      updated.shift();
+    }
+    this._pet.memory = updated.join('\n').slice(0, MEMORY_MAX_CHARS);
+    this._savePetState();
+
+    const preview = clean.length > 42 ? clean.slice(0, 39) + '...' : clean;
+    return `📝 ${preview}`;
+  }
+
+  setMemory(text) {
+    this._pet.memory = String(text || '').slice(0, MEMORY_MAX_CHARS);
+    this._savePetState();
+  }
+
+  clearMemory() {
+    this._pet.memory = '';
+    this._savePetState();
+    this._showBubble('📝 Memory cleared', 2200);
+  }
+
   executeBmaCommand(cmdStr) {
     if (!cmdStr || typeof cmdStr !== 'string') return [];
     const details = [];
+    let workingCmd = cmdStr;
+
+    // Parse --memory / -memory / --remember FIRST and strip it so words inside memory don't trigger eyes/tricks
+    const memRegex = /(?:--|-)(?:memory|mem|remember)\s+(?:"([^"]+)"|'([^']+)'|(.+?)(?=\s+(?:--|-)(?:eyes?|eye|state|status|trick|memory|mem|remember)\b|$))/gi;
+    workingCmd = workingCmd.replace(memRegex, (match, dq, sq, bare) => {
+      const memText = (dq || sq || bare || '').trim();
+      const added = this.addMemory(memText);
+      if (added) details.push(added);
+      return '';
+    });
 
     // Parse -eyes <movement> or --eyes <movement>
-    const eyesMatch = cmdStr.match(/(?:--|-)(?:eyes?|eye)\s+([a-zA-Z_-]+)/i);
+    const eyesMatch = workingCmd.match(/(?:--|-)(?:eyes?|eye)\s+([a-zA-Z_-]+)/i);
     if (eyesMatch) {
       const eyeAction = eyesMatch[1].toLowerCase();
       const resolved = this.setEyes(eyeAction, 4000);
@@ -540,7 +617,7 @@ class BeMoreAgent extends LitElement {
     // Parse -state <delta> or --state <delta> (e.g. +1happy, -5hunger, +10energy, +2iq)
     const stateRegex = /(?:--|-)(?:state|status)\s+([+\-\d\w\s,]+?)(?=\s+(?:--|-)\w+|$)/gi;
     let stateMatch;
-    while ((stateMatch = stateRegex.exec(cmdStr)) !== null) {
+    while ((stateMatch = stateRegex.exec(workingCmd)) !== null) {
       const tokenStr = stateMatch[1];
       const deltaTokens = tokenStr.match(/([+\-]?\d+)\s*([a-zA-Z]+)/g) || [];
       for (const tok of deltaTokens) {
@@ -562,7 +639,7 @@ class BeMoreAgent extends LitElement {
     }
 
     // Parse -trick <name> or --trick <name>
-    const trickMatch = cmdStr.match(/(?:--|-)(?:trick)\s+([a-zA-Z_-]+)/i);
+    const trickMatch = workingCmd.match(/(?:--|-)(?:trick)\s+([a-zA-Z_-]+)/i);
     if (trickMatch) {
       const trickName = trickMatch[1].toLowerCase();
       let anim = 'trick-bounce';
@@ -602,30 +679,41 @@ class BeMoreAgent extends LitElement {
       .replace(/<\|endoftext\|>/g, '')
       .replace(/<\|im_start\|>[\s\S]*?<\|im_end\|>/g, '')
       .replace(/<\|im_start\|>[a-zA-Z]+/g, '')
-      .replace(/^You are BeMore Bot[\s\S]*?Reply warmly in 1 short sentence\.\s*/i, '')
+      .replace(/^You are BeMore Bot[\s\S]*?Reply warmly[^\n]*\.\s*/i, '')
       .replace(/^(?:BeMore Bot:|Bot:|Assistant:)\s*/i, '')
       .trim();
 
     const executed = [];
 
-    // 1. Check CLI format: bma -eyes <movement> [--state <deltas>] [--trick <anim>]
-    const bmaRegex = /(?:\[\s*|`\s*)?(?:bma\s+)?((?:--|-)(?:eyes?|state|status|trick)[^\n\]`\r]+)(?:\]|`)?/gi;
-    cleanText = cleanText.replace(bmaRegex, (match, cmdContent) => {
-      const result = this.executeBmaCommand(cmdContent);
-      if (result && result.length) {
-        executed.push(...result);
-      }
-      return '';
-    });
-
-    // 2. Check bracketed emoji / natural tags: e.g. [👁️ look-up • 🧠 +1 IQ] or [eyes: happy, +1happy]
+    // 1. Check bracketed tags FIRST (handles both emoji/natural tags and [bma ...] CLI tags cleanly without leaving stray brackets)
     const bracketRegex = /\[([^\]]+)\]/g;
     cleanText = cleanText.replace(bracketRegex, (match, content) => {
-      let matchedAny = false;
+      // If the bracket itself holds CLI flags (e.g. [bma -eyes hearts --memory "Likes jazz"]), delegate to executeBmaCommand
+      if (/(?:^|\s)(?:bma\s+)?(?:--|-)(?:eyes?|eye|state|status|trick|memory|mem|remember)\b/i.test(content)) {
+        const result = this.executeBmaCommand(content);
+        if (result && result.length) {
+          executed.push(...result);
+        }
+        return '';
+      }
 
-      // Detect eye expressions inside bracket:
+      let matchedAny = false;
+      let remaining = content;
+
+      // Extract memory notes FIRST so freeform memory words don't falsely match eye/trick keywords
+      const memBracketRegex = /(?:📝|\b(?:memory|mem|remember)\s*:)\s*([^•|;\n\]]+)/gi;
+      remaining = remaining.replace(memBracketRegex, (_m, memText) => {
+        matchedAny = true;
+        const added = this.addMemory(memText);
+        if (added) {
+          executed.push(added);
+        }
+        return '';
+      });
+
+      // Detect eye expressions inside remaining bracket content:
       const eyePattern = /(?:👁️|eyes?:\s*|\beye\s+)?\b(rolling|look-left|look-right|look-up|look-down|wink-left|wink-right|squint|wide|hearts?|stars?|dizzy|happy|sad|smile|crying|shocked|wink)\b/i;
-      const eyeMatch = content.match(eyePattern);
+      const eyeMatch = remaining.match(eyePattern);
       if (eyeMatch) {
         const eye = eyeMatch[1].toLowerCase();
         const resolved = this.setEyes(eye, 4000);
@@ -633,10 +721,10 @@ class BeMoreAgent extends LitElement {
         matchedAny = true;
       }
 
-      // Detect companion state inside bracket (e.g. 🧠 +1 IQ, 💖 +2 happy, ⚡ +5 energy, 🍖 +10 hunger, +1iq, -2energy)
+      // Detect companion state inside remaining bracket content (e.g. 🧠 +1 IQ, 💖 +2 happy, ⚡ +5 energy, 🍖 +10 hunger)
       const statPattern = /([+\-]?\d+)\s*(?:IQ|iq|smart|brain|happy|happiness|joy|energy|pwr|hunger|food)/gi;
       let sMatch;
-      while ((sMatch = statPattern.exec(content)) !== null) {
+      while ((sMatch = statPattern.exec(remaining)) !== null) {
         const num = parseInt(sMatch[1], 10);
         const lowerStr = sMatch[0].toLowerCase();
         if (lowerStr.includes('iq') || lowerStr.includes('brain') || lowerStr.includes('smart')) {
@@ -654,9 +742,9 @@ class BeMoreAgent extends LitElement {
         }
       }
 
-      // Detect trick inside bracket (e.g. 🤸 flip, trick: spin, bounce, wiggle)
+      // Detect trick inside remaining bracket content (e.g. 🤸 flip, trick: spin, bounce, wiggle)
       const trickPattern = /(?:🤸|trick:\s*)?\b(flip|spin|bounce|wiggle|jump|dance|roll)\b/i;
-      const trickMatch = content.match(trickPattern);
+      const trickMatch = remaining.match(trickPattern);
       if (trickMatch) {
         const tr = trickMatch[1].toLowerCase();
         let anim = 'trick-bounce';
@@ -679,8 +767,22 @@ class BeMoreAgent extends LitElement {
       return matchedAny ? '' : match;
     });
 
-    cleanText = cleanText.replace(/bma\s+(?:-eyes|--eyes|-state|--state|-trick|--trick)[^\n\r.]*/gi, '');
+    // 2. Check unbracketed CLI format: bma -eyes <movement> [--state <deltas>] [--trick <anim>] [--memory "<fact>"]
+    const bmaRegex = /`?\s*(?:bma\s+)?((?:--|-)(?:eyes?|state|status|trick|memory|mem|remember)[^\n`\r]+)`?/gi;
+    cleanText = cleanText.replace(bmaRegex, (match, cmdContent) => {
+      const result = this.executeBmaCommand(cmdContent);
+      if (result && result.length) {
+        executed.push(...result);
+      }
+      return '';
+    });
+
+    cleanText = cleanText.replace(/bma\s+(?:-eyes|--eyes|-state|--state|-trick|--trick|-memory|--memory|-mem|--mem|-remember|--remember)[^\n\r.]*/gi, '');
     cleanText = cleanText.replace(/\s{2,}/g, ' ').trim();
+
+    if (executed.length > 0) {
+      this._showBubble(`⚡ ${executed.join(' • ')}`, 3000);
+    }
 
     // If small model omitted explicit bma tags, infer intent from sentiment/keywords!
     if (executed.length === 0 && cleanText) {
@@ -746,6 +848,7 @@ class BeMoreAgent extends LitElement {
       level: 1,
       xp: 0,
       trickCount: 0,
+      memory: '',
       lastFed: Date.now(),
       lastPlayed: Date.now(),
       lastTrick: Date.now(),
@@ -776,6 +879,124 @@ class BeMoreAgent extends LitElement {
     } catch (e) {
       console.warn('Failed to save pet state:', e);
     }
+  }
+
+  // ── Conversational History & Prompt Builder ────────────────────────────
+
+  _loadChatHistory() {
+    try {
+      const raw = localStorage.getItem(CHAT_HISTORY_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+        .slice(-CHAT_HISTORY_STORAGE_LIMIT);
+    } catch (e) {
+      console.warn('Failed to load chat history:', e);
+      return [];
+    }
+  }
+
+  _saveChatHistory() {
+    try {
+      const trimmed = (this._chatHistory || []).slice(-CHAT_HISTORY_STORAGE_LIMIT);
+      this._chatHistory = trimmed;
+      localStorage.setItem(CHAT_HISTORY_KEY, JSON.stringify(trimmed));
+    } catch (e) {
+      console.warn('Failed to save chat history:', e);
+    }
+  }
+
+  _recordChatTurn(userText, botText) {
+    const now = Date.now();
+    const next = [...(this._chatHistory || [])];
+    const u = (userText || '').trim();
+    const b = (botText || '').trim();
+    if (u) next.push({ role: 'user', content: u, ts: now });
+    if (b) next.push({ role: 'assistant', content: b, ts: now + 1 });
+    this._chatHistory = next.slice(-CHAT_HISTORY_STORAGE_LIMIT);
+    this._saveChatHistory();
+  }
+
+  _clearChatHistory() {
+    this._log = [];
+    this._chatHistory = [];
+    try {
+      localStorage.removeItem(CHAT_HISTORY_KEY);
+    } catch (e) {
+      console.warn('Failed to clear chat history:', e);
+    }
+    this._showBubble('🗑 Chat history cleared (memory kept)', 2200);
+    this.requestUpdate();
+  }
+
+  _buildHistoryMessages(limit = CHAT_HISTORY_PROMPT_LIMIT) {
+    const slice = (this._chatHistory || []).slice(-limit);
+    const normalized = [];
+    for (const entry of slice) {
+      const role = entry.role === 'assistant' || entry.role === 'bot' ? 'assistant' : 'user';
+      const content = (entry.content || '').trim();
+      if (!content) continue;
+      if (normalized.length > 0 && normalized[normalized.length - 1].role === role) {
+        normalized[normalized.length - 1].content += `\n${content}`;
+      } else {
+        normalized.push({ role, content });
+      }
+    }
+    // Strict chat templates (e.g. Gemma, Claude) require alternating user/assistant starting with user
+    while (normalized.length > 0 && normalized[0].role !== 'user') {
+      normalized.shift();
+    }
+    // Never end history on an unanswered user turn right before appending the new user message
+    while (normalized.length > 0 && normalized[normalized.length - 1].role === 'user') {
+      normalized.pop();
+    }
+    return normalized;
+  }
+
+  _buildConversationPrompt({ actionName = null, taskDesc = null, userText }) {
+    const pet = this._pet || {};
+    const hunger = Math.round(pet.hunger ?? 80);
+    const happy = Math.round(pet.happiness ?? 80);
+    const energy = Math.round(pet.energy ?? 80);
+    const iq = Math.round(pet.iq ?? 50);
+    const memoryText = (pet.memory || '').trim();
+
+    const actionLine = actionName
+      ? `\nCurrent Interaction: ${actionName}. ${taskDesc || ''}`
+      : '';
+
+    const systemPrompt = `You are BeMore Bot, a warm, playful virtual pet companion living on screen.
+Have a natural, continuous conversation with your human friend using the recent chat history and your memory.
+Current Companion Stats: Happiness ${happy}%, Energy ${energy}%, Hunger ${hunger}%, IQ ${iq} (Level ${pet.level || 1}, XP ${Math.round(pet.xp || 0)}/100).
+Companion Memory (persistent notes you remember):
+${memoryText || '(empty — nothing saved yet)'}${actionLine}
+
+At the end of your reply, include companion updates in brackets when relevant:
+[👁️ <movement> • 💖 <+1happy|-1happy> • ⚡ <+5energy|-5energy> • 🍖 <+5hunger|-5hunger> • 🧠 <+1iq> • 🤸 <flip|spin|bounce|wiggle> • 📝 <short fact to remember>]
+- Movements: happy, hearts, stars, look-up, look-down, look-left, look-right, wink-left, wink-right, rolling, squint, wide, dizzy.
+- Tricks: flip, spin, bounce, wiggle.
+- Memory (📝): whenever the user shares something worth remembering long-term (their name, likes/dislikes, pets, plans, facts about themselves or your shared jokes), save a brief note after 📝 inside the brackets (e.g. 📝 User's name is Alex). Skip 📝 if nothing new is worth saving or it is already in Companion Memory.
+Reply warmly and conversationally in 1-2 short sentences.`;
+
+    const historyMessages = this._buildHistoryMessages(CHAT_HISTORY_PROMPT_LIMIT);
+    const userPrompt = `${userText}\n[Stats: Happiness ${happy}%, Energy ${energy}%, Hunger ${hunger}%, IQ ${iq}. Include [👁️ ... • ...] and add 📝 <fact> only if something new is worth remembering.]`;
+
+    const messages = [
+      { role: 'system', content: systemPrompt },
+      ...historyMessages,
+      { role: 'user', content: userPrompt },
+    ];
+
+    return {
+      messages,
+      systemPrompt,
+      historyMessages,
+      userPrompt,
+      memorySnapshot: memoryText,
+      stats: { hunger, happy, energy, iq },
+    };
   }
 
   _gainXp(amount) {
@@ -853,40 +1074,27 @@ class BeMoreAgent extends LitElement {
     const fullPromptInView = `${promptText} ${statsBadge}`;
     this._appendLog('user', fullPromptInView);
 
-    // If brain model is ready, prompt model to respond dynamically with current state & task!
+    // If brain model is ready, prompt model to respond dynamically with current state, memory & chat history!
     if (this._modelId && isBrainReady()) {
       this._stopListening();
       this._setState(State.THINKING, 'Thinking...');
 
       try {
-        const messages = [
-          {
-            role: 'system',
-            content: `You are BeMore Bot, an animated virtual pet companion living on screen.
-Current Companion Stats: Happiness ${happy}%, Energy ${energy}%, Hunger ${hunger}%, IQ ${iq} (Level ${pet.level || 1}, XP ${Math.round(pet.xp || 0)}/100).
-Action: ${actionName}. Task: ${taskDesc}
-Evaluate this action and your current stats. At the end of your reply, evaluate if companion changes are needed and return them in brackets:
-[👁️ <movement> • 💖 <+1happy|-1happy> • ⚡ <+5energy|-5energy> • 🍖 <+10hunger|-5hunger> • 🧠 <+1iq> • 🤸 <flip|spin|bounce|wiggle>]
-Movements: happy, hearts, stars, look-up, look-down, look-left, look-right, wink-left, wink-right, rolling, squint, wide, dizzy.
-Tricks: flip, spin, bounce, wiggle.
-Reply warmly in 1 short sentence.`
-          },
-          {
-            role: 'user',
-            content: `${promptText}\n[Current Status: Happiness ${happy}%, Energy ${energy}%, Hunger ${hunger}%, IQ ${iq}. Instructed: return changes in brackets [👁️ ... • 💖 ... • ⚡ ... • 🍖 ... • 🧠 ...] if needed.]`
-          }
-        ];
+        const { messages, systemPrompt, historyMessages, userPrompt, memorySnapshot, stats } =
+          this._buildConversationPrompt({ actionName, taskDesc, userText: promptText });
 
         this._lastPrompt = {
           type: actionName,
-          system: messages[0].content,
-          user: messages[1].content,
-          stats: { hunger, happy, energy, iq },
+          system: systemPrompt,
+          history: historyMessages,
+          memory: memorySnapshot,
+          user: userPrompt,
+          stats,
           response: null,
           ts: Date.now()
         };
 
-        const response = await brain(messages, this._modelId, { max_new_tokens: 64 });
+        const response = await brain(messages, this._modelId, { max_new_tokens: 128 });
         this._lastPrompt.response = response;
         console.log('[BeMoreAgent] Action response received:', response);
         this._setState(State.IDLE, 'Ready');
@@ -894,6 +1102,7 @@ Reply warmly in 1 short sentence.`
         const speechText = cleanText || response;
         const logText = executed.length > 0 ? `${speechText} [${executed.join(' • ')}]` : speechText;
         this._appendLog('bot', logText);
+        this._recordChatTurn(promptText, speechText);
         this._showBubble(speechText, 3500);
         this._speak(speechText);
         this._gainXp(15);
@@ -912,7 +1121,7 @@ Reply warmly in 1 short sentence.`
     this._gainXp(15);
     const { cleanText, executed } = this.extractBmaCommands(fallbackText);
     const speechText = cleanText || fallbackText;
-    const logText = executed.length > 0 ? `${speechText} [${executed.join(' • ')}]` : speechText;
+    this._recordChatTurn(promptText, speechText);
     this._triggerPetAnim(fallbackAnim || 'trick-bounce', speechText, 2500);
   }
 
@@ -1595,9 +1804,12 @@ Reply in 1 sentence.`
     console.log('[BeMoreAgent] User input:', text);
     if (!text || !text.trim()) return;
 
-    // Check if input is a direct BMA command (e.g. "bma -eyes rolling", "-eyes rolling", "eyes stars", "trick flip", "state +5happy", "[👁️ look-up • 🧠 +1 IQ]")
+    // Check if input is a direct BMA command (e.g. "bma -eyes rolling", "bma --memory \"Likes jazz\"", "[👁️ look-up • 📝 Likes jazz]")
     const trimmed = text.trim();
-    const isDirectCommand = /^(?:bma\s+)?(?:--|-)?(?:eyes?|trick|state|status)\b/i.test(trimmed) || /^\[.*?(?:👁️|look-|wink-|happy|hearts?|stars?|rolling|squint|wide|dizzy|\+|-|\d+\s*(?:iq|happy|energy|hunger)).*?\]$/i.test(trimmed);
+    const isDirectCommand =
+      /^(?:bma\s+)?(?:--|-)?(?:eyes?|trick|state|status)\b/i.test(trimmed) ||
+      /^(?:bma\s+(?:--|-)?|--|-)(?:memory|mem|remember)\b/i.test(trimmed) ||
+      /^\[.*?(?:👁️|📝|memory:|mem:|remember:|look-|wink-|happy|hearts?|stars?|rolling|squint|wide|dizzy|\+|-|\d+\s*(?:iq|happy|energy|hunger)).*?\]$/i.test(trimmed);
     if (isDirectCommand) {
       this._appendLog('user', text);
       let cmdToRun = trimmed;
@@ -1727,33 +1939,21 @@ Reply in 1 sentence.`
     try {
       console.log('[BeMoreAgent] Calling brain...');
 
-      const messages = [
-        {
-          role: 'system',
-          content: `You are BeMore Bot, an animated virtual pet companion living on screen.
-Current Companion Stats: Happiness ${happy}%, Energy ${energy}%, Hunger ${hunger}%, IQ ${iq} (Level ${pet.level || 1}, XP ${Math.round(pet.xp || 0)}/100).
-Evaluate the user message and your current stats. At the end of your reply, evaluate if any companion changes or stat adjustments are needed and output them in brackets:
-[👁️ <movement> • 💖 <+1happy|-1happy> • ⚡ <+5energy|-5energy> • 🍖 <+5hunger|-5hunger> • 🧠 <+1iq> • 🤸 <flip|spin|bounce|wiggle>]
-Movements: happy, hearts, stars, look-up, look-down, look-left, look-right, wink-left, wink-right, rolling, squint, wide, dizzy.
-Tricks: flip, spin, bounce, wiggle.
-Reply warmly in 1 short sentence.`
-        },
-        {
-          role: 'user',
-          content: `${text}\n[Current Status: Happiness ${happy}%, Energy ${energy}%, Hunger ${hunger}%, IQ ${iq}. Instructed: return changes in brackets [👁️ ... • 💖 ... • ⚡ ... • 🍖 ... • 🧠 ...] if needed.]`
-        }
-      ];
+      const { messages, systemPrompt, historyMessages, userPrompt, memorySnapshot, stats } =
+        this._buildConversationPrompt({ userText: text });
 
       this._lastPrompt = {
         type: 'Chat',
-        system: messages[0].content,
-        user: messages[messages.length - 1].content,
-        stats: { hunger, happy, energy, iq },
+        system: systemPrompt,
+        history: historyMessages,
+        memory: memorySnapshot,
+        user: userPrompt,
+        stats,
         response: null,
         ts: Date.now()
       };
 
-      const response = await brain(messages, this._modelId, { max_new_tokens: 64 });
+      const response = await brain(messages, this._modelId, { max_new_tokens: 128 });
       this._lastPrompt.response = response;
       console.log('[BeMoreAgent] Bot raw response:', response);
       this._setState(State.IDLE, 'Ready');
@@ -1761,6 +1961,7 @@ Reply warmly in 1 short sentence.`
       const speechText = cleanText || response;
       const logText = executed.length > 0 ? `${speechText} [${executed.join(' • ')}]` : speechText;
       this._appendLog('bot', logText);
+      this._recordChatTurn(text, speechText);
       this._speak(speechText);
       this.requestUpdate();
     } catch (err) {
@@ -1805,6 +2006,10 @@ Reply warmly in 1 short sentence.`
     console.log(`[BeMoreAgent] Appending log: ${role}`, text);
     this._log = [...(this._log || []), {role, text, ts: Date.now()}];
     this.requestUpdate();
+    setTimeout(() => {
+      const logEl = this.renderRoot?.querySelector('.chat-log');
+      if (logEl) logEl.scrollTop = logEl.scrollHeight;
+    }, 10);
   }
 
   // ── face SVG ───────────────────────────────────────────────────────────
@@ -2490,6 +2695,38 @@ Reply warmly in 1 short sentence.`
               <span class="meter-val" style="color: #00ffef; font-weight: bold;">${Math.round(pet.iq || 50)} IQ</span>
             </div>
           </div>
+
+          <div class="hud-memory">
+            <div class="hud-memory-bar" @click="${() => this._memoryOpen = !this._memoryOpen}">
+              <span class="hud-memory-label">📝 Memory</span>
+              <span class="hud-memory-preview">
+                ${this._getMemoryLines().length > 0
+                  ? `${this._getMemoryLines().length} note${this._getMemoryLines().length === 1 ? '' : 's'} · ${this._getMemoryLines()[this._getMemoryLines().length - 1].replace(/^-\s*/, '')}`
+                  : 'Empty (agent saves facts here)'}
+              </span>
+              <button type="button" class="hud-memory-toggle">
+                ${this._memoryOpen ? '▲ Hide' : '▼ View / Edit'}
+              </button>
+            </div>
+            ${this._memoryOpen ? html`
+              <div class="hud-memory-drawer">
+                <textarea
+                  class="hud-memory-textarea"
+                  rows="4"
+                  placeholder="Things BeMore Bot remembers about you will appear here. You can also edit or add notes directly..."
+                  .value="${pet.memory || ''}"
+                  @input="${e => this.setMemory(e.target.value)}"></textarea>
+                <div class="hud-memory-footer">
+                  <span class="hud-memory-count">${(pet.memory || '').length} / ${MEMORY_MAX_CHARS} chars</span>
+                  <button
+                    type="button"
+                    class="hud-memory-clear"
+                    ?disabled="${!(pet.memory || '').trim()}"
+                    @click="${this.clearMemory}">🗑 Clear Memory</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
         </div>
 
         <!-- face container -->
@@ -2618,7 +2855,7 @@ Reply warmly in 1 short sentence.`
               </div>
             </div>
             <div class="help-section">
-              <div class="help-title">🤸 Tricks & Stats</div>
+              <div class="help-title">🤸 Tricks, Stats & Memory</div>
               <div class="chip-grid">
                 <button type="button" class="dsl-chip" @click="${() => this._insertHelpCmd('[🤸 flip • 💖 +2 happy]')}">🤸 flip</button>
                 <button type="button" class="dsl-chip" @click="${() => this._insertHelpCmd('[🤸 spin • 💖 +1 happy]')}">🔄 spin</button>
@@ -2626,10 +2863,11 @@ Reply warmly in 1 short sentence.`
                 <button type="button" class="dsl-chip" @click="${() => this._insertHelpCmd('[🧠 +1 IQ]')}">🧠 +1 IQ</button>
                 <button type="button" class="dsl-chip" @click="${() => this._insertHelpCmd('[💖 +5 happy]')}">💖 +5 Happy</button>
                 <button type="button" class="dsl-chip" @click="${() => this._insertHelpCmd('[⚡ +10 energy]')}">⚡ +10 Energy</button>
+                <button type="button" class="dsl-chip" @click="${() => this._insertHelpCmd('[📝 User likes coffee]')}">📝 Add Memory</button>
               </div>
             </div>
             <div class="help-footer">
-              CLI Syntax: <code class="help-code">bma -eyes hearts --state +5happy</code>
+              CLI Syntax: <code class="help-code">bma -eyes hearts --state +5happy --memory "Likes coffee"</code>
             </div>
           </div>` : ''}
 
@@ -2644,20 +2882,25 @@ Reply warmly in 1 short sentence.`
 
         <!-- chat log header -->
         <div class="chat-header">
-          <span class="chat-title">💬 Companion Log</span>
+          <div class="chat-title-group">
+            <span class="chat-title">💬 Companion Log</span>
+            <span class="chat-ctx-pill" title="Recent chat turns sent to the model (up to last ${CHAT_HISTORY_PROMPT_LIMIT} entries)">
+              💭 ${Math.min((this._chatHistory || []).length, CHAT_HISTORY_PROMPT_LIMIT)}/${CHAT_HISTORY_PROMPT_LIMIT} ctx
+            </span>
+          </div>
           <div class="chat-actions">
             <button
               type="button"
               class="prompt-inspect-btn ${this._showFullPrompt ? 'active' : ''}"
               @click="${() => this._showFullPrompt = !this._showFullPrompt}"
-              title="Show exact system instructions and full model prompt">
+              title="Show exact system instructions, chat history, memory, and full model prompt">
               ${this._showFullPrompt ? '▲ Hide Prompt' : '🔍 Full Prompt'}
             </button>
             <button
               type="button"
               class="clear-log-btn"
-              @click="${() => { this._log = []; this.requestUpdate(); }}"
-              title="Clear log">
+              @click="${this._clearChatHistory}"
+              title="Clear chat log and conversation history (keeps Memory)">
               🗑
             </button>
           </div>
@@ -2672,11 +2915,18 @@ Reply warmly in 1 short sentence.`
             </div>
             ${this._lastPrompt ? html`
               <div class="prompt-section">
-                <div class="prompt-section-title">System Instruction (With Companion Stats & Change Rules):</div>
+                <div class="prompt-section-title">System Instruction (Stats, Memory & Change Rules):</div>
                 <pre class="prompt-code">${this._lastPrompt.system}</pre>
               </div>
+              ${this._lastPrompt.history !== undefined ? html`
+                <div class="prompt-section">
+                  <div class="prompt-section-title">Chat History Sent (${this._lastPrompt.history.length} / ${CHAT_HISTORY_PROMPT_LIMIT} entries):</div>
+                  <pre class="prompt-code">${this._lastPrompt.history.length > 0
+                    ? this._lastPrompt.history.map(m => `${m.role === 'user' ? 'USER' : 'ASSISTANT'}: ${m.content}`).join('\n')
+                    : '(none yet — first turn)'}</pre>
+                </div>` : ''}
               <div class="prompt-section">
-                <div class="prompt-section-title">User Prompt (With Live Companion Stats):</div>
+                <div class="prompt-section-title">Current User Prompt (With Live Companion Stats):</div>
                 <pre class="prompt-code">${this._lastPrompt.user}</pre>
               </div>
               ${this._lastPrompt.response ? html`
@@ -2708,15 +2958,23 @@ Reply warmly in 1 short sentence.`
   static styles = css`
     :host {
       display: block;
+      width: 100%;
       max-width: 480px;
       margin: 0 auto;
+      box-sizing: border-box;
       font-family: system-ui, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
     }
 
     .agent {
       display: flex;
       flex-direction: column;
       gap: 10px;
+      width: 100%;
+      min-width: 0;
     }
 
     /* ── Brain Selector Top Bar ── */
@@ -2732,6 +2990,7 @@ Reply warmly in 1 short sentence.`
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       padding: 8px 12px;
       cursor: pointer;
       user-select: none;
@@ -2745,11 +3004,13 @@ Reply warmly in 1 short sentence.`
     .model-top-info {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
       overflow: hidden;
     }
 
-    .brain-icon { font-size: 15px; }
+    .brain-icon { font-size: 15px; flex-shrink: 0; }
 
     .model-title {
       font-size: 12.5px;
@@ -2758,7 +3019,8 @@ Reply warmly in 1 short sentence.`
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 220px;
+      min-width: 0;
+      flex: 1;
     }
 
     .status-pill {
@@ -2853,8 +3115,14 @@ Reply warmly in 1 short sentence.`
 
     .hud-meters {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 6px;
+    }
+
+    @media (max-width: 420px) {
+      .hud-meters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
 
     .meter-chip {
@@ -2886,6 +3154,119 @@ Reply warmly in 1 short sentence.`
 
     .meter-val { font-size: 10px; color: #aaa; }
 
+    /* ── Companion Text Memory (in HUD) ── */
+    .hud-memory {
+      background: #0d0d18;
+      border: 1px solid #252538;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .hud-memory-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .hud-memory-bar:hover {
+      background: #141428;
+    }
+
+    .hud-memory-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #00C9A7;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .hud-memory-preview {
+      flex: 1;
+      min-width: 0;
+      font-size: 11px;
+      color: #9a9ab8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hud-memory-toggle {
+      background: transparent;
+      border: 1px solid #30304d;
+      color: #9a9ab8;
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .hud-memory-toggle:hover {
+      border-color: #00C9A7;
+      color: #00C9A7;
+    }
+
+    .hud-memory-drawer {
+      padding: 8px;
+      border-top: 1px solid #1e1e33;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: #090913;
+      animation: fadeIn 0.15s ease-out;
+    }
+
+    .hud-memory-textarea {
+      width: 100%;
+      min-height: 76px;
+      resize: vertical;
+      background: #06060c;
+      border: 1px solid #262640;
+      border-radius: 8px;
+      color: #e6e6f0;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 1.4;
+      padding: 7px 9px;
+      outline: none;
+    }
+
+    .hud-memory-textarea:focus {
+      border-color: #00C9A7;
+    }
+
+    .hud-memory-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      color: #777;
+    }
+
+    .hud-memory-clear {
+      background: transparent;
+      border: 1px solid #333;
+      color: #aaa;
+      font-size: 10.5px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .hud-memory-clear:hover:not(:disabled) {
+      border-color: #ff5252;
+      color: #ff5252;
+    }
+
+    .hud-memory-clear:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
     /* ── Face ── */
     .face-container {
       position: relative;
@@ -2896,10 +3277,15 @@ Reply warmly in 1 short sentence.`
       display: flex;
       align-items: center;
       justify-content: center;
-      overflow: visible;
+      overflow: hidden;
       min-height: 200px;
       transition: background 0.4s, transform 0.3s;
       box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.7);
+    }
+
+    .face-container svg {
+      max-width: 100%;
+      height: auto;
     }
 
     [data-state="listening"] .face-container { background: #061a1a; }
@@ -3054,13 +3440,13 @@ Reply warmly in 1 short sentence.`
 
     /* ── Pet Actions ── */
     .pet-actions {
-      display: flex;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 6px;
-      justify-content: center;
     }
 
     .action-btn {
-      flex: 1;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -3068,7 +3454,7 @@ Reply warmly in 1 short sentence.`
       background: #181828;
       border: 1px solid #333348;
       border-radius: 12px;
-      padding: 8px 4px;
+      padding: 8px 2px;
       color: #eee;
       cursor: pointer;
       transition: all 0.2s;
@@ -4101,12 +4487,28 @@ Reply warmly in 1 short sentence.`
       margin-top: 4px;
     }
 
+    .chat-title-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
     .chat-title {
       font-size: 12px;
       font-weight: 700;
       color: #888;
       text-transform: uppercase;
       letter-spacing: 0.05em;
+    }
+
+    .chat-ctx-pill {
+      font-size: 10px;
+      font-weight: 600;
+      color: #00C9A7;
+      background: rgba(0, 201, 167, 0.12);
+      border: 1px solid rgba(0, 201, 167, 0.3);
+      border-radius: 999px;
+      padding: 1px 7px;
     }
 
     .chat-actions {
