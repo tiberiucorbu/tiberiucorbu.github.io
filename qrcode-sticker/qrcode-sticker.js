@@ -19,7 +19,7 @@ export class QRStickerGenerator extends LitElement {
         quietModules: { type: Number },
         stickerSize: { type: Number },
         stickerPlate: { type: String }, // 'none' | 'circle' | 'square'
-        family: { type: String }, // 'qr' (styled QR, this studio) | 'codes' (other 1D/2D codes) | 'oid' (OID dot codes)
+        family: { type: String }, // 'qr' (styled QR, this studio) | 'codes' (other 1D/2D codes)
         renderMode: { type: String }, // 'halftone' | 'sticker'
         currentType: { type: String },
         qrColor: { type: String },
@@ -479,7 +479,7 @@ export class QRStickerGenerator extends LitElement {
 
     constructor() {
         super();
-        this.family = new URLSearchParams(location.search).get('family') === 'oid' ? 'oid' : new URLSearchParams(location.search).get('family') === 'codes' ? 'codes' : 'qr';
+        this.family = new URLSearchParams(location.search).get('family') === 'codes' ? 'codes' : 'qr';
         this.renderMode = 'halftone';
         this.currentType = 'text';
         this.qrColor = '#000000';
@@ -1262,7 +1262,7 @@ export class QRStickerGenerator extends LitElement {
     }
 
     render() {
-        const tabs = [['qr', '🖼️ QR styles'], ['codes', '▦ Other 1D / 2D codes'], ['oid', '⠿ OID dot codes']];
+        const tabs = [['qr', '🖼️ QR styles'], ['codes', '▦ Other 1D / 2D codes']];
         return html`
             <div class="family-bar">
                 ${tabs.map(([id, label]) => html`<tc-button variant="${this.family === id ? 'primary' : 'secondary'}" @click=${() => this._setFamily(id)}>${label}</tc-button>`)}

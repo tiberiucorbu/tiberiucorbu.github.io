@@ -1,5 +1,7 @@
 import {LitElement, html, css, nothing} from 'lit';
+import {getPreferredLang, setPreferredLang} from '/website-commons/lang.js';
 import {DEFAULT_TTS_PARAMS, isDefaultTtsParams, loadTtsParams, saveTtsParams} from '/tts/params.js';
+import {getActiveProfileId, mergeProfiles, onProfilesChange, setActiveProfileId} from '/tts/profiles.js';
 
 // BroadcastChannel for cross-component and cross-tab sync
 const VOICE_CHANNEL = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('tc-voice-sync') : null;
@@ -36,16 +38,15 @@ export function onVoiceChange(fn) {
 }
 
 export function getAppLanguage() {
-  return localStorage.getItem('tc-lang') || 'de';
+  return getPreferredLang('de');
 }
 
 export function setAppLanguage(lang) {
-  localStorage.setItem('tc-lang', lang);
+  const clean = setPreferredLang(lang);
   if (VOICE_CHANNEL) {
-    VOICE_CHANNEL.postMessage({ lang });
+    VOICE_CHANNEL.postMessage({ lang: clean });
   }
   notifyVoiceChange();
-  window.dispatchEvent(new CustomEvent('tc-language-change', { detail: { lang } }));
 }
 
 export function getVoiceMode() {
@@ -81,7 +82,7 @@ export function getOfflineEngine() {
 }
 
 export function setOfflineEngine(engineId) {
-  const clean = engineId === 'phonon' ? 'phonon' : 'piper';
+  const clean = String(engineId || 'piper').trim() || 'piper';
   localStorage.setItem('tc-offline-engine', clean);
   if (VOICE_CHANNEL) VOICE_CHANNEL.postMessage({ offlineEngine: clean });
   notifyVoiceChange();
@@ -391,10 +392,15 @@ async function speakOfflineAsync(text, lang, options, token, signal) {
       } else if (!voiceId) {
         voiceId = cachedVoices[0]?.id || voices[0]?.id || '';
       }
-    } else if (engine.id === 'phonon') {
-      const voices = await engine.voices(base);
+    } else {
+      const rawVoices = await engine.voices(base);
+      const voices = rawVoices.filter((v) => v?.id && v.id !== '__custom__');
       if (signal.aborted || token !== speakSeq) return;
-      if (!voiceId || !voices.some((v) => v.id === voiceId)) voiceId = voices[0]?.id || '';
+      if (!voices.length) {
+        speakBrowser(text, lang, options, { mode: 'premium', stop: false });
+        return;
+      }
+      if (!voiceId || !voices.some((v) => v.id === voiceId)) voiceId = voices[0].id;
       if (!options.allowDownload && !engine.prepared?.({ lang: base })) {
         speakBrowser(text, lang, options, { mode: 'premium', stop: false });
         return;
@@ -470,11 +476,13 @@ export class VoiceSelector extends LitElement {
     _appLang: { state: true },
     _voiceUri: { state: true },
     _offlineEngine: { state: true },
+    _offlineEngines: { state: true },
     _offlineVoice: { state: true },
     _offlineVoices: { state: true },
     _offlinePacks: { state: true },
-    _phononOk: { state: true },
-    _phononReady: { state: true },
+    _activeEngineMeta: { state: true },
+    _profiles: { state: true },
+    _activeProfileId: { state: true },
     _params: { state: true },
     _busy: { state: true },
     _status: { state: true },
@@ -836,11 +844,13 @@ export class VoiceSelector extends LitElement {
     this._appLang = getAppLanguage();
     this._voiceUri = getSelectedVoiceUri();
     this._offlineEngine = getOfflineEngine();
+    this._offlineEngines = [];
     this._offlineVoice = getOfflineVoice(this._appLang);
     this._offlineVoices = [];
     this._offlinePacks = [];
-    this._phononOk = false;
-    this._phononReady = false;
+    this._activeEngineMeta = null;
+    this._profiles = mergeProfiles([], this._appLang);
+    this._activeProfileId = getActiveProfileId();
     this._params = getVoiceParams();
     this._busy = false;
     this._status = '';
@@ -859,18 +869,23 @@ export class VoiceSelector extends LitElement {
       if (this.isOpen && this._mode === 'offline') this._refreshOffline();
       this.requestUpdate();
     });
+    this._unsubProfiles = onProfilesChange(() => {
+      this._activeProfileId = getActiveProfileId();
+      if (this.isOpen) this._refreshOffline();
+    });
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
     if (this._unsubscribe) this._unsubscribe();
+    if (this._unsubProfiles) this._unsubProfiles();
   }
 
   openSettings() {
     this.isOpen = true;
     this._params = getVoiceParams();
     this._error = '';
-    if (this._mode === 'offline') this._refreshOffline();
+    this._refreshOffline();
   }
 
   closeSettings() {
@@ -912,6 +927,10 @@ export class VoiceSelector extends LitElement {
     const effLang = this._appLang || this.lang || 'de';
     this._offlineVoice = id;
     setOfflineVoice(id, effLang);
+    const chosen = this._offlineVoices.find((v) => v.id === id);
+    if (chosen?.params && typeof chosen.params === 'object') {
+      this._params = setVoiceParams({ ...DEFAULT_TTS_PARAMS, ...chosen.params });
+    }
     this.requestUpdate();
   }
 
@@ -923,19 +942,68 @@ export class VoiceSelector extends LitElement {
     this._params = setVoiceParams({ ...DEFAULT_TTS_PARAMS });
   }
 
+  async _applyProfile(p) {
+    if (!p) return;
+    this._activeProfileId = p.id;
+    setActiveProfileId(p.id);
+    if (p.lang && (p.lang === 'de' || p.lang === 'en')) {
+      this._appLang = p.lang;
+      setAppLanguage(p.lang);
+      this.lang = p.lang;
+    }
+    if (p.params) {
+      this._params = setVoiceParams({ ...DEFAULT_TTS_PARAMS, ...p.params });
+    }
+    if (p.engine === 'browser') {
+      this._mode = 'system';
+      setVoiceMode('system');
+      this._voiceUri = p.voice || '';
+      setSelectedVoiceUri(this._voiceUri);
+    } else {
+      this._mode = 'offline';
+      setVoiceMode('offline');
+      this._offlineEngine = p.engine;
+      setOfflineEngine(p.engine);
+      if (p.voice) {
+        const effLang = p.lang || this._appLang || this.lang || 'de';
+        this._offlineVoice = p.voice;
+        setOfflineVoice(p.voice, effLang);
+      }
+      await this._refreshOffline();
+    }
+    this.requestUpdate();
+  }
+
   async _refreshOffline() {
     const effLang = (this._appLang || this.lang || 'de').toLowerCase().split('-')[0];
     try {
-      const { engineById, avail } = await loadOfflineEngines();
-      const piper = engineById('piper');
-      const phonon = engineById('phonon');
-      this._phononOk = !!avail.phonon?.ok;
-      this._phononReady = !!phonon?.prepared?.({ lang: 'en' });
+      const { ENGINES, engineById, supports, avail } = await loadOfflineEngines();
+      const cloning = ENGINES.find((e) => e.clones && avail[e.id]?.ok);
+      const privVoices = cloning ? (await cloning.voices(effLang).catch(() => [])).filter((v) => v?.id && v.id !== '__custom__') : [];
+      this._profiles = mergeProfiles(privVoices, effLang);
+      this._activeProfileId = getActiveProfileId();
 
-      const usePhonon = this._offlineEngine === 'phonon' && effLang === 'en' && this._phononOk;
-      const active = usePhonon ? phonon : piper;
-      this._offlineVoices = active ? await active.voices(effLang).catch(() => []) : [];
-      this._offlinePacks = (!usePhonon && piper?.packs) ? await piper.packs(effLang).catch(() => []) : [];
+      const usable = ENGINES.filter((e) => avail[e.id]?.ok && supports(e, effLang));
+      this._offlineEngines = usable.map((e) => ({
+        id: e.id,
+        label: e.id === 'piper' ? 'Piper' : e.id === 'phonon' ? 'Phonon (EN)' : (e.clones ? 'Saved Voices' : e.label),
+        icon: e.id === 'piper' ? '🎙️' : e.id === 'phonon' ? '⚡' : (e.clones ? '🔒' : '🧠'),
+        clones: !!e.clones,
+        perVoiceDownload: !!e.perVoiceDownload,
+        ready: !!e.prepared?.({ lang: effLang }),
+        note: e.note || '',
+      }));
+
+      let activeId = this._offlineEngine;
+      if (!usable.some((e) => e.id === activeId)) {
+        activeId = usable.find((e) => e.id === 'piper')?.id || usable[0]?.id || 'piper';
+      }
+      const active = engineById(activeId);
+      this._activeEngineMeta = this._offlineEngines.find((x) => x.id === activeId) || null;
+
+      const rawVoices = active ? await active.voices(effLang).catch(() => []) : [];
+      this._offlineVoices = rawVoices.filter((v) => v?.id && v.id !== '__custom__');
+      this._offlinePacks = (active?.perVoiceDownload && active?.packs) ? await active.packs(effLang).catch(() => []) : [];
 
       let saved = getOfflineVoice(effLang);
       if (saved && !this._offlineVoices.some((v) => v.id === saved)) saved = '';
@@ -956,12 +1024,13 @@ export class VoiceSelector extends LitElement {
     this._error = '';
     try {
       const { engineById } = await loadOfflineEngines();
-      const engine = packId === '__phonon__' ? engineById('phonon') : engineById('piper');
+      const isEnginePrepare = packId.startsWith('__engine__:');
+      const engine = isEnginePrepare ? engineById(packId.slice('__engine__:'.length)) : engineById('piper');
       const selected = await engine.prepare(
         (s) => { this._status = s; },
-        packId === '__phonon__' ? { lang: 'en' } : { lang: effLang, voice: packId }
+        isEnginePrepare ? { lang: effLang } : { lang: effLang, voice: packId }
       );
-      if (selected && packId !== '__phonon__') {
+      if (selected && !isEnginePrepare) {
         this._offlineVoice = selected;
         setOfflineVoice(selected, effLang);
       }
@@ -1085,40 +1154,48 @@ export class VoiceSelector extends LitElement {
   }
 
   _renderOfflineSection(effectiveLang, isDe) {
-    const base = effectiveLang.toLowerCase().split('-')[0];
-    const usePhonon = this._offlineEngine === 'phonon' && base === 'en' && this._phononOk;
+    const meta = this._activeEngineMeta;
+    const activeId = meta?.id || 'piper';
+    const isPerVoice = meta ? meta.perVoiceDownload : activeId === 'piper';
     const activeModel = String(this._offlineVoice || '').split('#')[0];
     const cachedCount = this._offlinePacks.filter((p) => p.cached).length;
 
     return html`
-      ${base === 'en' && this._phononOk ? html`
+      ${this._offlineEngines.length > 1 ? html`
         <div class="setting-section">
-          <div class="section-label">Offline Engine</div>
+          <div class="section-label">${isDe ? 'Offline-Engine' : 'Offline Engine'}</div>
           <div class="pill-group">
-            <button class="pill-btn ${!usePhonon ? 'active' : ''}" @click=${() => this.changeOfflineEngine('piper')}>
-              <span>🎙️</span><span>Piper</span>
-            </button>
-            <button class="pill-btn ${usePhonon ? 'active' : ''}" @click=${() => this.changeOfflineEngine('phonon')}>
-              <span>⚡</span><span>Phonon (EN)</span>
-            </button>
+            ${this._offlineEngines.map((eng) => html`
+              <button class="pill-btn ${activeId === eng.id ? 'active' : ''}" @click=${() => this.changeOfflineEngine(eng.id)}>
+                <span>${eng.icon}</span><span>${eng.label}</span>
+              </button>
+            `)}
           </div>
         </div>
       ` : nothing}
 
       <div class="setting-section">
-        <div class="section-label">${isDe ? 'Offline-Stimme' : 'Offline Voice'}</div>
-        <select class="voice-select" .value=${this._offlineVoice} @change=${this.handleOfflineVoiceSelect}>
-          ${this._offlineVoices.map(v => html`
-            <option value="${v.id}" ?selected=${this._offlineVoice === v.id}>${v.label}</option>
-          `)}
-        </select>
+        <div class="section-label">${meta?.clones ? (isDe ? 'Gespeicherte Stimmen-Profile' : 'Saved Voice Profiles') : (isDe ? 'Offline-Stimme' : 'Offline Voice')}</div>
+        ${this._offlineVoices.length ? html`
+          <select class="voice-select" .value=${this._offlineVoice} @change=${this.handleOfflineVoiceSelect}>
+            ${this._offlineVoices.map(v => html`
+              <option value="${v.id}" ?selected=${this._offlineVoice === v.id}>${v.label}</option>
+            `)}
+          </select>
+        ` : html`
+          <div class="hint-box">
+            ${isDe
+              ? html`Noch keine gespeicherten Stimmen-Profile. Erstelle &amp; speichere eine Stimme unter <a href="/tts/" style="color:#4E54C8;font-weight:700">/tts/</a>.`
+              : html`No saved voice profiles yet. Record &amp; save a voice profile at <a href="/tts/" style="color:#4E54C8;font-weight:700">/tts/</a>.`}
+          </div>
+        `}
       </div>
 
-      ${usePhonon ? html`
+      ${!isPerVoice ? html`
         <div class="hint-box">
-          ${this._phononReady
-            ? '✓ Phonon 31M English model is ready in memory.'
-            : html`Phonon English model (~46 MB). <button class="btn-mini" ?disabled=${this._busy} @click=${() => this._downloadPack('__phonon__')}>⬇ Load now</button>`}
+          ${meta?.ready
+            ? `✓ ${meta.label} model is ready in memory.`
+            : html`${meta?.note || `${meta?.label || activeId} offline model.`} <button class="btn-mini" ?disabled=${this._busy} @click=${() => this._downloadPack(`__engine__:${activeId}`)}>⬇ ${isDe ? 'Jetzt laden' : 'Load now'}</button>`}
         </div>
       ` : html`
         <div class="setting-section">
@@ -1161,7 +1238,7 @@ export class VoiceSelector extends LitElement {
     const isDe = effectiveLang.startsWith('de');
     const availableVoices = getAllVoicesForLang(effectiveLang);
     const isOffline = this._mode === 'offline';
-    const isPiper = isOffline && !(this._offlineEngine === 'phonon' && !isDe && this._phononOk);
+    const isPiper = isOffline && (this._activeEngineMeta ? this._activeEngineMeta.id === 'piper' : this._offlineEngine === 'piper');
 
     return html`
       <button
@@ -1185,6 +1262,26 @@ export class VoiceSelector extends LitElement {
             </div>
 
             <div class="pane-body">
+              <!-- Unified Voice Profiles -->
+              ${this._profiles.length ? html`
+                <div class="setting-section">
+                  <div class="section-head">
+                    <div class="section-label">${isDe ? 'Stimmen-Profile' : 'Voice Profiles'}</div>
+                    <a href="/tts/" class="btn-mini" style="text-decoration:none;color:#4E54C8">＋ ${isDe ? 'Neu / Verwalten' : 'New / Manage'}</a>
+                  </div>
+                  <div class="pill-group" style="flex-wrap:wrap">
+                    ${this._profiles.map((p) => html`
+                      <button class="pill-btn ${p.id === this._activeProfileId ? 'active' : ''}"
+                              style="flex:0 1 auto;padding:6px 10px"
+                              @click=${() => this._applyProfile(p)}>
+                        <span>${p.emoji}</span>
+                        <span>${p.name}</span>
+                      </button>
+                    `)}
+                  </div>
+                </div>
+              ` : nothing}
+
               <!-- Sprache / Language -->
               <div class="setting-section">
                 <div class="section-label">${isDe ? 'Sprache / Language' : 'Language'}</div>

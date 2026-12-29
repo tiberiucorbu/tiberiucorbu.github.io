@@ -2,7 +2,7 @@
 
 Its own tool (the preschool "Sticker Board" in `preschool-games/stickers` is untouched). A book has an id (`pb-xxxxxx`), a paper size and
 pages (`pg-xxxxxx`); each page has a background and items: `emoji`, `image` (cutouts included) and `text` (Markdown).
-Meant to be paired with Dotspeak without being coupled to it: the book does not have to be printed; exports carry ids and texts.
+Standalone browser picture-book builder; exports carry element ids and narration metadata cleanly.
 
 - `model.js`: data model, sizes, fonts, backgrounds, `manifest(book)`. **Coordinates are mm on the page**, text size is pt.
   Images are not inside items but in `book.assets` (`{src: dataUrl, w, h, orig?}`), so undo snapshots (`JSON.stringify(pages)`) stay small.
@@ -21,12 +21,12 @@ Meant to be paired with Dotspeak without being coupled to it: the book does not 
   library (`sticker-store.js`).
 - Fonts are system fonts only (offline, nothing downloaded); the exported HTML uses the viewer's fonts too, the PDF is a raster so it keeps the look.
 
-- **Narration (virtual tiptoi book):** any element can have `narr: {text, lang, sound}` (+ optional `label`). `sound` points into `book.sounds`
-  (`{src: WAV data URL, secs, name}`; recordings and files go through `website-commons/js/wav.js` `toWav`, mono 22.05 kHz, so they can go to Dotspeak unchanged).
+- **Narration:** any element can have `narr: {text, lang, sound}` (+ optional `label`). `sound` points into `book.sounds`
+  (`{src: WAV data URL, secs, name}`; recordings and files go through `website-commons/js/wav.js` `toWav`, mono 22.05 kHz).
   `narrate.js` `createNarrator` is dependency-free on purpose: the editor and the HTML export (via `createNarrator.toString()`) run the same code.
   "▶ Read" mode: panels hidden, tapping an element narrates it (recording first, else the text by `speechSynthesis`), one at a time, with a pulsing highlight;
   "Read this page" goes through narrated elements top to bottom. Each element has a stable id (`it-xxxxxx`); `manifest(book)` (format `picture-book-manifest/2`)
-  lists every page's `elements` with id, type, label, position and narration summary: this is what a Dotspeak OID-code mapping will bind to (not built yet).
+  lists every page's `elements` with id, type, label, position and narration summary.
 
 - **Layout tools:** Shift+click multi-selects (`sel` is the primary element, `also` the rest; dragging, arrows, Delete and Ctrl+D act on the group; Ctrl+A selects all).
   Align / distribute (`align()`, `distribute()`) work on real bounding boxes measured from the DOM (`_bboxes`, so rotated and auto-height text are right):
@@ -56,4 +56,4 @@ Meant to be paired with Dotspeak without being coupled to it: the book does not 
   in the top bar and sidebar, double-click on a page card). Editing passes `.source` to the embedded editor and **replaces the page in place**; pages added while editing follow it.
   Lost on purpose-built raster operations (perspective crop, compress) because those rebuild the page; a CropBox crop keeps it, but re-editing then starts from the full authored page.
 
-Not done: pairing UI inside Dotspeak, text in the PDF as real text, per-item shadows/outlines, page templates, drag-reorder of pages, mobile pinch gestures.
+Not done: text in the PDF as real text, per-item shadows/outlines, page templates, drag-reorder of pages, mobile pinch gestures.

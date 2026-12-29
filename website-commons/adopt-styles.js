@@ -4,6 +4,7 @@
  */
 
 import './theme.js';
+import './lang.js';
 
 const rebootSheet = new CSSStyleSheet();
 const baseSheet = new CSSStyleSheet();

@@ -2,7 +2,7 @@ import {phononEngine} from './phonon.js';
 import {piperEngine} from './piper.js';
 
 /**
- * The sample-producing engine registry (used by <tc-tts> wherever a WAV file is needed, e.g. Dotspeak).
+ * The sample-producing engine registry (used by <tc-tts> wherever an offline audio file is needed).
  * Native browser speechSynthesis lives in /components/voice-selector/ for live UI speech where no
  * audio file needs to be exported.
  *

@@ -32,14 +32,18 @@
     <tc-tts id="t" text="Hello from the browser."></tc-tts>
     <div id="saved"></div>
     <script type="module">
-        // Standalone use: "Use this sound" becomes a download.
+        // Standalone use: "Use this sound" becomes a download in the selected format (OGG or WAV).
         document.getElementById('t').addEventListener('tts-save', (e) => {
-            const url = URL.createObjectURL(new Blob([e.detail.wav], {type: 'audio/wav'}));
-            document.getElementById('saved').innerHTML = `<a href="${url}" download="speech.wav">⬇ speech.wav</a>`;
+            const bytes = e.detail.bytes || e.detail.wav;
+            const mime = e.detail.mime || 'audio/wav';
+            const ext = e.detail.ext || 'wav';
+            const url = URL.createObjectURL(new Blob([bytes], {type: mime}));
+            document.getElementById('saved').innerHTML = `<a href="${url}" download="speech.${ext}">⬇ speech.${ext}</a>`;
         });
     </script>
 
-  <footer style="margin-top: 16px; padding: 8px; font-size: 12px; gap: 16px; display: flex; justify-content: center; flex-wrap: wrap;">
+  <script src="/website-commons/website-commons.js" type="module"></script>
+  <footer style="margin-top: 16px; padding: 8px; font-size: 12px; gap: 16px; display: flex; justify-content: center; flex-wrap: wrap; align-items: center;">
     <a href="/privacy.html" style="color: var(--tc-text-muted, #aaa); text-decoration: none;">Privacy Policy</a>
     <a href="/impressum.html" style="color: var(--tc-text-muted, #aaa); text-decoration: none;">Impressum</a>
     <a href="/licenses.html" style="color: var(--tc-text-muted, #aaa); text-decoration: none;">Licenses</a>

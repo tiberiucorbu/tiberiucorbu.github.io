@@ -7,7 +7,6 @@ https://tiberiucorbu.github.io/buchstaben-spiel
 https://tiberiucorbu.github.io/dino-thief
 https://tiberiucorbu.github.io/dino3d
 https://tiberiucorbu.github.io/doc-organizer
-https://tiberiucorbu.github.io/dotspeak
 https://tiberiucorbu.github.io/expiry-scanner
 https://tiberiucorbu.github.io/lasers-and-atoms
 https://tiberiucorbu.github.io/meal-planner

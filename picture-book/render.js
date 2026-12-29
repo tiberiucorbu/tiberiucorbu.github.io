@@ -9,7 +9,12 @@ import {createNarrator, hasNarration, narrationEntries} from './narrate.js';
 
 export const PAGE_CSS = `
 .pb-page{position:relative;width:100%;overflow:hidden;container-type:inline-size;font-synthesis:none}
+.pb-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block;pointer-events:none;-webkit-user-drag:none}
 .pb-item{position:absolute;transform-origin:50% 50%;box-sizing:border-box}
+.pb-hotspot{width:100%;height:100%;border:2px dashed rgba(0,201,167,.8);background:rgba(0,201,167,.14);border-radius:4px;box-sizing:border-box}
+.pb-hotspot-svg{width:100%;height:100%;display:block;overflow:visible}
+.pb-hotspot-svg polygon{fill:rgba(0,201,167,.16);stroke:rgba(0,201,167,.88);stroke-width:2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
+@media print{.pb-hotspot{border-color:transparent;background:transparent}.pb-hotspot-svg polygon{fill:none;stroke:none}}
 .pb-img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;-webkit-user-drag:none}
 .pb-emoji{width:100%;height:100%;display:flex;align-items:center;justify-content:center;line-height:1;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}
 .pb-text{line-height:1.3;overflow-wrap:break-word}
@@ -36,6 +41,13 @@ export function itemBox(book, it) {
 
 export function itemInner(book, it) {
     const W = book.page.w;
+    if (it.type === 'hotspot') {
+        if (Array.isArray(it.points) && it.points.length >= 3) {
+            const pts = it.points.map(([rx, ry]) => `${(rx * 100).toFixed(2)},${(ry * 100).toFixed(2)}`).join(' ');
+            return `<svg class="pb-hotspot-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${pts}"/></svg>`;
+        }
+        return `<div class="pb-hotspot"></div>`;
+    }
     if (it.type === 'emoji') return `<div class="pb-emoji" style="font-size:${cqw(it.w * 0.82, W)}">${esc(it.char)}</div>`;
     if (it.type === 'image') {
         const a = book.assets[it.asset];
@@ -49,11 +61,13 @@ export function itemInner(book, it) {
 /** `narr: true` marks narrated elements as tappable (the interactive HTML export); the PDF and thumbnails leave it off. */
 export function pageHtml(book, page, {id = true, narr = false} = {}) {
     const {w: W, h: H} = book.page;
+    const bgAsset = page.bgAsset && book.assets?.[page.bgAsset];
+    const bgImg = bgAsset ? `<img class="pb-bg" src="${bgAsset.src}" alt="" draggable="false"/>` : '';
     const items = page.items.map((it) => {
         const tap = narr && hasNarration(it);
         return `<div class="pb-item${tap ? ' pb-tap' : ''}"${id ? ` data-id="${esc(it.id)}"` : ''}${tap ? ` data-n="${esc(it.id)}"` : ''} style="${itemBox(book, it)}">${itemInner(book, it)}</div>`;
     }).join('');
-    return `<div class="pb-page" style="aspect-ratio:${W}/${H};background:${bgCss(page.bg)}">${items}</div>`;
+    return `<div class="pb-page" style="aspect-ratio:${W}/${H};background:${bgCss(page.bg)}">${bgImg}${items}</div>`;
 }
 
 /** A single self-contained HTML document: every page, printable at its true size, no scripts. */

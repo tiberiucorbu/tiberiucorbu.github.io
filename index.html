@@ -63,7 +63,10 @@
   </div>
 </noscript>
 <div id=snowflakes style="pointer-events: none; position: absolute; inset: 0; overflow: hidden"></div>
-<tc-theme-toggle style="position: fixed; top: 12px; right: 12px; z-index: 1000"></tc-theme-toggle>
+<div style="position: fixed; top: 12px; right: 12px; z-index: 1000; display: flex; align-items: center; gap: 8px;">
+  <tc-lang-picker></tc-lang-picker>
+  <tc-theme-toggle></tc-theme-toggle>
+</div>
 <tc-3d-scene id="main-section" role="section">
   <header id="header">
     <h1>TIBI.ROCKS</h1>
@@ -113,19 +116,6 @@
         <span class="no-js-title">AI Text Cleaner</span>
       </div>
       <span class="no-js-summary">Strip markdown, citations, invisible characters and extra whitespace from AI text.</span>
-    </a>
-    </tc-tool-item>
-
-    <tc-tool-item title="Dotspeak" color="#00C9A7"
-                  summary="Make talking stickers for OID pens: pick an emoji or picture, record a sound, print the sheet, get the .gme."
-                  rating="3"
-                  badges='[{"keyword": "new"}, {"keyword": "experimental"}, {"keyword": "serverless"}, {"keyword": "kids"}]'
-                  action="/dotspeak">
-    <a href="/dotspeak" class="no-js-card" style="background: #00C9A7;">
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
-        <span class="no-js-title">Dotspeak</span>
-      </div>
-      <span class="no-js-summary">Make talking stickers for OID pens: pick an emoji or picture, record a sound, print the sheet, get the .gme.</span>
     </a>
     </tc-tool-item>
 

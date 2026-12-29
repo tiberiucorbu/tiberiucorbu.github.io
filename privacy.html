@@ -76,12 +76,12 @@
             <tbody>
                 <tr>
                     <td><code>LocalStorage</code></td>
-                    <td>Darstellungs- und Tool-Einstellungen (Theme, Sprache, Stimmen-/TTS-Parameter, Dotspeak-Druckkalibrierung, Buch-Charaktere &amp; Labels, Highscores z. B. <code>water-blob:best</code>, Pet-Status <code>be-more-agent-pet</code>, benutzerdefinierte Vorlagen sowie optional eigene BYOK-API-Schlüssel und <code>brain-hf-token</code>).</td>
+                    <td>Darstellungs- und Tool-Einstellungen (Theme, Sprache, Stimmen-/TTS-Parameter, Highscores z. B. <code>water-blob:best</code>, Pet-Status <code>be-more-agent-pet</code>, benutzerdefinierte Vorlagen sowie optional eigene BYOK-API-Schlüssel und <code>brain-hf-token</code>).</td>
                     <td>Bis zur manuellen Löschung im Tool oder Browser</td>
                 </tr>
                 <tr>
                     <td><code>IndexedDB</code></td>
-                    <td>Lokale Arbeitsdaten einzelner Tools (Picture Books inkl. Bildern/Aufnahmen, Dotspeak-Sticker-Glyphs, Sticker-Bibliothek, Doc Organizer, Expiry-Scanner-Verlauf, lokale Brain-Datenbank <code>brain</code> sowie gespeicherte Ordner-Handles <code>tc-folder-store</code>).</td>
+                    <td>Lokale Arbeitsdaten einzelner Tools (Picture Books inkl. Bildern/Aufnahmen, Sticker-Bibliothek, Doc Organizer, Expiry-Scanner-Verlauf, lokale Brain-Datenbank <code>brain</code> sowie gespeicherte Ordner-Handles <code>tc-folder-store</code>).</td>
                     <td>Bis zur manuellen Löschung im Tool oder Browser</td>
                 </tr>
                 <tr>
@@ -109,7 +109,7 @@
 
         <h2>4. Geräteberechtigungen (Kamera, Mikrofon, Bildschirmaufnahme)</h2>
         <p>
-            Einzelne Tools fragen bei Bedarf nach Kamera- (Barcode-/QR-/Dokumentenscan), Mikrofon- (Audioaufnahme in Dotspeak, Picture Book, Audio-Pipe, Be-More-Agent) oder Bildschirmfreigabe-Rechten (Screen Recorder).
+            Einzelne Tools fragen bei Bedarf nach Kamera- (Barcode-/QR-/Dokumentenscan), Mikrofon- (Audioaufnahme in Picture Book, Be-More-Agent) oder Bildschirmfreigabe-Rechten (Screen Recorder).
             Der Zugriff erfolgt erst nach Ihrer ausdrücklichen Freigabe im Browser-Dialog. Alle Aufnahmen werden <strong>lokal im Arbeitsspeicher Ihres Browsers</strong> verarbeitet und niemals an uns übermittelt.
             (Ausnahme bei ausdrücklich aktivierter Browser-Spracherkennung: siehe Abschnitt 5.3.)
         </p>
@@ -130,7 +130,7 @@
             </thead>
             <tbody>
                 <tr>
-                    <td>Piper Offline-Stimmen herunterladen (TTS, Dotspeak, Kinderspiele)</td>
+                    <td>Piper Offline-Stimmen herunterladen (TTS, Kinderspiele)</td>
                     <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA) &amp; <strong>jsDelivr / ProspectOne</strong> (<code>cdn.jsdelivr.net</code>, EU/Global)</td>
                     <td>Lädt gewählte <code>rhasspy/piper-voices</code> ONNX-Stimmen (von Hugging Face) sowie beim ersten Einsatz das eSpeak-ng-Phonemizer-Wörterbuch (von jsDelivr) einmalig in den lokalen OPFS-Speicher. Danach 100 % offline.</td>
                 </tr>
@@ -163,7 +163,7 @@
 
         <h3>5.3 Browser-Sprachdienste (Web Speech API)</h3>
         <ul>
-            <li><strong>Spracherkennung (<code>SpeechRecognition</code>):</strong> Standardmäßig <strong>deaktiviert</strong>. Erst wenn Sie die Spracherkennung ausdrücklich einschalten (Dotspeak „🎙 Auto-label speech“, Audio-Pipe „Live Transcription“ oder Be-More-Agent Mikrofon-Button), kann Ihr Browser (z. B. Google Chrome) die Mikrofonaufnahme zur Transkription an Server des Browser-Herstellers (z. B. Google LLC, USA) senden.</li>
+            <li><strong>Spracherkennung (<code>SpeechRecognition</code>):</strong> Standardmäßig <strong>deaktiviert</strong>. Erst wenn Sie die Spracherkennung ausdrücklich einschalten (z. B. Be-More-Agent Mikrofon-Button), kann Ihr Browser (z. B. Google Chrome) die Mikrofonaufnahme zur Transkription an Server des Browser-Herstellers (z. B. Google LLC, USA) senden.</li>
             <li><strong>Browser-Sprachausgabe (<code>speechSynthesis</code>):</strong> Die Kinderspiele nutzen standardmäßig ausschließlich <strong>lokale Gerätestimmen</strong> (<code>localService</code>). Nur wenn Sie ausdrücklich auf Online-/„Natural“-Stimmen Ihres Browser-/OS-Herstellers (z. B. Google/Microsoft/Apple) umschalten, kann Text online verarbeitet werden. Alternativ steht <strong>Offline AI (Piper/Phonon)</strong> (100 % lokal nach Download) zur Verfügung.</li>
         </ul>
 
@@ -258,12 +258,12 @@
             <tbody>
                 <tr>
                     <td><code>LocalStorage</code></td>
-                    <td>UI and tool preferences (theme, language, TTS voice tuning, Dotspeak print calibration, book characters &amp; labels, highscores such as <code>water-blob:best</code>, pet state <code>be-more-agent-pet</code>, custom templates, optional user-supplied BYOK API keys and <code>brain-hf-token</code>).</td>
+                    <td>UI and tool preferences (theme, language, TTS voice tuning, highscores such as <code>water-blob:best</code>, pet state <code>be-more-agent-pet</code>, custom templates, optional user-supplied BYOK API keys and <code>brain-hf-token</code>).</td>
                     <td>Until deleted by the user</td>
                 </tr>
                 <tr>
                     <td><code>IndexedDB</code></td>
-                    <td>Local tool workspaces (Picture Books &amp; assets, Dotspeak glyphs, sticker library, Doc Organizer, Expiry Scanner history, local <code>brain</code> database, and saved folder handles in <code>tc-folder-store</code>).</td>
+                    <td>Local tool workspaces (Picture Books &amp; assets, sticker library, Doc Organizer, Expiry Scanner history, local <code>brain</code> database, and saved folder handles in <code>tc-folder-store</code>).</td>
                     <td>Until deleted by the user</td>
                 </tr>
                 <tr>
@@ -291,7 +291,7 @@
 
         <h2>4. Device Permissions (Camera, Microphone, Screen Capture)</h2>
         <p>
-            Certain tools request access to your camera (barcode/QR/document scanning), microphone (recording audio in Dotspeak, Picture Book, Audio-Pipe, Be-More-Agent), or screen capture (Screen Recorder) only after you click a corresponding button and approve the browser prompt. All processing stays local in your browser (except when you explicitly opt in to browser SpeechRecognition — see Section 5.3).
+            Certain tools request access to your camera (barcode/QR/document scanning), microphone (recording audio in Picture Book, Be-More-Agent), or screen capture (Screen Recorder) only after you click a corresponding button and approve the browser prompt. All processing stays local in your browser (except when you explicitly opt in to browser SpeechRecognition — see Section 5.3).
         </p>
 
         <h2>5. Optional Third-Party Connections (Only on Explicit User Action)</h2>
@@ -310,7 +310,7 @@
             </thead>
             <tbody>
                 <tr>
-                    <td>Download Piper offline voices (TTS, Dotspeak, Kid Games)</td>
+                    <td>Download Piper offline voices (TTS, Kid Games)</td>
                     <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA) &amp; <strong>jsDelivr / ProspectOne</strong> (<code>cdn.jsdelivr.net</code>, EU/Global)</td>
                     <td>Downloads selected <code>rhasspy/piper-voices</code> ONNX weights (from Hugging Face) and eSpeak-ng phonemizer data (from jsDelivr) once into browser OPFS. 100 % offline afterwards.</td>
                 </tr>
@@ -343,7 +343,7 @@
 
         <h3>5.3 Browser Web Speech API</h3>
         <ul>
-            <li><strong>Speech-to-Text (<code>SpeechRecognition</code>):</strong> <strong>Disabled by default.</strong> Only when you explicitly opt in (Dotspeak “🎙 Auto-label speech”, Audio-Pipe “Live Transcription”, or Be-More-Agent Mic button) may browsers such as Chrome send microphone audio to the browser vendor's servers (e.g. Google LLC, USA).</li>
+            <li><strong>Speech-to-Text (<code>SpeechRecognition</code>):</strong> <strong>Disabled by default.</strong> Only when you explicitly opt in (e.g. Be-More-Agent Mic button) may browsers such as Chrome send microphone audio to the browser vendor's servers (e.g. Google LLC, USA).</li>
             <li><strong>Browser Speech Synthesis (<code>speechSynthesis</code>):</strong> Kid games default to <strong>local device voices only</strong> (<code>localService</code>). Online/neural browser voices (Google/Microsoft/Apple) are only used if you explicitly select them. Alternatively, choose <strong>Offline AI (Piper/Phonon)</strong> for 100 % local speech after download.</li>
         </ul>
 

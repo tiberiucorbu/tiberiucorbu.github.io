@@ -341,14 +341,6 @@ def read_vendored_components():
 
     return [
         {
-            "name": "tttool / tip-toi-reveng (in Dotspeak)",
-            "version": "vendored logic",
-            "license": "MIT",
-            "author": "Joachim Breitner",
-            "homepage": "https://github.com/entropia/tip-toi-reveng",
-            "license_text": read_local("dotspeak/NOTICE-tttool.txt") or MIT_TEMPLATE.format(holder="2015 Joachim Breitner"),
-        },
-        {
             "name": "Phonon WASM / Fusor & Gradium Phonon Model (in TTS)",
             "version": "wasm runtime",
             "license": "MIT / CC-BY-NC-4.0 (weights)",
@@ -744,7 +736,7 @@ def generate_licenses_html(packages):
 
   <h2>Trademark &amp; Dataset Disclaimers</h2>
   <p class="intro" style="margin-top:8px">
-    All trademarks, product names, and logos mentioned in tools on this site (including Ravensburger / tiptoi&reg; referenced for OID compatibility in Dotspeak, Google, Anthropic, Microsoft, and Apple) are the property of their respective owners. This website is an independent personal project and is not affiliated with or endorsed by any of those organizations.
+    All trademarks, product names, and logos mentioned in tools on this site (including Google, Anthropic, Microsoft, and Apple) are the property of their respective owners. This website is an independent personal project and is not affiliated with or endorsed by any of those organizations.
   </p>
 
   <p style="margin-top:24px"><a href="/" style="color:#6cb4ee">&larr; Back to Home</a></p>

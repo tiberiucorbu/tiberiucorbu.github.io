@@ -1,6 +1,6 @@
 # qrcode-sticker — QR & Code Studio
 
-Three families (top bar, `?family=qr|codes|oid`): **QR styles** (this element, below), **Other 1D/2D codes** and **OID dot codes** (`components/code-maker/`).
+Two families (top bar, `?family=qr|codes`): **QR styles** (this element, below) and **Other 1D/2D codes** (`components/code-maker/`).
 
 QR styles has two render modes:
 - **Halftone** (`halftone-qr.js`): the picture is dithered into the modules. Options: transparent paper (light modules and margin see-through; also in the SVG), centre sticker with size and backing.

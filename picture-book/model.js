@@ -58,13 +58,14 @@ export function pageText(page) {
 /** A human name for an element: the name you gave it, else what it is (emoji, picture description, start of its text). */
 export function labelOf(it) {
     if (it.label?.trim()) return it.label.trim();
+    if (it.type === 'hotspot') return 'hotspot';
     if (it.type === 'emoji') return it.char;
     if (it.type === 'image') return it.alt || 'picture';
     return mdToText(it.md).split('\n')[0].slice(0, 40) || 'text';
 }
 
 /**
- * A small JSON describing the book for other tools (e.g. to map Dotspeak OID codes to elements). No images or audio.
+ * A small JSON describing the book structure for external tools. No images or audio.
  * Every element has a stable id; `narration` says what it says when tapped.
  */
 export function manifest(book) {

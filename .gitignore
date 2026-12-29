@@ -34,8 +34,6 @@ node_modules/@lit/*
 !node_modules/lit-html/**
 !node_modules/markdown-it/
 !node_modules/markdown-it/**
-!node_modules/monaco-editor/
-!node_modules/monaco-editor/**
 !node_modules/onnxruntime-common/
 !node_modules/onnxruntime-common/**
 !node_modules/onnxruntime-web/
@@ -50,8 +48,8 @@ node_modules/@lit/*
 !node_modules/qrcode-generator/**
 !node_modules/three/
 !node_modules/three/**
-!node_modules/vscode-textmate/
-!node_modules/vscode-textmate/**
+!node_modules/wasm-media-encoders/
+!node_modules/wasm-media-encoders/**
 !node_modules/xlsx/
 !node_modules/xlsx/**
 node_modules/**/node_modules/

@@ -14,7 +14,7 @@ export function encodeWav(samples, rate) {
 
 /**
  * Any audio the browser can decode (a MediaRecorder blob, mp3, ogg, m4a, wav) -> mono 16-bit PCM WAV at `rate`.
- * Plays everywhere and is the format OID pens want, so it can go to Dotspeak unchanged.
+ * Plays everywhere in standard 22.05 kHz mono PCM WAV.
  * Returns {wav: Uint8Array, secs}.
  */
 export async function toWav(data, rate = 22050) {

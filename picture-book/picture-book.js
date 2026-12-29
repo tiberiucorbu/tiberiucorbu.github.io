@@ -1,5 +1,6 @@
 import {css, html, LitElement, nothing, unsafeCSS} from 'lit';
 import {unsafeHTML} from '/node_modules/lit-html/directives/unsafe-html.js';
+import {getPreferredBcp47} from '/website-commons/lang.js';
 import '/website-commons/js/sticker-manager.js';
 import {removeBackground} from '/website-commons/js/cutout.js';
 import {saveSticker} from '/website-commons/js/sticker-store.js';
@@ -371,7 +372,7 @@ export class TcPictureBook extends LitElement {
     }
 
     // ------------------------------------------------------------------ narration -------------
-    _lang() { return localStorage.getItem('picture-book:lang') || navigator.language || 'en-US'; }
+    _lang() { return localStorage.getItem('picture-book:lang') || getPreferredBcp47('en-US'); }
 
     /** Narration settings of an element (created on first edit). */
     setNarr(prop, value) {
@@ -711,6 +712,7 @@ export class TcPictureBook extends LitElement {
         const b = this.book;
         return b.pages.map((p) => {
             const assets = {};
+            if (p.bgAsset && b.assets[p.bgAsset]) assets[p.bgAsset] = b.assets[p.bgAsset];
             for (const it of p.items) {
                 if (it.type !== 'image' || !b.assets[it.asset]) continue;
                 assets[it.asset] = b.assets[it.asset];
@@ -768,6 +770,7 @@ export class TcPictureBook extends LitElement {
             <div class="stage" style="--ar:${W / H}" @pointerdown=${() => { this.sel = null; this.also = []; if (this.mode === 'read') this._narrator.stop(); }}>
                 ${this.mode === 'edit' && this.guidesOn ? html`<div class="ruler t" title="Drag down to make a horizontal guide" @pointerdown=${(e) => this._guideDown(e, null, 'y')}></div><div class="ruler l" title="Drag right to make a vertical guide" @pointerdown=${(e) => this._guideDown(e, null, 'x')}></div>` : nothing}
                 <div class="pb-page" style="aspect-ratio:${W}/${H};background:${bgCss(p.bg)};position:absolute;inset:0">
+                    ${p.bgAsset && b.assets[p.bgAsset] ? html`<img class="pb-bg" src=${b.assets[p.bgAsset].src} alt="" draggable="false">` : nothing}
                     ${p.items.map((it) => html`<div class="pb-item it ${it.id === this.sel ? 'sel' : ''} ${this.also.includes(it.id) ? 'also' : ''} ${it.id === this.speaking ? 'speaking' : ''} ${this.mode === 'read' && hasNarration(it) ? 'pb-tap' : ''}" data-id=${it.id} style=${itemBox(b, it)} @pointerdown=${(e) => this._down(e, it, 'move')}
                         @dblclick=${() => { if (it.type === 'text') this.updateComplete.then(() => this.renderRoot.querySelector('#md')?.focus()); }}>
                         ${unsafeHTML(itemInner(b, it))}
@@ -788,6 +791,7 @@ export class TcPictureBook extends LitElement {
             <h3 style="margin-top:0">Page ${this.cur + 1} of ${b.pages.length}</h3>
             <label class="f">Page name (optional)<input .value=${p.title || ''} @input=${(e) => { this._burst(); p.title = e.target.value; this._changed(); }}></label>
             <h3>Background</h3>
+            ${p.bgAsset ? html`<div class="row" style="margin-bottom:6px"><span class="muted">📄 Imported PDF / scan page</span><button class="ghost" @click=${() => { this._push(); delete p.bgAsset; this._changed(); }}>✕ Clear</button></div>` : nothing}
             <div class="swatches">${BACKGROUNDS.map((bg) => html`<button class="sw ${p.bg === bg.id ? 'on' : ''}" title=${bg.label} style="background:${bg.css}" @click=${() => { this._push(); p.bg = bg.id; this._changed(); }}></button>`)}
                 <input type="color" title="Own colour" value=${p.bg.startsWith('#') ? p.bg : '#ffffff'} @input=${(e) => { p.bg = e.target.value; this._changed(); }} style="width:34px;padding:0;height:28px"></div>
             <h3>Guides</h3>
@@ -806,7 +810,8 @@ export class TcPictureBook extends LitElement {
                     <label class="muted"><input type="checkbox" .checked=${this.toPage} @change=${(e) => { this.toPage = e.target.checked; }}> to the page</label>
                     <button class="ghost" ?disabled=${this.picked.length < 3} title="Equal gaps, left to right" @click=${() => this.distribute('x')}>⇹ Spread</button>
                     <button class="ghost" ?disabled=${this.picked.length < 3} title="Equal gaps, top to bottom" @click=${() => this.distribute('y')}>⇳ Spread</button></div>` : html`<p class="muted">Aligns to the page. Shift+click adds more elements.</p>`}
-                <h3>${it.type === 'text' ? 'Text' : it.type === 'image' ? 'Picture' : 'Sticker'}</h3>
+                <h3>${it.type === 'text' ? 'Text' : it.type === 'image' ? 'Picture' : it.type === 'hotspot' ? 'OID Hotspot' : 'Sticker'}</h3>
+                ${it.type === 'hotspot' ? html`<label class="f">Hotspot label<input .value=${it.label || ''} @input=${(e) => this.typing('label', e.target.value)}></label>` : nothing}
                 ${it.type === 'text' ? html`
                     <div class="tb"><button title="Bold" @click=${() => this.wrap('**')}><b>B</b></button><button title="Italic" @click=${() => this.wrap('*')}><i>I</i></button>
                         <button title="Heading" @click=${() => this.linePrefix('# ')}>H</button><button title="List" @click=${() => this.linePrefix('- ')}>•</button><button title="Quote" @click=${() => this.linePrefix('> ')}>❝</button></div>
@@ -826,7 +831,7 @@ export class TcPictureBook extends LitElement {
                         <button class="ghost" @click=${this.toLibrary}>⭐ Save to my stickers</button></div>` : nothing}
                 ${this.embedded ? nothing : html`<h3>Narration (tap to hear)</h3>${this._narrationUi(it)}`}
                 <h3>Position (mm)</h3>
-                <div class="nums">${num('X', 'x')}${num('Y', 'y')}${num('Width', 'w')}${num('Turn °', 'rot')}</div>
+                <div class="nums">${num('X', 'x')}${num('Y', 'y')}${num('Width', 'w')}${it.type === 'hotspot' ? num('Height', 'h') : nothing}${num('Turn °', 'rot')}</div>
                 <div class="row" style="margin-top:8px">
                     <button class="ghost" title="Bring forward" @click=${() => this.layer('up')}>⬆</button><button class="ghost" title="Send backward" @click=${() => this.layer('down')}>⬇</button>
                     <button class="ghost" @click=${this.duplicate}>⧉ Duplicate</button><button class="ghost" @click=${this.remove}>🗑 Delete</button></div>` : html`<p class="muted" style="margin-top:14px">Select something on the page to edit it. Drag to move, the round handles resize and turn (hold Shift to snap the turn).</p>`}
