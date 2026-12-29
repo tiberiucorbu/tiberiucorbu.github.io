@@ -2661,7 +2661,7 @@ Reply in 1 sentence.`
         </div>
 
         <!-- Virtual Pet HUD -->
-        <div class="tamagotchi-hud">
+        <div class="pet-hud">
           <div class="hud-top">
             <div class="pet-name">🤖 ${pet.name || 'BeMore Bot'}</div>
             <div class="pet-level">⭐ Lv.${pet.level || 1} <span class="xp-sub">(${xpPct}/100 XP)</span></div>
@@ -3063,8 +3063,8 @@ Reply in 1 sentence.`
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* ── Tamagotchi HUD ── */
-    .tamagotchi-hud {
+    /* ── Companion Pet HUD ── */
+    .pet-hud {
       background: #141424;
       border: 1px solid #2a2a40;
       border-radius: 16px;

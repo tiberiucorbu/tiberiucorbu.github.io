@@ -115,7 +115,7 @@ export async function ensureOcrEngine() {
 
 /**
  * Build lookup table of CTC class indices corresponding to ASCII characters
- * ('#', '0'-'9', 'A'-'Z', 'a'-'z') so Sharpie short-code recognition can decode
+ * ('#', '0'-'9', 'A'-'Z', 'a'-'z') so marker short-code recognition can decode
  * CTC logits restricted strictly to ASCII characters without 18,300+ CJK classes
  * swallowing handwritten marker strokes.
  */
@@ -278,7 +278,7 @@ async function recognizeCropBox(service, rgbImage, box) {
 }
 
 /**
- * Specialized OCR pipeline for reading 3–4 character Sharpie / printed short-codes (e.g. #E3G).
+ * Specialized OCR pipeline for reading 3–4 character marker / printed short-codes (e.g. #E3G).
  * Bypasses text-detection failure modes by running recognition directly on the full crop
  * (and any detected sub-boxes with relaxed thresholds) using ASCII-constrained CTC decoding.
  */
@@ -304,12 +304,12 @@ export async function recognizeShortCode(imageSource, extraBoxes = []) {
     });
 
     const boxesToRun = [
-        // 1. Direct full-image box (guarantees recognition even when DB detector misses thick Sharpie strokes)
+        // 1. Direct full-image box (guarantees recognition even when DB detector misses thick marker strokes)
         { x: 0, y: 0, width: bitmap.width, height: bitmap.height },
         ...extraBoxes,
     ];
 
-    // 2. Also run DB text detector with relaxed thresholds for Sharpie strokes
+    // 2. Also run DB text detector with relaxed thresholds for marker strokes
     try {
         const detOptions = service.resolveDetectionRuntimeOptions({
             textPixelThreshold: 0.25,
