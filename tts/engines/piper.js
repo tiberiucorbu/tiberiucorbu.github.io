@@ -110,12 +110,12 @@ export const piperEngine = {
         const modelId = voice ? m.parseVoiceId(voice).modelId : defaultModelFor(m.PIPER_MODELS, lang)?.id;
         const target = m.PIPER_MODELS.find((p) => p.id === modelId);
         if (!target) throw new Error(`No Piper voice available for ${lang}`);
-        onStatus(`Downloading ${target.label} (${target.mb} MB)…`);
+        onStatus(`Loading ${target.label} (${target.mb} MB)…`);
         await m.downloadModel(target.id, {
-            onProgress: (p) => onStatus(`Downloading ${target.label}… ${Math.round(p * 100)} %`),
+            onProgress: (p) => onStatus(`Loading ${target.label}… ${Math.round(p * 100)} %`),
         });
         await refreshCacheSet();
-        onStatus(`${target.label} downloaded and cached.`);
+        onStatus(`${target.label} loaded and cached.`);
         return target.speakers ? `${target.id}#${target.speakers[0].id}` : target.id;
     },
 
@@ -136,7 +136,7 @@ export const piperEngine = {
         const {modelId} = m.parseVoiceId(chosen);
         const meta = m.PIPER_MODELS.find((p) => p.id === modelId);
         const cached = cachedModels.has(modelId);
-        if (!cached && meta) onStatus(`Downloading ${meta.label} (~${meta.mb} MB, once)…`);
+        if (!cached && meta) onStatus(`Loading ${meta.label} (~${meta.mb} MB)…`);
         else onStatus('Loading voice…');
         const out = await m.speak(text, {
             voice: chosen,
@@ -147,7 +147,7 @@ export const piperEngine = {
             noiseW,
             sentenceSilence,
             onProgress: (p) => {
-                if (!cached && meta && p < 1) onStatus(`Downloading ${meta.label}… ${Math.round(p * 100)} %`);
+                if (!cached && meta && p < 1) onStatus(`Loading ${meta.label}… ${Math.round(p * 100)} %`);
                 else onStatus('Speaking…');
             },
         });

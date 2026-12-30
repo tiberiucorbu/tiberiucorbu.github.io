@@ -12,7 +12,7 @@ const pending = new Map();
 
 function getWorker() {
     if (!worker) {
-        worker = new Worker('/components/sam2/sam2-worker.js', {type: 'module'});
+        worker = new Worker('/components/sam2/sam2-worker.js?v=local-q4', {type: 'module'});
         worker.onmessage = (e) => {
             const {id, type, msg, res, error} = e.data;
             const entry = pending.get(id);
