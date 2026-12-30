@@ -24,10 +24,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODULES=(
   "gozxing|gozxing-wasm-binding|.|shared-assets/wasm/gozxing-binding.wasm"
   "oripa|oripa-web/math-core|./cmd/wasm|oripa-web/main.wasm"
+  "chordcqt|chord-viewer/wasm-core|.|chord-viewer/chord-cqt.wasm"
 )
 
 # lasers-and-atoms/game.wasm is deliberately absent from this table. It is built
-# and published by a sibling project (see lasers-and-atoms/CLAUDE.md); this repo
+# and published by a sibling project (see lasers-and-atoms/AGENTS.md); this repo
 # only carries the artifact.
 
 die() { echo "error: $*" >&2; exit 1; }

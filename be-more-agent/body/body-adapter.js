@@ -16,6 +16,15 @@ import {
   decodeTelemetryPacket,
   DEFAULT_AXES,
 } from './protocol.js';
+import {
+  PKT_TELEM,
+  CobsStreamDecoder,
+  encodeBinaryCmdFrame,
+  decodeBinaryTelemetryFrame,
+  encodeMixerSetFrame,
+  encodeMixerSaveFrame,
+  encodeCrsfRcFrame,
+} from './wire-binary.js';
 import { BodyMixer } from './mixer.js';
 
 const MAX_PACKET_HISTORY = 24;
@@ -124,6 +133,90 @@ export class BodyAdapter {
     }
   }
 
+  /**
+   * Optional raw binary packet transmission (e.g. MIXER_SET / MIXER_SAVE).
+   */
+  sendRawPacket(bytes) {
+    void bytes;
+    return false;
+  }
+
+  /**
+   * Process a decoded binary TELEM_FRAME from the robot/dongle:
+   * updates link diagnostics and emits edge-triggered semantic TelemetryEvents.
+   */
+  _handleBinaryTelemetry(telem, prevMaskState) {
+    this._linkStats = {
+      activeSource: telem.activeSource,
+      rssiDbm: telem.rssiDbm,
+      linkQualityPct: telem.linkQualityPct,
+      rxSeqAck: telem.rxSeqAck,
+      drops: telem.drops,
+      vbatMv: telem.vbatMv,
+      batteryPct: telem.batteryPct,
+      armed: telem.armed,
+      failsafe: telem.failsafe,
+      imu: telem.imu,
+      ts: telem.ts,
+    };
+
+    // Edge-trigger touch zones so continuous telemetry doesn't spam head-pat events
+    const prevTouch = prevMaskState.touchMask || 0;
+    const newTouches = telem.touchMask & ~prevTouch;
+    if (newTouches) {
+      for (const zone of telem.touchedZones) {
+        this.emitTelemetry({
+          type: 'touch',
+          zone,
+          label: `ESP Touch (${zone})`,
+          source: this.transportType,
+          ts: telem.ts,
+        });
+      }
+    }
+    prevMaskState.touchMask = telem.touchMask;
+
+    // Edge-trigger physical buttons
+    const prevBtn = prevMaskState.buttonMask || 0;
+    if ((telem.buttonMask & ~prevBtn) & 0x01) {
+      this.emitTelemetry({
+        type: 'button',
+        buttonId: 'chest',
+        label: 'ESP Chest Button',
+        source: this.transportType,
+        ts: telem.ts,
+      });
+    }
+    prevMaskState.buttonMask = telem.buttonMask;
+
+    // Edge-trigger IMU gestures (lift / shake / tap)
+    if (telem.imuGesture && telem.imuGesture !== prevMaskState.lastGesture) {
+      this.emitTelemetry({
+        type: 'imu',
+        gesture: telem.imuGesture,
+        imu: telem.imu,
+        label: `ESP IMU (${telem.imuGesture})`,
+        source: this.transportType,
+        ts: telem.ts,
+      });
+    }
+    prevMaskState.lastGesture = telem.imuGesture || '';
+
+    // Periodic low-battery warning (<= 15%, rate-limited to once per 30s)
+    if (telem.batteryPct !== null && telem.batteryPct <= 15 &&
+        telem.ts - (prevMaskState.lastLowBatAt || 0) > 30000) {
+      prevMaskState.lastLowBatAt = telem.ts;
+      this.emitTelemetry({
+        type: 'battery',
+        batteryPct: telem.batteryPct,
+        label: `Low Battery (${(telem.vbatMv / 1000).toFixed(2)}V)`,
+        source: this.transportType,
+        ts: telem.ts,
+      });
+    }
+    this._notifyState();
+  }
+
   getDiagnostics() {
     return {
       id: this.id,
@@ -134,6 +227,7 @@ export class BodyAdapter {
       packetsSent: this._packetsSent,
       bytesSent: this._bytesSent,
       lastPacket: this._lastPacket,
+      linkStats: this._linkStats || null,
     };
   }
 
@@ -283,7 +377,7 @@ export class MockBodyAdapter extends BodyAdapter {
 }
 
 // ============================================================================
-//  BleBodyAdapter — Future Web Bluetooth (BLE GATT) Transport Stub
+//  BleBodyAdapter — Real Web Bluetooth (BLE GATT NUS) Transport
 // ============================================================================
 
 export class BleBodyAdapter extends BodyAdapter {
@@ -291,20 +385,30 @@ export class BleBodyAdapter extends BodyAdapter {
   static RX_CHAR_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // Write: Browser RX -> ESP32
   static TX_CHAR_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // Notify: ESP32 Telemetry -> Browser
 
-  constructor({ serviceUuid = BleBodyAdapter.SERVICE_UUID } = {}) {
+  constructor({ serviceUuid = BleBodyAdapter.SERVICE_UUID, framing = 'binary' } = {}) {
     super({
       id: 'ble',
-      name: 'BLE Body (ESP32 GATT Stub)',
+      name: 'BLE Body (ESP32 GATT NUS)',
       transportType: 'ble',
     });
     this.serviceUuid = serviceUuid;
+    this.framing = framing; // 'binary' (COBS+CRC16) | 'json'
     this._device = null;
     this._rxCharacteristic = null;
     this._txCharacteristic = null;
     this._encoder = new TextEncoder();
     this._decoder = new TextDecoder();
+    this._cobsRx = new CobsStreamDecoder();
+    this._jsonRxBuf = '';
+    this._telemEdgeState = {};
+    this._writing = false;
+    this._pendingBytes = null;
+    this._priorityQueue = []; // for MIXER_SET / MIXER_SAVE control packets
+    this._coalescedDrops = 0;
+    this._onNotify = this._onNotify.bind(this);
+    this._onDisconnected = this._onDisconnected.bind(this);
     this._status = BleBodyAdapter.isSupported()
-      ? 'Ready to pair (stub — ESP32 firmware pending)'
+      ? 'Ready to pair (ESP32 BLE NUS)'
       : 'Web Bluetooth unavailable in this browser';
   }
 
@@ -319,65 +423,190 @@ export class BleBodyAdapter extends BodyAdapter {
       throw new Error(this._status);
     }
 
-    // Future implementation sketch:
-    //   this._device = await navigator.bluetooth.requestDevice({
-    //     filters: [{ services: [this.serviceUuid] }],
-    //   });
-    //   const server = await this._device.gatt.connect();
-    //   const service = await server.getPrimaryService(this.serviceUuid);
-    //   this._rxCharacteristic = await service.getCharacteristic(BleBodyAdapter.RX_CHAR_UUID);
-    //   this._txCharacteristic = await service.getCharacteristic(BleBodyAdapter.TX_CHAR_UUID);
-    //   await this._txCharacteristic.startNotifications();
-    //   this._txCharacteristic.addEventListener('characteristicvaluechanged', (ev) => {
-    //     this.emitTelemetry(this._decoder.decode(ev.target.value));
-    //   });
-
-    this._connected = false;
-    this._status = 'BLE Stub: Pair with ESP32 NUS GATT firmware once hardware is built';
+    this._status = 'Scanning for BeMore ESP32 (BLE NUS)…';
     this._notifyState();
-    throw new Error('BleBodyAdapter is a stub — no physical ESP32 BLE firmware paired yet.');
+
+    try {
+      const device = await navigator.bluetooth.requestDevice({
+        filters: [{ services: [this.serviceUuid] }],
+      });
+      device.addEventListener('gattserverdisconnected', this._onDisconnected);
+      this._device = device;
+
+      const server = await device.gatt.connect();
+      const service = await server.getPrimaryService(this.serviceUuid);
+      this._rxCharacteristic = await service.getCharacteristic(BleBodyAdapter.RX_CHAR_UUID);
+      this._txCharacteristic = await service.getCharacteristic(BleBodyAdapter.TX_CHAR_UUID);
+
+      this._cobsRx.reset();
+      this._jsonRxBuf = '';
+      this._telemEdgeState = {};
+      this._txCharacteristic.addEventListener('characteristicvaluechanged', this._onNotify);
+      await this._txCharacteristic.startNotifications();
+
+      this._connected = true;
+      this._status = `BLE Connected (${device.name || 'ESP32'}) · ${this.framing.toUpperCase()}`;
+      this._notifyState();
+      return true;
+    } catch (err) {
+      this._connected = false;
+      this._status = `BLE error: ${err?.message || err}`;
+      this._notifyState();
+      throw err;
+    }
+  }
+
+  _onDisconnected() {
+    this._connected = false;
+    this._rxCharacteristic = null;
+    this._txCharacteristic = null;
+    this._writing = false;
+    this._pendingBytes = null;
+    this._status = 'BLE Disconnected';
+    this._notifyState();
+  }
+
+  _onNotify(ev) {
+    const dv = ev.target?.value;
+    if (!dv) return;
+    const chunk = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+    if (this.framing === 'binary') {
+      this._cobsRx.push(chunk, (raw) => {
+        if (raw[0] === PKT_TELEM) {
+          const telem = decodeBinaryTelemetryFrame(raw);
+          if (telem) this._handleBinaryTelemetry(telem, this._telemEdgeState);
+        }
+      });
+    } else {
+      this._jsonRxBuf += this._decoder.decode(chunk, { stream: true });
+      const lines = this._jsonRxBuf.split('\n');
+      this._jsonRxBuf = lines.pop() || '';
+      for (const line of lines) {
+        if (line.trim()) this.emitTelemetry(line);
+      }
+    }
   }
 
   async disconnect() {
-    if (this._device?.gatt?.connected) {
-      try { this._device.gatt.disconnect(); } catch { /* noop */ }
+    if (this._txCharacteristic) {
+      try {
+        this._txCharacteristic.removeEventListener('characteristicvaluechanged', this._onNotify);
+        await this._txCharacteristic.stopNotifications();
+      } catch { /* noop */ }
+    }
+    if (this._device) {
+      this._device.removeEventListener('gattserverdisconnected', this._onDisconnected);
+      if (this._device.gatt?.connected) {
+        try { this._device.gatt.disconnect(); } catch { /* noop */ }
+      }
     }
     this._device = null;
     this._rxCharacteristic = null;
     this._txCharacteristic = null;
+    this._writing = false;
+    this._pendingBytes = null;
+    this._priorityQueue = [];
     await super.disconnect();
   }
 
-  _transmit(packet) {
+  sendRawPacket(bytes) {
+    if (!this._connected || !this._rxCharacteristic || !bytes) return false;
+    this._priorityQueue.push(bytes);
+    this._pumpWrite();
+    return true;
+  }
+
+  _transmit(packet, frame) {
     if (!this._rxCharacteristic) return;
-    // Future: writeWithoutResponse(this._encoder.encode(packet.wire))
-    void this._encoder.encode(packet.wire);
+    const bytes = this.framing === 'binary'
+      ? encodeBinaryCmdFrame(frame)
+      : this._encoder.encode(packet.wire);
+
+    // Latest-wins 1-slot coalescing: prevents Chrome GATT_OPERATION_IN_PROGRESS & lag buildup
+    if (this._pendingBytes) this._coalescedDrops++;
+    this._pendingBytes = bytes;
+    this._pumpWrite();
+  }
+
+  async _pumpWrite() {
+    if (this._writing || !this._rxCharacteristic || !this._connected) return;
+    this._writing = true;
+    try {
+      while (this._connected && this._rxCharacteristic) {
+        const next = this._priorityQueue.length > 0
+          ? this._priorityQueue.shift()
+          : this._pendingBytes;
+        if (!next) break;
+        if (next === this._pendingBytes) this._pendingBytes = null;
+
+        if (typeof this._rxCharacteristic.writeValueWithoutResponse === 'function') {
+          await this._rxCharacteristic.writeValueWithoutResponse(next);
+        } else {
+          await this._rxCharacteristic.writeValue(next);
+        }
+      }
+    } catch (err) {
+      console.warn('[BleBodyAdapter] write failed:', err?.message || err);
+    } finally {
+      this._writing = false;
+    }
+  }
+
+  getDiagnostics() {
+    return {
+      ...super.getDiagnostics(),
+      framing: this.framing,
+      coalescedDrops: this._coalescedDrops,
+      rxBadFrames: this._cobsRx.badFrames,
+    };
   }
 }
 
 // ============================================================================
-//  SerialBodyAdapter — Future Web Serial (USB-UART) Transport Stub
+//  SerialBodyAdapter — Real Web Serial (USB-UART / ESP-NOW Dongle / ELRS CRSF)
 // ============================================================================
 
 export class SerialBodyAdapter extends BodyAdapter {
-  constructor({ baudRate = 115200 } = {}) {
+  constructor({ baudRate = 921600, framing = 'binary' } = {}) {
     super({
       id: 'serial',
-      name: 'Web Serial Body (ESP32 UART Stub)',
+      name: 'Web Serial (USB / ESP-NOW Dongle / CRSF)',
       transportType: 'serial',
     });
     this.baudRate = baudRate;
+    this.framing = framing; // 'binary' (COBS+CRC16) | 'crsf' (420k raw CRSF) | 'json' (115.2k)
     this._port = null;
     this._writer = null;
     this._reader = null;
+    this._readLoopActive = false;
     this._encoder = new TextEncoder();
+    this._decoder = new TextDecoder();
+    this._cobsRx = new CobsStreamDecoder();
+    this._jsonRxBuf = '';
+    this._telemEdgeState = {};
+    this._writing = false;
+    this._pendingBytes = null;
+    this._priorityQueue = [];
+    this._coalescedDrops = 0;
     this._status = SerialBodyAdapter.isSupported()
-      ? `Ready @ ${baudRate} baud (stub — ESP32 firmware pending)`
+      ? `Ready @ ${baudRate} baud (${framing.toUpperCase()})`
       : 'Web Serial unavailable in this browser';
   }
 
   static isSupported() {
     return typeof navigator !== 'undefined' && 'serial' in navigator;
+  }
+
+  configure({ baudRate, framing } = {}) {
+    if (framing) this.framing = framing;
+    if (baudRate) this.baudRate = Number(baudRate);
+    else if (framing === 'crsf') this.baudRate = 420000;
+    else if (framing === 'json') this.baudRate = 115200;
+    else if (framing === 'binary') this.baudRate = 921600;
+    if (!this._connected) {
+      this._status = `Ready @ ${this.baudRate} baud (${this.framing.toUpperCase()})`;
+      this._notifyState();
+    }
   }
 
   async connect() {
@@ -387,21 +616,78 @@ export class SerialBodyAdapter extends BodyAdapter {
       throw new Error(this._status);
     }
 
-    // Future implementation sketch:
-    //   this._port = await navigator.serial.requestPort();
-    //   await this._port.open({ baudRate: this.baudRate });
-    //   this._writer = this._port.writable.getWriter();
-    //   // Spawn read loop decoding newline-delimited JSON telemetry into this.emitTelemetry(line)
-
-    this._connected = false;
-    this._status = `Serial Stub (${this.baudRate} baud): Connect ESP32 USB-UART once hardware is built`;
+    this._status = `Opening Serial port @ ${this.baudRate} baud…`;
     this._notifyState();
-    throw new Error('SerialBodyAdapter is a stub — no physical ESP32 Serial firmware attached yet.');
+
+    try {
+      const port = await navigator.serial.requestPort();
+      await port.open({ baudRate: this.baudRate, bufferSize: 4096 });
+      this._port = port;
+      this._writer = port.writable?.getWriter() || null;
+      this._cobsRx.reset();
+      this._jsonRxBuf = '';
+      this._telemEdgeState = {};
+      this._connected = true;
+      this._status = `Serial Online @ ${this.baudRate} baud · ${this.framing.toUpperCase()}`;
+      this._notifyState();
+
+      this._startReadLoop();
+      return true;
+    } catch (err) {
+      this._connected = false;
+      this._status = `Serial error: ${err?.message || err}`;
+      this._notifyState();
+      throw err;
+    }
+  }
+
+  async _startReadLoop() {
+    if (!this._port?.readable || this._readLoopActive) return;
+    this._readLoopActive = true;
+    this._reader = this._port.readable.getReader();
+    try {
+      while (this._connected && this._reader) {
+        const { value, done } = await this._reader.read();
+        if (done) break;
+        if (!value || !value.length) continue;
+
+        if (this.framing === 'binary') {
+          this._cobsRx.push(value, (raw) => {
+            if (raw[0] === PKT_TELEM) {
+              const telem = decodeBinaryTelemetryFrame(raw);
+              if (telem) this._handleBinaryTelemetry(telem, this._telemEdgeState);
+            }
+          });
+        } else if (this.framing === 'json') {
+          this._jsonRxBuf += this._decoder.decode(value, { stream: true });
+          const lines = this._jsonRxBuf.split('\n');
+          this._jsonRxBuf = lines.pop() || '';
+          for (const line of lines) {
+            if (line.trim()) this.emitTelemetry(line);
+          }
+        }
+      }
+    } catch (err) {
+      if (this._connected) {
+        this._status = `Serial disconnected: ${err?.message || err}`;
+        this._connected = false;
+        this._notifyState();
+      }
+    } finally {
+      this._readLoopActive = false;
+      try { this._reader?.releaseLock(); } catch { /* noop */ }
+      this._reader = null;
+    }
   }
 
   async disconnect() {
-    try { this._writer?.releaseLock(); } catch { /* noop */ }
+    this._connected = false;
+    this._writing = false;
+    this._pendingBytes = null;
+    this._priorityQueue = [];
     try { await this._reader?.cancel(); } catch { /* noop */ }
+    try { this._reader?.releaseLock(); } catch { /* noop */ }
+    try { this._writer?.releaseLock(); } catch { /* noop */ }
     try { await this._port?.close(); } catch { /* noop */ }
     this._writer = null;
     this._reader = null;
@@ -409,10 +695,57 @@ export class SerialBodyAdapter extends BodyAdapter {
     await super.disconnect();
   }
 
-  _transmit(packet) {
+  sendRawPacket(bytes) {
+    if (!this._connected || !this._writer || !bytes) return false;
+    this._priorityQueue.push(bytes);
+    this._pumpWrite();
+    return true;
+  }
+
+  _transmit(packet, frame) {
     if (!this._writer) return;
-    // Future: this._writer.write(this._encoder.encode(packet.wire))
-    void this._encoder.encode(packet.wire);
+    let bytes;
+    if (this.framing === 'binary') {
+      bytes = encodeBinaryCmdFrame(frame);
+    } else if (this.framing === 'crsf') {
+      bytes = encodeCrsfRcFrame(frame);
+    } else {
+      bytes = this._encoder.encode(packet.wire);
+    }
+
+    // Latest-wins 1-slot coalescing prevents USB TX buffer lag
+    if (this._pendingBytes) this._coalescedDrops++;
+    this._pendingBytes = bytes;
+    this._pumpWrite();
+  }
+
+  async _pumpWrite() {
+    if (this._writing || !this._writer || !this._connected) return;
+    this._writing = true;
+    try {
+      while (this._connected && this._writer) {
+        const next = this._priorityQueue.length > 0
+          ? this._priorityQueue.shift()
+          : this._pendingBytes;
+        if (!next) break;
+        if (next === this._pendingBytes) this._pendingBytes = null;
+        await this._writer.write(next);
+      }
+    } catch (err) {
+      console.warn('[SerialBodyAdapter] write failed:', err?.message || err);
+    } finally {
+      this._writing = false;
+    }
+  }
+
+  getDiagnostics() {
+    return {
+      ...super.getDiagnostics(),
+      baudRate: this.baudRate,
+      framing: this.framing,
+      coalescedDrops: this._coalescedDrops,
+      rxBadFrames: this._cobsRx.badFrames,
+    };
   }
 }
 
@@ -430,6 +763,7 @@ export class BodyController {
     };
 
     this._activeKey = 'mock';
+    this._mirrorVirtual = true; // Keep 3D virtual body animating in sync while driving real ESP32
     this._seq = 0;
     this._packetHistory = [];
     this._telemetryHistory = [];
@@ -470,7 +804,8 @@ export class BodyController {
         this._notifyUpdate();
         throw err;
       }
-      if (prev && prev.isConnected()) {
+      // Keep mock 3D loop alive if mirrorVirtual is enabled when switching to hardware
+      if (prev && prev.isConnected() && !(prev === this.adapters.mock && this._mirrorVirtual)) {
         await prev.disconnect();
       }
       this._activeKey = key;
@@ -526,6 +861,10 @@ export class BodyController {
     this._lastFrame = frame;
 
     const result = this.activeAdapter.sendChannels(frame);
+    // Mirror to virtual 3D scene while driving real hardware if enabled
+    if (this._activeKey !== 'mock' && this._mirrorVirtual && this.adapters.mock?.isConnected()) {
+      this.adapters.mock.sendChannels(frame);
+    }
     if (result?.packet) {
       this._packetHistory = [
         { ...result.packet, sent: result.sent, transport: this._activeKey },
@@ -590,9 +929,44 @@ export class BodyController {
     }
   }
 
+  setMirrorVirtual(enabled) {
+    this._mirrorVirtual = !!enabled;
+    if (this._activeKey !== 'mock' && this.adapters.mock) {
+      if (this._mirrorVirtual && !this.adapters.mock.isConnected()) {
+        this.adapters.mock.connect();
+      } else if (!this._mirrorVirtual && this.adapters.mock.isConnected()) {
+        this.adapters.mock.disconnect();
+      }
+    }
+    this._notifyUpdate();
+  }
+
+  configureSerial(opts) {
+    this.adapters.serial?.configure(opts);
+    this._notifyUpdate();
+  }
+
+  /** Push all current mixer output parameters live to connected ESP32 (RAM). */
+  pushMixerToHardware() {
+    if (this._activeKey === 'mock' || !this.activeAdapter?.isConnected()) return false;
+    const cfg = this.mixer.getConfig();
+    let ok = true;
+    cfg.forEach((out, idx) => {
+      if (!this.activeAdapter.sendRawPacket(encodeMixerSetFrame(idx, out))) ok = false;
+    });
+    return ok;
+  }
+
+  /** Save current ESP32 mixer parameters into NVS flash. */
+  saveMixerToFlash() {
+    if (this._activeKey === 'mock' || !this.activeAdapter?.isConnected()) return false;
+    return this.activeAdapter.sendRawPacket(encodeMixerSaveFrame());
+  }
+
   getState() {
     return {
       activeKey: this._activeKey,
+      mirrorVirtual: this._mirrorVirtual,
       adapters: Object.entries(this.adapters).map(([key, adapter]) => ({
         key,
         ...adapter.getDiagnostics(),

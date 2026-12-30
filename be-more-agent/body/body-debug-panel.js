@@ -161,12 +161,39 @@ export class BodyDebugPanel extends LitElement {
                   @click="${() => this._selectTransport(a.key)}"
                   title="${a.status}">
                   <span class="dot-sm ${a.connected ? 'on' : 'off'}"></span>
-                  ${a.key === 'mock' ? 'Mock 3D' : a.key === 'ble' ? 'BLE (Stub)' : 'Serial (Stub)'}
+                  ${a.key === 'mock' ? 'Mock 3D' : a.key === 'ble' ? 'BLE NUS' : 'Serial / ESP-NOW'}
                 </button>
               `)}
             </div>
+            <div class="hw-bar">
+              <label class="hw-opt" title="Serial wire framing (Binary COBS for direct USB or ESP-NOW dongle, CRSF for raw ELRS TX)">
+                <span>Wire:</span>
+                <select class="curve-sel"
+                        .value="${st.adapters.find(a => a.key === 'serial')?.framing || 'binary'}"
+                        @change="${(e) => this.controller?.configureSerial({ framing: e.target.value })}">
+                  <option value="binary">COBS Binary (921.6k)</option>
+                  <option value="crsf">ELRS CRSF (420k)</option>
+                  <option value="json">JSON Debug (115.2k)</option>
+                </select>
+              </label>
+              <label class="hw-opt" title="Keep the 3D virtual body animating in sync while driving real ESP32 hardware">
+                <input type="checkbox" ?checked="${st.mirrorVirtual !== false}"
+                       @change="${(e) => this.controller?.setMirrorVirtual(e.target.checked)}">
+                <span>Mirror 3D</span>
+              </label>
+            </div>
             <div class="transport-status">
               ${activeAdapter?.status || ''}
+              ${activeAdapter?.linkStats ? html`
+                <div class="link-stats">
+                  <span>SRC: <strong>${activeAdapter.linkStats.activeSource.toUpperCase()}</strong></span>
+                  <span>RSSI: <strong>${activeAdapter.linkStats.rssiDbm} dBm</strong></span>
+                  <span>LQ: <strong>${activeAdapter.linkStats.linkQualityPct}%</strong></span>
+                  <span>Drops: <strong>${activeAdapter.linkStats.drops}</strong></span>
+                  ${activeAdapter.linkStats.vbatMv > 0 ? html`<span>Rail: <strong>${(activeAdapter.linkStats.vbatMv / 1000).toFixed(2)}V</strong></span>` : ''}
+                  <span>${activeAdapter.linkStats.failsafe ? '⚠ FAILSAFE' : activeAdapter.linkStats.armed ? '🟢 ARMED' : '🔒 SAFE'}</span>
+                </div>
+              ` : ''}
               ${this._transportError ? html`<div class="transport-err">⚠ ${this._transportError}</div>` : ''}
             </div>
 
@@ -229,7 +256,15 @@ export class BodyDebugPanel extends LitElement {
       <div class="section">
         <div class="section-head">
           <span>MCU Mixer Outputs (Virtual → Physical)</span>
-          <button type="button" class="mini-btn" @click="${() => this.controller?.resetMixer()}">Reset</button>
+          <div style="display:flex;gap:4px;">
+            ${st.activeKey !== 'mock' ? html`
+              <button type="button" class="mini-btn" title="Send current mixer parameters live to ESP32 RAM"
+                      @click="${() => this.controller?.pushMixerToHardware()}">Push ESP</button>
+              <button type="button" class="mini-btn warn" title="Commit ESP32 mixer parameters to NVS flash"
+                      @click="${() => { this.controller?.pushMixerToHardware(); this.controller?.saveMixerToFlash(); }}">Save NVS</button>
+            ` : ''}
+            <button type="button" class="mini-btn" @click="${() => this.controller?.resetMixer()}">Reset</button>
+          </div>
         </div>
         <div class="mixer-list">
           ${outputs.map(o => html`
@@ -448,6 +483,35 @@ export class BodyDebugPanel extends LitElement {
       font-size: 11px;
       color: #8a8aa8;
     }
+    .hw-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 10.5px;
+      color: #9a9ab8;
+    }
+    .hw-opt {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+    .link-stats {
+      margin-top: 5px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      background: #0d0d1a;
+      border: 1px solid #242440;
+      font-family: monospace;
+      font-size: 10px;
+      color: #9a9ab8;
+    }
+    .link-stats strong { color: #00C9A7; }
     .transport-err {
       margin-top: 4px;
       color: #FFC107;

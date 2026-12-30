@@ -446,6 +446,15 @@ def read_vendored_components():
             "license_text": apache2_with_holder("2020 Xuebin Qin"),
         },
         {
+            "name": "SAM 2.1 Hiera-Tiny Interactive Segmentation Model (ONNX)",
+            "version": "sam2.1-hiera-tiny",
+            "license": "Apache-2.0",
+            "author": "Meta AI / onnx-community",
+            "homepage": "https://huggingface.co/onnx-community/sam2.1-hiera-tiny-ONNX",
+            "license_text": apache2_with_holder("Meta Platforms, Inc. and affiliates")
+            + "\n\nDownloaded on demand in the browser by /components/sam2/ for interactive region selection; weights are not committed to this repository.",
+        },
+        {
             "name": "multilingual-e5-small & multilingual-e5-base (Xenova ONNX)",
             "version": "int8 quantized",
             "license": "MIT",
@@ -734,9 +743,12 @@ def generate_licenses_html(packages):
   <h2>Vendored WebAssembly Runtimes, AI Models &amp; Assets ({len(vendored)})</h2>
 {vendored_rows}
 
-  <h2>Trademark &amp; Dataset Disclaimers</h2>
+  <h2>Trademark, AI-Assisted Development &amp; Dataset Disclaimers</h2>
   <p class="intro" style="margin-top:8px">
-    All trademarks, product names, and logos mentioned in tools on this site (including Google, Anthropic, Microsoft, and Apple) are the property of their respective owners. This website is an independent personal project and is not affiliated with or endorsed by any of those organizations.
+    All trademarks, product names, and logos mentioned in tools on this site (including Google, Anthropic, Microsoft, Meta, and Apple) are the property of their respective owners. This website is an independent personal, non-commercial project and is not affiliated with or endorsed by any of those organizations.
+  </p>
+  <p class="intro" style="margin-top:8px">
+    Tools on this site are built with a mix of hand-written code and AI coding assistants. Everything runs locally in your browser with no server-side data collection and is provided <strong>as-is</strong> under the MIT License without warranty of any kind.
   </p>
 
   <p style="margin-top:24px"><a href="/" style="color:#6cb4ee">&larr; Back to Home</a></p>

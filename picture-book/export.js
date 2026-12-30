@@ -1,5 +1,5 @@
 import {PAGE_CSS, exportHtml, pageHtml} from './render.js';
-import {manifest} from './model.js';
+import {manifest, pageSize} from './model.js';
 
 export function download(blob, name) {
     const a = document.createElement('a');
@@ -29,10 +29,11 @@ export const manifestBlob = (book) => new Blob([JSON.stringify(manifest(book), n
  * system font, emoji and the Markdown formatting come out exactly as in the editor.
  */
 export async function pageToCanvas(book, page, dpi = 150) {
-    const wpx = Math.round((book.page.w / 25.4) * dpi);
-    const hpx = Math.round((book.page.h / 25.4) * dpi);
+    const ps = pageSize(book, page);
+    const wpx = Math.round((ps.w / 25.4) * dpi);
+    const hpx = Math.round((ps.h / 25.4) * dpi);
     const host = document.createElement('div');
-    host.innerHTML = pageHtml(book, page, {id: false});
+    host.innerHTML = pageHtml(book, page, {id: false, hideHotspots: true});
     const el = host.firstElementChild;
     el.style.width = `${wpx}px`;
     el.style.height = `${hpx}px`;
@@ -52,7 +53,7 @@ export async function pageToCanvas(book, page, dpi = 150) {
     return canvas;
 }
 
-/** A PDF with one page per book page, at the book's true paper size. Pages are rasters (text is not selectable). */
+/** A PDF with one page per book page, at each page's true paper size. Pages are rasters (text is not selectable). */
 export async function pdfBlob(book, {dpi = 150, onProgress = () => {}} = {}) {
     // dynamic import: written as a full path because import maps do not apply to es-module-shims-less native import()
     const {PDFDocument} = await import('/node_modules/pdf-lib/dist/pdf-lib.esm.min.js');
@@ -63,11 +64,13 @@ export async function pdfBlob(book, {dpi = 150, onProgress = () => {}} = {}) {
     const k = 72 / 25.4;
     for (let i = 0; i < book.pages.length; i++) {
         onProgress(i, book.pages.length);
-        const canvas = await pageToCanvas(book, book.pages[i], dpi);
+        const p = book.pages[i];
+        const ps = pageSize(book, p);
+        const canvas = await pageToCanvas(book, p, dpi);
         const jpg = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.92));
         const img = await doc.embedJpg(await jpg.arrayBuffer());
-        const page = doc.addPage([book.page.w * k, book.page.h * k]);
-        page.drawImage(img, {x: 0, y: 0, width: book.page.w * k, height: book.page.h * k});
+        const page = doc.addPage([ps.w * k, ps.h * k]);
+        page.drawImage(img, {x: 0, y: 0, width: ps.w * k, height: ps.h * k});
     }
     onProgress(book.pages.length, book.pages.length);
     return new Blob([await doc.save()], {type: 'application/pdf'});

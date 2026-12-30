@@ -37,6 +37,12 @@ export function newPage(bg = 'paper') {
     return {id: rid('pg'), title: '', bg, items: []};
 }
 
+/** Effective physical dimensions (mm) of a page: its own `page.page` override (e.g. imported PDF/scan) or the book default. */
+export function pageSize(book, page) {
+    if (page?.page?.w > 0 && page?.page?.h > 0) return page.page;
+    return book?.page || {w: 210, h: 297};
+}
+
 export function newBook(title = 'My picture book', sizeId = 'a5p') {
     const size = PAGE_SIZES.find((s) => s.id === sizeId) || PAGE_SIZES[0];
     const now = new Date().toISOString();
@@ -70,11 +76,11 @@ export function labelOf(it) {
  */
 export function manifest(book) {
     return {format: 'picture-book-manifest/2', bookId: book.id, title: book.title, page: book.page,
-        pages: book.pages.map((p, i) => ({id: p.id, number: i + 1, title: p.title || '', text: pageText(p),
+        pages: book.pages.map((p, i) => ({id: p.id, number: i + 1, title: p.title || '', page: pageSize(book, p), text: pageText(p),
             elements: p.items.map((it) => {
                 const n = it.narr || {};
                 const snd = n.sound ? book.sounds?.[n.sound] : null;
-                return {id: it.id, type: it.type, label: labelOf(it), x: Math.round(it.x * 10) / 10, y: Math.round(it.y * 10) / 10, w: Math.round(it.w * 10) / 10,
+                return {id: it.id, type: it.type, label: labelOf(it), x: Math.round(it.x * 10) / 10, y: Math.round(it.y * 10) / 10, w: Math.round(it.w * 10) / 10, ...(it.h ? {h: Math.round(it.h * 10) / 10} : {}), ...(Array.isArray(it.points) && it.points.length >= 3 ? {points: it.points} : {}),
                     narration: {text: n.text || '', lang: n.lang || '', audio: !!snd, seconds: snd ? Math.round(snd.secs * 10) / 10 : 0}};
             })}))};
 }

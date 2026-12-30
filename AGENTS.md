@@ -81,7 +81,7 @@ npm run test:wasm               # go test ./... for each module
 ```
 
 `lasers-and-atoms/game.wasm` is deliberately outside that table: it is built and published by a
-sibling project (see `lasers-and-atoms/CLAUDE.md`); this repo only carries the artifact.
+sibling project (see `lasers-and-atoms/AGENTS.md`); this repo only carries the artifact.
 
 ## Checks
 
@@ -107,7 +107,7 @@ Everything in `scripts/` has an `npm run` entry, and nothing in there is a build
 3. Register the element: `customElements.define('tc-tool-name', ToolName)`
 4. Add a `<tc-tool-item>` entry to the root `index.html` tools section, and a line to `sitemap.txt`
 5. Run `npm run align && npm run check`
-6. Create `tool-name/CLAUDE.md` if the tool has architecture worth explaining
+6. Create `tool-name/AGENTS.md` if the tool has architecture worth explaining
 
 ## Deliberate outliers
 
@@ -136,11 +136,13 @@ Not everything fits the shell, on purpose:
 
 ## Tool-specific docs
 
-- `doc-organizer/CLAUDE.md` — page management, PDF building, searchable text layer
-- `expiry-scanner/CLAUDE.md` — template-based document scanning, field extraction, calendar integration
-- `lasers-and-atoms/CLAUDE.md` — why that directory breaks every rule above
-- `water-blob/CLAUDE.md` — the 3D lane defender
-- `board-game/CLAUDE.md` — classic games vs. the declarative engines (`meta.engine`), how to add a game or a mechanic
+- `doc-organizer/AGENTS.md` — page management, PDF building, searchable text layer
+- `expiry-scanner/AGENTS.md` — template-based document scanning, field extraction, calendar integration
+- `lasers-and-atoms/AGENTS.md` — why that directory breaks every rule above
+- `water-blob/AGENTS.md` — the 3D lane defender
+- `board-game/AGENTS.md` — classic games vs. the declarative engines (`meta.engine`), how to add a game or a mechanic
+- `chord-viewer/AGENTS.md` — Go WASM multi-resolution CQT spectrum, chord & BPM engine
+- `picture-book/AGENTS.md` — standalone picture-book builder, PDF/scan importer, SAM2/Magic Wand zones
 
 ## Browser testing (bwb MCP)
 

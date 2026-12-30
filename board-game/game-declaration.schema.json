@@ -272,7 +272,7 @@
     },
     "play": {
       "type": "object",
-      "description": "Gameplay of an engine game (meta.engine). The shape depends on the engine; see board-game/CLAUDE.md.",
+      "description": "Gameplay of an engine game (meta.engine). The shape depends on the engine; see board-game/AGENTS.md.",
       "properties": {
         "deck": { "type": "string", "description": "push_your_luck, tile_overlay: id of the draw deck" },
         "kinds": {

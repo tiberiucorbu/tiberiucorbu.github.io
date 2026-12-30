@@ -7,7 +7,7 @@
  *  - text stays real text (Markdown mapped to bold/italic/headings/lists); emoji become pictures; narration text goes into the alt text
  * The file is OOXML written by hand and zipped with fflate. It is checked structurally in the tests, but only PowerPoint itself can say it is happy.
  */
-import {FONTS, bgCss, labelOf} from './model.js';
+import {FONTS, bgCss, labelOf, pageSize} from './model.js';
 import {esc, mdToHtml} from './markdown.js';
 import {pageHtml} from './render.js';
 import {hasNarration} from './narrate.js';
@@ -61,7 +61,8 @@ function measureText(book, page) {
     host.innerHTML = pageHtml(book, page);
     document.body.appendChild(host);
     const out = {};
-    for (const el of host.querySelectorAll('.pb-item[data-id]')) out[el.dataset.id] = (el.offsetHeight / 1000) * book.page.w;
+    const ps = pageSize(book, page);
+    for (const el of host.querySelectorAll('.pb-item[data-id]')) out[el.dataset.id] = (el.offsetHeight / 1000) * ps.w;
     host.remove();
     return out;
 }
@@ -176,6 +177,22 @@ export async function pptxBlob(book, {nav = true, contents = true, onProgress = 
             s.shapes.push(`<p:pic><p:nvPicPr><p:cNvPr id="${bid}" name="Page"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${s.rel('image', `../media/${name}`)}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm(0, 0, W, H)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`);
         }
 
+        // imported PDF / scan background image (aspect-preserving contain fit)
+        const bgAsset = page.bgAsset && book.assets?.[page.bgAsset];
+        if (bgAsset?.src) {
+            const {bytes, ext} = await imageBytes(bgAsset.src);
+            const name = addMedia(`bgas:${page.bgAsset}`, bytes, ext, 'image');
+            const k = Math.min(W / (bgAsset.w || W), H / (bgAsset.h || H));
+            const bw = (bgAsset.w || W) * k, bh = (bgAsset.h || H) * k;
+            const bgId = s.id();
+            s.shapes.push(`<p:pic><p:nvPicPr><p:cNvPr id="${bgId}" name="Scan background"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${s.rel('image', `../media/${name}`)}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm((W - bw) / 2, (H - bh) / 2, bw, bh)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`);
+        }
+
+        const ps = pageSize(book, page);
+        const fitK = Math.min(W / ps.w, H / ps.h);
+        const offX = (W - ps.w * fitK) / 2;
+        const offY = (H - ps.h * fitK) / 2;
+
         for (const it of page.items) {
             const id = s.id();
             const alt = clean(hasNarration(it) && it.narr.text ? it.narr.text : labelOf(it));
@@ -186,19 +203,27 @@ export async function pptxBlob(book, {nav = true, contents = true, onProgress = 
                 click = `<a:hlinkClick r:id="" action="ppaction://noaction"><a:snd r:embed="${s.rel('audio', `../media/${name}`)}" name="${clean(name)}"/></a:hlinkClick>`;
             }
             const cNvPr = `<p:cNvPr id="${id}" name="${clean(labelOf(it))}" descr="${alt}">${click}</p:cNvPr>`;
-            if (it.type === 'text') {
-                const h = Math.max(heights[it.id] || it.size * 0.5, 4);
-                s.shapes.push(`<p:sp><p:nvSpPr>${cNvPr}<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(it.x, it.y, it.w, h, it.rot)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0"><a:spAutoFit/></a:bodyPr><a:lstStyle/>${blocks(it.md).map((b) => paragraphXml(b, it)).join('') || '<a:p/>'}</p:txBody></p:sp>`);
+            const ix = offX + it.x * fitK, iy = offY + it.y * fitK, iw = it.w * fitK, ih = (it.h || it.w) * fitK;
+            if (it.type === 'hotspot') {
+                // Invisible clickable hit-zone for interactive PowerPoint playback
+                if (click || hasNarration(it)) {
+                    s.shapes.push(`<p:sp><p:nvSpPr>${cNvPr}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(ix, iy, iw, ih, it.rot)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="FFFFFF"><a:alpha val="0"/></a:srgbClr></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>`);
+                }
                 continue;
             }
-            let bytes, ext, x = it.x, y = it.y, w = it.w, h = it.h;
+            if (it.type === 'text') {
+                const h = Math.max((heights[it.id] || it.size * 0.5) * fitK, 4);
+                s.shapes.push(`<p:sp><p:nvSpPr>${cNvPr}<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(ix, iy, iw, h, it.rot)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0"><a:spAutoFit/></a:bodyPr><a:lstStyle/>${blocks(it.md).map((b) => paragraphXml(b, it)).join('') || '<a:p/>'}</p:txBody></p:sp>`);
+                continue;
+            }
+            let bytes, ext, x = ix, y = iy, w = iw, h = ih;
             if (it.type === 'emoji') { bytes = await emojiBytes(it.char); ext = 'png'; }
             else {
                 const a = book.assets[it.asset];
                 if (!a) continue;
                 ({bytes, ext} = await imageBytes(a.src));
-                const k = Math.min(it.w / a.w, it.h / a.h); // "contain", like the page
-                w = a.w * k; h = a.h * k; x = it.x + (it.w - w) / 2; y = it.y + (it.h - h) / 2;
+                const k = Math.min(iw / a.w, ih / a.h); // "contain", like the page
+                w = a.w * k; h = a.h * k; x = ix + (iw - w) / 2; y = iy + (ih - h) / 2;
             }
             const name = addMedia(it.type === 'emoji' ? `em:${it.char}` : `as:${it.asset}`, bytes, ext, 'image');
             s.shapes.push(`<p:pic><p:nvPicPr>${cNvPr}<p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${s.rel('image', `../media/${name}`)}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm(x, y, w, h, it.rot)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`);

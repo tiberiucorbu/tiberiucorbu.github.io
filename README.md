@@ -102,6 +102,9 @@ the site is served exactly as it sits on disk.
 | [Habit Tracker](/habit-tracker) | Track daily habits |
 | [Meal Planner](/meal-planner) | Plan meals with AI-powered semantic recipe search |
 | [PhotoDeck](/photodeck) | Local photo, video & 3D (STL / OpenSCAD) studio |
+| [Guitar Tuner](/guitar-tuner) | Real-time FFT-YIN guitar & multi-instrument tuner with live hints and plucked reference tones |
+| [Chord Viewer](/chord-viewer) | Real-time polyphonic Go WASM Constant-Q spectrum, chord, BPM & key/progression viewer with Stage HUD |
+| [Picture Book](/picture-book) | Standalone browser picture-book builder with PDF/scan import and interactive SAM 2.1 / Magic Wand zones |
 | [Road Bingo](/road-bingo) | Road sign bingo card generator |
 | [QR Sticker](/qrcode-sticker) | Create and edit QR stickers with local AI background removal |
 | [Be More Agent](/be-more-agent) | Browser-local voice agent with a pluggable brain |
@@ -117,6 +120,7 @@ the site is served exactly as it sits on disk.
 |-----------|---------|---------|
 | `components/ocr-engine/` | expiry-scanner, doc-organizer | PaddleOCR v5 via ONNX runtime — word-level text detection + recognition |
 | `components/embedding-search/` | expiry-scanner, meal-planner | Multilingual-e5-base embeddings for semantic similarity search |
+| `components/sam2/` | picture-book | SAM 2.1 Hiera-Tiny (ONNX / WebGPU + WASM) interactive image segmentation worker |
 | `components/toast/` | all tools | Toast notification system via BroadcastChannel |
 
 ## Key dependencies
@@ -132,15 +136,13 @@ the site is served exactly as it sits on disk.
 | `three` 0.158.0 | MIT | 3D rendering for STL viewer |
 | `es-module-shims` 1.8.0 | MIT | Import map polyfill |
 
-## LLM context files
+## Agent & architecture docs
 
-`CLAUDE.md` at the root describes the page shell, the import map rules and the wasm build.
-Tools with architecture worth explaining have their own:
-- `expiry-scanner/CLAUDE.md`
-- `doc-organizer/CLAUDE.md`
-- `lasers-and-atoms/CLAUDE.md`
-- `water-blob/CLAUDE.md`
+`AGENTS.md` at the root describes the page shell, import map rules, and WASM build pipeline.
+Tools with architecture worth explaining carry their own `AGENTS.md` (e.g. `expiry-scanner/AGENTS.md`, `doc-organizer/AGENTS.md`, `chord-viewer/AGENTS.md`, `picture-book/AGENTS.md`, `lasers-and-atoms/AGENTS.md`, `water-blob/AGENTS.md`).
 
-## License
+## License & Disclaimer
 
-MIT
+MIT — see [LICENSE](LICENSE) and [licenses.html](licenses.html) for third-party package, runtime, and model attributions.
+
+This is a personal, non-commercial browser-tool playground built with a mix of hand-written code and AI coding assistants. Everything runs locally in your browser and is provided **as-is** without warranty.
