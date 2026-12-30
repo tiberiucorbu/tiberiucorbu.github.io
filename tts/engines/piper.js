@@ -49,6 +49,9 @@ export const piperEngine = {
             return {ok: false, reason: 'Piper runtime files are missing under /tts/piper/.'};
         }
         await refreshCacheSet();
+        if (cachedModels.size === 0) {
+            return {ok: false, reason: 'Local Piper voice models are only available in local/private setups (no external downloads on the public site).'};
+        }
         return {ok: true};
     },
 

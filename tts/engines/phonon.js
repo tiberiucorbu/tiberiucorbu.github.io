@@ -18,12 +18,19 @@
 import {applyPitchAndSpeed} from '../dsp.js';
 
 const RUNTIME = new URL('../phonon/runtime.js', import.meta.url).href;
+const LOCAL_MANIFEST = new URL('../phonon/model/manifest.json', import.meta.url).href;
 let modPromise = null;
 let enginePromise = null;
 let engineReady = false;
 
 async function runtimeExists() {
-    try { return (await fetch(RUNTIME, {method: 'HEAD'})).ok; } catch { return false; }
+    try {
+        const [rt, man] = await Promise.all([
+            fetch(RUNTIME, {method: 'HEAD'}),
+            fetch(LOCAL_MANIFEST, {method: 'HEAD'}),
+        ]);
+        return rt.ok && man.ok;
+    } catch { return false; }
 }
 
 function loadModule() {
@@ -52,13 +59,12 @@ export const phononEngine = {
     async available() {
         return (await runtimeExists())
             ? {ok: true}
-            : {ok: false, reason: 'The Phonon runtime is not built yet. A web page cannot compile Rust, so this one step runs on your computer.',
-               hint: 'bash ~/Sync/projects/tts-wasm/deploy-web.sh phonon'};
+            : {ok: false, reason: 'Local Phonon model bundle is only available in local builds (no external downloads on the public site).'};
     },
 
-    /** "Download the model now": loads it (with progress) so the first Generate is instant. Cached in the browser afterwards. */
+    /** Preload the local model into memory so the first Generate is instant. */
     async prepare(onStatus = () => {}) {
-        await load((p) => onStatus(`Downloading the model… ${Math.round(p * 100)} %`));
+        await load((p) => onStatus(`Loading the model… ${Math.round(p * 100)} %`));
         onStatus('Model ready.');
     },
     prepared() { return engineReady; },

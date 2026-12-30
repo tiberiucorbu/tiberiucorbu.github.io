@@ -1,15 +1,17 @@
 /**
  * SAM 2.1 Hiera-Tiny (Apache-2.0, Meta AI / onnx-community/sam2.1-hiera-tiny-ONNX)
- * interactive segmentation Web Worker.
+ * self-hosted interactive segmentation Web Worker (100 % local, zero remote downloads).
  *
  * Encodes a page image ONCE into cached multi-scale embeddings, then decodes any
  * click or brush-stroke prompt in ~20–300 ms without re-running the vision encoder.
- * Automatically falls back to multi-threaded WASM (q8) if WebGPU is unavailable or
+ * Automatically falls back to multi-threaded WASM (q4) if WebGPU is unavailable or
  * loses its GPUDevice/GPUBuffer during OrtRun().
  */
 import {env, RawImage, Sam2Model, Sam2Processor} from '/node_modules/@huggingface/transformers/dist/transformers.min.js';
 
-env.allowLocalModels = false;
+env.allowLocalModels = true;
+env.allowRemoteModels = false; // Strictly self-hosted under /shared-assets/models/ (no third-party HF requests)
+env.localModelPath = '/shared-assets/models/';
 env.backends.onnx.wasm.wasmPaths = '/node_modules/onnxruntime-web/dist/';
 if (self.crossOriginIsolated) {
     env.backends.onnx.wasm.numThreads = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2));
@@ -37,14 +39,14 @@ async function detectDeviceAndDtype() {
                 const desc = `${info.vendor || ''} ${info.architecture || ''} ${info.device || ''} ${info.description || ''}`;
                 const isSoftware = /swiftshader|llvmpipe|softpipe|lavapipe|microsoft basic render|cpu/i.test(desc);
                 const hasF16 = adapter.features?.has?.('shader-f16');
-                // Only use WebGPU when a real hardware GPU supports shader-f16 (fp16); fp32 SAM2 buffers frequently hit GPU TDR/OOM.
+                // Only use WebGPU when a real hardware GPU supports shader-f16; uses self-hosted q4 weights.
                 if (!isSoftware && hasF16) {
-                    return {device: 'webgpu', dtype: 'fp16'};
+                    return {device: 'webgpu', dtype: 'q4'};
                 }
             }
         } catch { /* fall through to WASM */ }
     }
-    return {device: 'wasm', dtype: 'q8'};
+    return {device: 'wasm', dtype: 'q4'};
 }
 
 function resetModelForWasmFallback() {
@@ -58,26 +60,12 @@ function resetModelForWasmFallback() {
     backendLabel = '';
 }
 
-async function isModelCachedLocally() {
-    try {
-        if (typeof caches === 'undefined') return false;
-        const cache = await caches.open('transformers-cache');
-        const keys = await cache.keys();
-        // Check that at least one ONNX weight file for this model is already in Cache API
-        return keys.some((req) => req.url.includes(MODEL_ID) && req.url.includes('.onnx'));
-    } catch {
-        return false;
-    }
-}
-
 async function ensureLoaded(onStatus) {
     if (model && processor) return;
     if (loadPromise) return loadPromise;
 
     loadPromise = (async () => {
         const pref = await detectDeviceAndDtype();
-        const isCached = await isModelCachedLocally();
-        const verb = isCached ? 'Loading' : 'Downloading';
         const fileProgress = new Map();
         const progress_callback = (p) => {
             if (p.status === 'progress' && p.file) {
@@ -85,7 +73,7 @@ async function ensureLoaded(onStatus) {
                 let loaded = 0, total = 0;
                 for (const v of fileProgress.values()) { loaded += v.loaded; total += v.total; }
                 const pct = total > 0 ? Math.min(99, Math.round((loaded / total) * 100)) : 0;
-                onStatus(`${verb} SAM 2.1 (${pct}%)…`);
+                onStatus(`Loading SAM 2.1 (${pct}%)…`);
             } else if (p.status === 'initiate' && p.file) {
                 onStatus(`Loading SAM 2.1 (${backendLabel || pref.device})…`);
             }
@@ -109,7 +97,7 @@ async function ensureLoaded(onStatus) {
             if (pref.device !== 'wasm') {
                 webgpuFailed = true;
                 onStatus('WebGPU unavailable — switching to WASM…');
-                await tryLoad('wasm', 'q8');
+                await tryLoad('wasm', 'q4');
             } else {
                 throw err;
             }

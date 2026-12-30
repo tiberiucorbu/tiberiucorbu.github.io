@@ -119,7 +119,10 @@
             Beim normalen Besuch der Website werden <strong>keine</strong> Verbindungen zu Drittanbietern aufgebaut. Erst wenn Sie eine der folgenden optionalen Funktionen aktiv auslösen (Einwilligung / auf Ihren Wunsch, Art. 6 Abs. 1 lit. a bzw. lit. b DSGVO), baut Ihr Browser direkt eine Verbindung zum jeweiligen Anbieter auf (dabei wird technisch bedingt mindestens Ihre IP-Adresse übermittelt):
         </p>
 
-        <h3>5.1 Optionale Modell- und Stimmen-Downloads (Offline-TTS &amp; lokale KI)</h3>
+        <h3>5.1 Lokale KI-Modelle &amp; Chrome Built-in AI</h3>
+        <p>
+            Alle auf dieser öffentlichen Website eingesetzten KI- und OCR-Modelle (PaddleOCR v5, U²-Net, multilingual-e5, SAM 2.1 Hiera-Tiny) sind <strong>vollständig lokal auf dieser Domain selbst gehostet</strong> — es erfolgen <strong>keine</strong> Downloads von Hugging Face, jsDelivr oder anderen externen Modell-CDNs.
+        </p>
         <table>
             <thead>
                 <tr>
@@ -129,26 +132,6 @@
                 </tr>
             </thead>
             <tbody>
-                <tr>
-                    <td>Piper Offline-Stimmen herunterladen (TTS, Kinderspiele)</td>
-                    <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA) &amp; <strong>jsDelivr / ProspectOne</strong> (<code>cdn.jsdelivr.net</code>, EU/Global)</td>
-                    <td>Lädt gewählte <code>rhasspy/piper-voices</code> ONNX-Stimmen (von Hugging Face) sowie beim ersten Einsatz das eSpeak-ng-Phonemizer-Wörterbuch (von jsDelivr) einmalig in den lokalen OPFS-Speicher. Danach 100 % offline.</td>
-                </tr>
-                <tr>
-                    <td>Phonon 31M Modell herunterladen (Englisch TTS)</td>
-                    <td><strong>Fusor / Phonon CDN</strong> (<code>phonon-wasm.fusor.build</code>, USA/Global)</td>
-                    <td>Lädt die Phonon-Modellgewichte (~46 MB) beim ersten Download in den lokalen OPFS-Speicher. Danach 100 % offline.</td>
-                </tr>
-                <tr>
-                    <td>Lokale LLM-Modelle herunterladen (Brain Selector → „Download to Disk“)</td>
-                    <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA)</td>
-                    <td>Lädt das von Ihnen gewählte Open-Weights-Modell in den lokalen Speicher/Ordner. Danach erfolgt die Inferenz 100 % lokal.</td>
-                </tr>
-                <tr>
-                    <td>Smart Marker KI-Segmentierung aktivieren (Picture Book → „✨ Smart AI (SAM 2.1)“)</td>
-                    <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA)</td>
-                    <td>Erst nach Ihrer ausdrücklichen Bestätigung im Hinweisdialog lädt Ihr Browser das Modell <code>onnx-community/sam2.1-hiera-tiny-ONNX</code> (Apache-2.0, Meta AI, ~45–100 MB) einmalig in die lokale <code>Cache API</code>. Danach läuft die Segmentierung 100 % lokal; Ihre Bilder/PDFs verlassen Ihr Gerät nicht.</td>
-                </tr>
                 <tr>
                     <td>Chrome Built-in AI (Brain Selector → „Chrome Built-in AI / Gemini Nano“)</td>
                     <td><strong>Google LLC</strong> (Chrome-Browser-Infrastruktur, USA)</td>
@@ -304,7 +287,10 @@
             No third-party servers are contacted automatically on page load. Only when you explicitly click one of the optional actions below (Art. 6(1)(a) / (b) GDPR) does your browser connect directly to the respective third party:
         </p>
 
-        <h3>5.1 Optional Model &amp; Voice Downloads</h3>
+        <h3>5.1 Local AI Models &amp; Chrome Built-in AI</h3>
+        <p>
+            All AI and OCR models used on this public site (PaddleOCR v5, U²-Net, multilingual-e5, SAM 2.1 Hiera-Tiny) are <strong>100 % self-hosted on this same origin</strong> — no model weights are downloaded from Hugging Face, jsDelivr, or other external CDNs.
+        </p>
         <table>
             <thead>
                 <tr>
@@ -314,26 +300,6 @@
                 </tr>
             </thead>
             <tbody>
-                <tr>
-                    <td>Download Piper offline voices (TTS, Kid Games)</td>
-                    <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA) &amp; <strong>jsDelivr / ProspectOne</strong> (<code>cdn.jsdelivr.net</code>, EU/Global)</td>
-                    <td>Downloads selected <code>rhasspy/piper-voices</code> ONNX weights (from Hugging Face) and eSpeak-ng phonemizer data (from jsDelivr) once into browser OPFS. 100 % offline afterwards.</td>
-                </tr>
-                <tr>
-                    <td>Download Phonon 31M English model</td>
-                    <td><strong>Fusor / Phonon CDN</strong> (<code>phonon-wasm.fusor.build</code>, USA/Global)</td>
-                    <td>Downloads the Phonon model weights (~46 MB) into browser OPFS on first use. 100 % offline afterwards.</td>
-                </tr>
-                <tr>
-                    <td>Download local LLM models (Brain Selector → “Download to Disk”)</td>
-                    <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA)</td>
-                    <td>Downloads user-selected open-weight model files into local storage. Inference runs 100 % locally afterwards.</td>
-                </tr>
-                <tr>
-                    <td>Enable Smart Marker AI segmentation (Picture Book → “✨ Smart AI (SAM 2.1)”)</td>
-                    <td><strong>Hugging Face Inc.</strong> (<code>huggingface.co</code>, USA)</td>
-                    <td>Only after you explicitly confirm the consent prompt, your browser downloads <code>onnx-community/sam2.1-hiera-tiny-ONNX</code> (Apache-2.0, Meta AI, ~45–100 MB) once into the local <code>Cache API</code>. Segmentation runs 100 % locally afterwards; your images and PDFs never leave your device.</td>
-                </tr>
                 <tr>
                     <td>Chrome Built-in AI (Brain Selector → “Chrome Built-in AI / Gemini Nano”)</td>
                     <td><strong>Google LLC</strong> (Chrome browser infrastructure, USA)</td>

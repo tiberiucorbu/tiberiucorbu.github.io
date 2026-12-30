@@ -21,21 +21,14 @@ export const VOICES = [
   { id: 'edwin', label: 'Edwin — British English, male' },
 ];
 
-// Fallback remote bundle if no local /tts/phonon/model/ directory is served next to runtime.js.
-// Upstream's Vercel CDN serves manifest.json + parts/ with CORS + COEP headers; BLAKE3-verified
-// by the WASM runtime and cached in OPFS on first load.
-const DEFAULT_REMOTE_MODEL = 'https://phonon-wasm.fusor.build/model/';
-
+// Strictly local same-origin model directory (/tts/phonon/model/manifest.json).
+// Never fetches from third-party remote CDNs on the public site.
 async function resolveModelUrl(explicit) {
   if (explicit) return new URL(explicit, import.meta.url).href;
   const localDir = new URL('./model/', import.meta.url);
-  try {
-    const res = await fetch(new URL('manifest.json', localDir), { method: 'HEAD' });
-    if (res.ok) return localDir.href;
-  } catch {
-    // No local model directory; fall back to pinned remote bundle.
-  }
-  return DEFAULT_REMOTE_MODEL;
+  const res = await fetch(new URL('manifest.json', localDir), { method: 'HEAD' });
+  if (res.ok) return localDir.href;
+  throw new Error('Local Phonon model bundle not found under /tts/phonon/model/ (remote downloads disabled).');
 }
 
 function abortError() {

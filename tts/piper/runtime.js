@@ -1,17 +1,13 @@
 /**
- * Offline multilingual Piper ONNX TTS runtime.
+ * Offline multilingual Piper ONNX TTS runtime (strictly local / same-origin — zero remote downloads).
  *
- * Uses local /tts/piper/piper_phonemize.{js,wasm,data} (falling back to jsDelivr CDN for the
- * 18 MB eSpeak-ng dictionary if not hosted locally) + /node_modules/onnxruntime-web/, and downloads
- * per-language/per-voice ONNX models on demand from Hugging Face (rhasspy/piper-voices), caching
- * them permanently in browser OPFS. Supports both single-speaker and multi-speaker models
- * (`modelId#speakerName`).
+ * Uses local /tts/piper/piper_phonemize.{js,wasm,data} + /node_modules/onnxruntime-web/, and reads
+ * per-language ONNX models strictly from browser OPFS or same-origin /tts/piper/models/.
  */
 
 import {resampleCubic, semitonesToRatio} from '../dsp.js';
 
-const HF_VOICES_BASE = 'https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0';
-const CDN_PHONEMIZE_DATA = 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.data';
+const LOCAL_MODELS_BASE = new URL('./models/', import.meta.url).href;
 const OPFS_DIR = 'piper-voices';
 const MAX_CHUNK_CHARS = 380;
 
@@ -238,14 +234,22 @@ async function getModelFiles(modelId, {onProgress, signal} = {}) {
 
     let cfgBytes = await readCached(cfgName);
     if (!cfgBytes) {
-        cfgBytes = await fetchWithProgress(`${HF_VOICES_BASE}/${meta.path}.json`, {signal});
-        await writeCached(cfgName, cfgBytes);
+        try {
+            cfgBytes = await fetchWithProgress(`${LOCAL_MODELS_BASE}${cfgName}`, {signal});
+            await writeCached(cfgName, cfgBytes);
+        } catch {
+            throw new Error(`Local Piper voice "${modelId}" is not installed (remote third-party downloads are disabled on this public site).`);
+        }
     }
 
     let onnxBytes = await readCached(onnxName);
     if (!onnxBytes) {
-        onnxBytes = await fetchWithProgress(`${HF_VOICES_BASE}/${meta.path}`, {onProgress, signal});
-        await writeCached(onnxName, onnxBytes);
+        try {
+            onnxBytes = await fetchWithProgress(`${LOCAL_MODELS_BASE}${onnxName}`, {onProgress, signal});
+            await writeCached(onnxName, onnxBytes);
+        } catch {
+            throw new Error(`Local Piper voice "${modelId}" is not installed (remote third-party downloads are disabled on this public site).`);
+        }
     } else {
         onProgress?.(1);
     }
@@ -269,11 +273,9 @@ async function loadOrt() {
 async function resolvePhonemizeDataUrl() {
     dataUrlPromise ||= (async () => {
         const local = new URL('./piper_phonemize.data', import.meta.url).href;
-        try {
-            const r = await fetch(local, {method: 'HEAD'});
-            if (r.ok) return local;
-        } catch { /* fall back to CDN */ }
-        return CDN_PHONEMIZE_DATA;
+        const r = await fetch(local, {method: 'HEAD'});
+        if (r.ok) return local;
+        throw new Error('Local piper_phonemize.data is missing under /tts/piper/ (external CDN fallback disabled).');
     })();
     return dataUrlPromise;
 }

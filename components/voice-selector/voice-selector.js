@@ -1222,11 +1222,11 @@ export class VoiceSelector extends LitElement {
           </div>
           <div class="hint-box">
             ${isDe
-              ? 'Hinweis (Drittanbieter): Beim Laden einer Stimme verbindet sich dein Browser direkt mit huggingface.co (und ggf. cdn.jsdelivr.net). Danach läuft alles 100 % offline im Browser-Speicher.'
-              : 'Third-party notice: downloading a voice connects your browser directly to huggingface.co (and cdn.jsdelivr.net if needed). Once cached, synthesis runs 100 % offline.'}
+              ? '100 % lokal / same-origin: Auf dieser öffentlichen Website werden keine externen Modelle von Drittanbietern heruntergeladen.'
+              : '100 % local / same-origin: this public site never downloads models from third-party hosts.'}
             ${!cachedCount ? html` ${isDe
-              ? 'Solange keine Stimme geladen ist, springt im Spiel automatisch die Browser-Stimme ein.'
-              : 'Until a voice is downloaded, games automatically fall back to the browser voice.'}` : nothing}
+              ? 'Solange keine lokale Stimme installiert ist, springt im Spiel automatisch die Browser-Stimme ein.'
+              : 'When no local offline voice is installed, games automatically use the local browser voice.'}` : nothing}
           </div>
         </div>
       `}

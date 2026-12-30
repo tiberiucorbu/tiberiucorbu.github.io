@@ -13,14 +13,11 @@ This is a non-commercial personal hobby site meant to share useful browser tools
 introduce legal, copyright, privacy, or liability exposure for the owner. Every new feature and
 code review MUST enforce these rules strictly:
 
-- **Zero silent third-party requests (DSGVO / TDDDG)**:
-  - Never load external CDNs, webfonts, analytics, tracking, or remote AI models automatically on
-    page load or without an explicit user confirmation dialog.
-  - Any optional third-party download or connection (e.g., Hugging Face models, external CDNs, BYOK
-    APIs) MUST default to offline/off, show a clear pre-download confirmation naming the remote
-    host, size, and IP-address transmission with a link to `/privacy.html`, and be documented in
-    both the German and English sections of `privacy.html`.
-  - Keep `env.allowRemoteModels = false` wherever a local self-hosted model is used.
+- **Zero external third-party sources on the public site (zero DSGVO exposure)**:
+  - **Every asset, library, font, WASM binary, and AI model used on the public site MUST be 100 % self-hosted on the same origin.**
+  - Never load external CDNs, webfonts, analytics, tracking, or remote AI models (`huggingface.co`, `jsdelivr`, external model CDNs, etc.) from `tibi.github.io`.
+  - **If a feature requires downloading from an external third-party host, it does NOT belong on the public site — keep it private / local-only.**
+  - Always enforce `env.allowRemoteModels = false` on every ONNX / Transformers.js model used in this repo.
 - **No copyright infringement, corporate IP theft, or trademark misuse**:
   - Never copy proprietary code, decompiled/reverse-engineered proprietary binaries, proprietary
     assets, or corporate brand names/trademarks into this repo. Build clean-room original

@@ -491,20 +491,6 @@ export class TcTts extends LitElement {
 
         const e = engineById(this.engine);
         if (!e) { this._busy = false; return; }
-        if (e.prepare && !e.prepared?.({lang: this.lang, voice: this._voice})) {
-            const host = e.id === 'phonon'
-                ? 'phonon-wasm.fusor.build (~46 MB)'
-                : 'huggingface.co & cdn.jsdelivr.net (~35–65 MB)';
-            const ok = window.confirm(
-                `Download offline voice model for "${e.label}"?\n\n`
-                + `Your browser will connect once to ${host} (transmitting your IP address) and cache the model locally. Afterwards synthesis runs 100 % offline.`
-            );
-            if (!ok) {
-                this._busy = false;
-                this._status = 'Download cancelled — switch to Browser TTS or download a voice below.';
-                return;
-            }
-        }
         try {
             const out = await e.speak(this.text.trim(), {
                 lang: this.lang,
@@ -920,7 +906,7 @@ export class TcTts extends LitElement {
                                   ${i.hint ? html`<code>${i.hint}</code><button class="small" @click=${() => navigator.clipboard?.writeText(i.hint)}>Copy command</button>` : nothing}`}
                     <button class="small" ?disabled=${this._busy} @click=${this._recheck}>Check again</button></div>`;
             })}
-            <p class="note">External download notice: downloading a voice connects your browser directly to third-party model hosts (<code>huggingface.co</code> &amp; <code>cdn.jsdelivr.net</code> for Piper; <code>phonon-wasm.fusor.build</code> for Phonon if not self-hosted). Once cached in browser storage, synthesis runs 100 % offline. See <a style="color:var(--accent)" href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+            <p class="note">100 % local / same-origin: no third-party model downloads occur on this public site. Offline neural engines activate automatically when local model files are present.</p>
             ${this._setup ? html`<div class="status">${this._setup}</div>` : nothing}
         </details>`;
     }

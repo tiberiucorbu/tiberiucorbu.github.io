@@ -56,7 +56,6 @@ export class TcPictureBook extends LitElement {
         markerGranularity: {state: true}, // 'whole' | 'detail'
         markerOp: {state: true},        // 'new' | 'add' | 'sub' (Ctrl = add, Alt = subtract)
         markerMod: {state: true},       // live visual modifier ('new' | 'add' | 'sub') from Ctrl/Alt keys
-        sam2Cached: {state: true},      // true once SAM 2.1 ONNX weights are cached in browser Cache API
         markerPts: {state: true},
         markerCursor: {state: true},
         draftRect: {state: true},
@@ -205,10 +204,8 @@ export class TcPictureBook extends LitElement {
         this.pageSize = null; this.source = null; this.badges = null; this.defaultTab = '';
         this.book = null; this.cur = 0; this.sel = null; this.tab = 'emoji'; this.books = []; this.dlg = '';
         this.tool = 'select'; this.wandKind = 'color'; this.wandTol = 32; this.wandGap = 'normal';
-        this.markerRadius = 12; this.markerSmart = localStorage.getItem('picture-book:sam2-consent') === '1'; this.markerGranularity = 'whole';
+        this.markerRadius = 12; this.markerSmart = true; this.markerGranularity = 'whole';
         this.markerOp = 'new'; this.markerMod = ''; this.markerPts = []; this.markerCursor = null;
-        this.sam2Cached = false;
-        this._pendingMarkerAction = null;
         this.draftRect = null; this.polyPts = []; this.polyCursor = null; this.showZones = false; this.zoom = 1;
         this.emojiQ = ''; this.emojiGroup = ''; this.emojis = []; this.libSticker = null;
         this.busy = ''; this.note = ''; this.error = ''; this.canUndo = false; this.canRedo = false; this.saved = true;
@@ -238,7 +235,6 @@ export class TcPictureBook extends LitElement {
         window.addEventListener('beforeunload', this._flush);
         document.addEventListener('visibilitychange', this._hide);
         loadEmojis().then((list) => { this.emojis = list; });
-        this._refreshSam2CacheFlag();
 
         if (this.hosted) {
             if (this.source?.pages?.length) {
@@ -458,44 +454,6 @@ export class TcPictureBook extends LitElement {
         return this.markerOp || 'new';
     }
 
-    async _refreshSam2CacheFlag() {
-        try {
-            if (typeof caches === 'undefined') return;
-            const cache = await caches.open('transformers-cache');
-            const keys = await cache.keys();
-            this.sam2Cached = keys.some((req) => req.url.includes('sam2.1-hiera-tiny-ONNX') && req.url.includes('.onnx'));
-        } catch { /* ignore */ }
-    }
-
-    _hasSam2Consent() {
-        try { return localStorage.getItem('picture-book:sam2-consent') === '1'; } catch { return false; }
-    }
-
-    _requestSam2Consent(pendingAction = null) {
-        if (this._hasSam2Consent()) {
-            this.markerSmart = true;
-            if (pendingAction) pendingAction();
-            return;
-        }
-        this._pendingMarkerAction = pendingAction;
-        this.dlg = 'sam2-consent';
-    }
-
-    _acceptSam2Consent() {
-        try { localStorage.setItem('picture-book:sam2-consent', '1'); } catch { /* ignore */ }
-        this.markerSmart = true;
-        const next = this._pendingMarkerAction;
-        this._pendingMarkerAction = null;
-        this.dlg = '';
-        if (typeof next === 'function') next();
-    }
-
-    _declineSam2Consent() {
-        this.markerSmart = false;
-        this._pendingMarkerAction = null;
-        this.dlg = '';
-    }
-
     _isTextInput(el) {
         if (!el) return false;
         if (el.isContentEditable) return true;
@@ -512,8 +470,7 @@ export class TcPictureBook extends LitElement {
         this._syncMarkerMod(e);
         if (e.key === 'Escape' && this.dlg) {
             e.preventDefault();
-            if (this.dlg === 'sam2-consent') this._declineSam2Consent();
-            else this.dlg = '';
+            this.dlg = '';
             return;
         }
         const target = e.composedPath()[0];
@@ -1001,10 +958,6 @@ export class TcPictureBook extends LitElement {
     async _finishMarker(pts, op = 'new') {
         if (!this.book || !this.page || !pts?.length) return;
         this.error = '';
-        if (this.markerSmart && !this._hasSam2Consent()) {
-            this._requestSam2Consent(() => this._finishMarker(pts, op));
-            return;
-        }
         const target = (op === 'add' || op === 'sub') ? this._findMarkerTargetZone(pts) : null;
         if (op === 'sub' && !target) {
             this.note = 'Hold Alt over an existing zone (or select one first) to subtract from it.';
@@ -1025,7 +978,6 @@ export class TcPictureBook extends LitElement {
                 setTimeout(() => { this.note = ''; }, 3500);
                 return;
             }
-            if (res.usedAi && !this.sam2Cached) this.sam2Cached = true;
             const verb = effectiveOp === 'add' ? 'Added to' : effectiveOp === 'sub' ? 'Subtracted from' : 'Traced';
             const tag = this.markerSmart
                 ? (res.usedAi ? `✨ SAM 2.1 (${res.backend || 'AI'})` : '🖍 Marker')
@@ -1596,18 +1548,9 @@ export class TcPictureBook extends LitElement {
             return html`<div class="subbar">
                 <b>🖍 Marker</b>
                 <select style="font-size:12px;padding:3px 6px" .value=${this.markerSmart ? 'ai' : 'free'}
-                        @change=${(e) => {
-                            const wantAi = e.target.value === 'ai';
-                            if (wantAi && !this._hasSam2Consent()) {
-                                e.target.value = 'free';
-                                this._requestSam2Consent();
-                            } else {
-                                this.markerSmart = wantAi;
-                            }
-                            e.target.blur();
-                        }}>
-                    <option value="free" ?selected=${!this.markerSmart}>🖍 Freehand paint (offline)</option>
-                    <option value="ai" ?selected=${this.markerSmart}>${this.sam2Cached ? '✨ Smart AI (SAM 2.1 · cached offline)' : '✨ Smart AI (SAM 2.1 · HF download)'}</option>
+                        @change=${(e) => { this.markerSmart = e.target.value === 'ai'; e.target.blur(); }}>
+                    <option value="ai" ?selected=${this.markerSmart}>✨ Smart AI (SAM 2.1 · local)</option>
+                    <option value="free" ?selected=${!this.markerSmart}>🖍 Freehand paint (exact stroke)</option>
                 </select>
                 ${this.markerSmart ? html`
                     <select style="font-size:12px;padding:3px 6px" title="Choose whether SAM 2.1 snaps to whole figures or small sub-parts" .value=${this.markerGranularity}
@@ -1834,27 +1777,6 @@ export class TcPictureBook extends LitElement {
     }
 
     _dialog() {
-        if (this.dlg === 'sam2-consent') {
-            return html`<div class="dlg" @click=${(e) => { if (e.target === e.currentTarget) this._declineSam2Consent(); }}><div>
-                <div class="row" style="margin-bottom:8px">
-                    <b style="flex:1;font-size:15px">✨ Download SAM 2.1 AI Model? (Privacy / DSGVO)</b>
-                    <button class="sm ghost" @click=${() => this._declineSam2Consent()}>✕</button>
-                </div>
-                <p style="margin:0 0 8px;line-height:1.5">
-                    <b>Smart Marker</b> uses <b>SAM 2.1 Hiera-Tiny</b> (Apache-2.0, Meta AI, ~45–100 MB), downloaded once directly from
-                    <b>Hugging Face</b> (<code>huggingface.co</code>, USA) and cached locally in your browser (<code>Cache API</code>).
-                </p>
-                <p class="muted" style="margin:0 0 12px;line-height:1.5">
-                    During download, your browser connects directly to Hugging Face and transmits your IP address
-                    (see <a href="/privacy.html" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">Privacy Policy / DSGVO</a>).
-                    Afterwards segmentation runs <b>100 % locally</b> — your pages and images never leave your device.
-                </p>
-                <div class="row" style="justify-content:flex-end">
-                    <button class="ghost" @click=${() => this._declineSam2Consent()}>🖍 Stay Offline (Freehand)</button>
-                    <button class="primary" @click=${() => this._acceptSam2Consent()}>✓ Download &amp; Enable Smart AI</button>
-                </div>
-            </div></div>`;
-        }
         if (this.dlg !== 'books') return nothing;
         return html`<div class="dlg" @click=${(e) => { if (e.target === e.currentTarget) this.dlg = ''; }}><div>
             <div class="row"><b style="flex:1">My books</b><button class="primary" @click=${this.newBookNow}>＋ New book</button>

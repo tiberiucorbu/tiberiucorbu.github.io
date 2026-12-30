@@ -446,13 +446,13 @@ def read_vendored_components():
             "license_text": apache2_with_holder("2020 Xuebin Qin"),
         },
         {
-            "name": "SAM 2.1 Hiera-Tiny Interactive Segmentation Model (ONNX)",
-            "version": "sam2.1-hiera-tiny",
+            "name": "SAM 2.1 Hiera-Tiny Interactive Segmentation Model (ONNX q4)",
+            "version": "sam2.1-hiera-tiny (q4)",
             "license": "Apache-2.0",
             "author": "Meta AI / onnx-community",
             "homepage": "https://huggingface.co/onnx-community/sam2.1-hiera-tiny-ONNX",
             "license_text": apache2_with_holder("Meta Platforms, Inc. and affiliates")
-            + "\n\nDownloaded on demand in the browser by /components/sam2/ for interactive region selection; weights are not committed to this repository.",
+            + "\n\nSelf-hosted locally under /shared-assets/models/onnx-community/sam2.1-hiera-tiny-ONNX/ (no external model downloads).",
         },
         {
             "name": "multilingual-e5-small & multilingual-e5-base (Xenova ONNX)",
