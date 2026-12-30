@@ -491,6 +491,20 @@ export class TcTts extends LitElement {
 
         const e = engineById(this.engine);
         if (!e) { this._busy = false; return; }
+        if (e.prepare && !e.prepared?.({lang: this.lang, voice: this._voice})) {
+            const host = e.id === 'phonon'
+                ? 'phonon-wasm.fusor.build (~46 MB)'
+                : 'huggingface.co & cdn.jsdelivr.net (~35–65 MB)';
+            const ok = window.confirm(
+                `Download offline voice model for "${e.label}"?\n\n`
+                + `Your browser will connect once to ${host} (transmitting your IP address) and cache the model locally. Afterwards synthesis runs 100 % offline.`
+            );
+            if (!ok) {
+                this._busy = false;
+                this._status = 'Download cancelled — switch to Browser TTS or download a voice below.';
+                return;
+            }
+        }
         try {
             const out = await e.speak(this.text.trim(), {
                 lang: this.lang,

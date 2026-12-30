@@ -409,54 +409,71 @@ export async function runMarkerSelect(
         y: Math.max(0, Math.min(1, p.y / H)),
     }));
 
-    // ---- Subtract mode (Alt): pass positive anchors inside existing zone + negative points along Alt-stroke
+    // ---- Subtract mode (Alt): ask SAM 2.1 ('detail') for the specific sub-part under the Alt-click/stroke.
+    // If SAM identifies a distinct sub-part (<60% of the existing zone), remove that sub-part + brush stroke.
+    // If SAM matches the whole object (>=60%), NEVER nuke the whole selection — carve only the exact Alt-brush stroke!
     if (effectiveOp === 'sub' && baseZone) {
-        const grid = 256;
-        const baseMask = rasterizeZoneMask(baseZone, 0, 0, W, H, grid, grid);
+        const prompts = sampledStroke.map((p) => ({x: p.x, y: p.y, label: 1}));
+        const res = await decodeSam2Prompt(key, prompts, {granularity: 'detail', onStatus});
+        const mw = res.width, mh = res.height;
+        const baseAtM = rasterizeZoneMask(baseZone, 0, 0, W, H, mw, mh);
         const strokeNorm = strokeMm.map((p) => ({x: p.x / W, y: p.y / H}));
-        const strokeMask = rasterizeStrokeMask(strokeNorm, (r / W) * (grid - 1), (r / H) * (grid - 1), grid, grid);
-        const posAnchors = sampleMaskInteriorPoints(baseMask, strokeMask, grid, grid, 4, 6);
+        const strokeAtM = rasterizeStrokeMask(strokeNorm, (r / W) * (mw - 1), (r / H) * (mh - 1), mw, mh);
 
         let baseCount = 0;
-        for (let i = 0; i < baseMask.length; i++) if (baseMask[i]) baseCount++;
+        for (let i = 0; i < baseAtM.length; i++) if (baseAtM[i]) baseCount++;
 
-        if (posAnchors.length) {
-            const prompts = [
-                ...posAnchors.map((p) => ({x: p.x, y: p.y, label: 1})),
-                ...sampledStroke.map((p) => ({x: p.x, y: p.y, label: 0})),
-            ];
-            const res = await decodeSam2Prompt(key, prompts, {granularity, onStatus});
-            const mw = res.width, mh = res.height;
-            const baseAtM = (mw === grid && mh === grid) ? baseMask : rasterizeZoneMask(baseZone, 0, 0, W, H, mw, mh);
-            const strokeAtM = (mw === grid && mh === grid) ? strokeMask : rasterizeStrokeMask(strokeNorm, (r / W) * (mw - 1), (r / H) * (mh - 1), mw, mh);
-
-            // Refined mask stays within previous zone, drops SAM-excluded neighbor parts, and always carves the Alt-brushed pixels
-            const refined = new Uint8Array(mw * mh);
-            let refCount = 0;
-            for (let i = 0; i < refined.length; i++) {
-                if (baseAtM[i] && res.mask[i] && !strokeAtM[i]) {
-                    refined[i] = 1;
-                    refCount++;
-                }
+        // Extract only the SAM detail component(s) touched by the Alt-click/stroke
+        let subMask = null;
+        let usedAiSub = false;
+        const subPoly = extractMaskAtPoints(res.mask, mw, mh, prompts, {maxVerts: 36});
+        if (subPoly && baseCount > 0) {
+            const subZone = {
+                x: subPoly.rx * W,
+                y: subPoly.ry * H,
+                w: subPoly.rw * W,
+                h: subPoly.rh * H,
+                points: subPoly.points,
+            };
+            const candMask = rasterizeZoneMask(subZone, 0, 0, W, H, mw, mh);
+            let overlapCount = 0;
+            for (let i = 0; i < candMask.length; i++) {
+                if (baseAtM[i] && candMask[i]) overlapCount++;
             }
-            if (refCount >= Math.max(8, baseCount * 0.04)) {
-                const poly = maskToPolygon(refined, mw, mh, {maxVerts: 36});
-                if (poly) {
-                    return {
-                        x: poly.rx * W,
-                        y: poly.ry * H,
-                        w: Math.max(6, poly.rw * W),
-                        h: Math.max(6, poly.rh * H),
-                        points: poly.points,
-                        usedAi: true,
-                        op: 'sub',
-                        score: res.score,
-                        backend: res.backend,
-                    };
-                }
+            // Only subtract the SAM sub-part if it is genuinely a sub-part (<60% of the zone), never the whole object!
+            if (overlapCount > 0 && overlapCount < baseCount * 0.60) {
+                subMask = candMask;
+                usedAiSub = true;
             }
         }
-        return buildFreehand();
+
+        const refined = new Uint8Array(mw * mh);
+        let refCount = 0;
+        for (let i = 0; i < refined.length; i++) {
+            const erase = strokeAtM[i] || (subMask && subMask[i]);
+            if (baseAtM[i] && !erase) {
+                refined[i] = 1;
+                refCount++;
+            }
+        }
+
+        if (refCount >= 8) {
+            const poly = maskToPolygon(refined, mw, mh, {maxVerts: 36});
+            if (poly) {
+                return {
+                    x: poly.rx * W,
+                    y: poly.ry * H,
+                    w: Math.max(4, poly.rw * W),
+                    h: Math.max(4, poly.rh * H),
+                    points: poly.points,
+                    usedAi: usedAiSub,
+                    op: 'sub',
+                    score: res.score,
+                    backend: res.backend,
+                };
+            }
+        }
+        return {error: 'Brush covers the whole zone — use a smaller brush to trim, or press Delete to remove the zone.'};
     }
 
     // ---- New or Add mode (Ctrl): decode foreground points along stroke with SAM 2.1

@@ -204,8 +204,9 @@ export class TcPictureBook extends LitElement {
         this.pageSize = null; this.source = null; this.badges = null; this.defaultTab = '';
         this.book = null; this.cur = 0; this.sel = null; this.tab = 'emoji'; this.books = []; this.dlg = '';
         this.tool = 'select'; this.wandKind = 'color'; this.wandTol = 32; this.wandGap = 'normal';
-        this.markerRadius = 12; this.markerSmart = true; this.markerGranularity = 'whole';
+        this.markerRadius = 12; this.markerSmart = localStorage.getItem('picture-book:sam2-consent') === '1'; this.markerGranularity = 'whole';
         this.markerOp = 'new'; this.markerMod = ''; this.markerPts = []; this.markerCursor = null;
+        this._pendingMarkerAction = null;
         this.draftRect = null; this.polyPts = []; this.polyCursor = null; this.showZones = false; this.zoom = 1;
         this.emojiQ = ''; this.emojiGroup = ''; this.emojis = []; this.libSticker = null;
         this.busy = ''; this.note = ''; this.error = ''; this.canUndo = false; this.canRedo = false; this.saved = true;
@@ -454,16 +455,72 @@ export class TcPictureBook extends LitElement {
         return this.markerOp || 'new';
     }
 
+    _hasSam2Consent() {
+        try { return localStorage.getItem('picture-book:sam2-consent') === '1'; } catch { return false; }
+    }
+
+    _requestSam2Consent(pendingAction = null) {
+        if (this._hasSam2Consent()) {
+            this.markerSmart = true;
+            if (pendingAction) pendingAction();
+            return;
+        }
+        this._pendingMarkerAction = pendingAction;
+        this.dlg = 'sam2-consent';
+    }
+
+    _acceptSam2Consent() {
+        try { localStorage.setItem('picture-book:sam2-consent', '1'); } catch { /* ignore */ }
+        this.markerSmart = true;
+        const next = this._pendingMarkerAction;
+        this._pendingMarkerAction = null;
+        this.dlg = '';
+        if (typeof next === 'function') next();
+    }
+
+    _declineSam2Consent() {
+        this.markerSmart = false;
+        this._pendingMarkerAction = null;
+        this.dlg = '';
+    }
+
+    _isTextInput(el) {
+        if (!el) return false;
+        if (el.isContentEditable) return true;
+        const tag = el.tagName;
+        if (tag === 'TEXTAREA') return true;
+        if (tag === 'INPUT') {
+            const t = (el.type || 'text').toLowerCase();
+            return !['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file'].includes(t);
+        }
+        return false;
+    }
+
     _onKey(e) {
         this._syncMarkerMod(e);
-        if (!this.book || /INPUT|TEXTAREA|SELECT/.test(e.composedPath()[0]?.tagName || '') || this.dlg) return;
+        if (e.key === 'Escape' && this.dlg) {
+            e.preventDefault();
+            if (this.dlg === 'sam2-consent') this._declineSam2Consent();
+            else this.dlg = '';
+            return;
+        }
+        const target = e.composedPath()[0];
+        if (!this.book || this._isTextInput(target) || this.dlg) return;
         if (this.tool === 'poly' && this.polyPts.length) {
             if (e.key === 'Enter' && this.polyPts.length >= 3) { e.preventDefault(); this._finishPolygon(); return; }
             if (e.key === 'Escape') { e.preventDefault(); this._clearDrawing(); return; }
             if (e.key === 'Backspace') { e.preventDefault(); this.polyPts = this.polyPts.slice(0, -1); return; }
         }
         const mod = e.ctrlKey || e.metaKey;
-        if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? this.redo() : this.undo(); }
+        if (mod && e.key.toLowerCase() === 'z') {
+            e.preventDefault();
+            if (this._drag?.mode === 'marker' || this.markerPts.length) {
+                this._drag = null;
+                this.markerPts = [];
+                return;
+            }
+            e.shiftKey ? this.redo() : this.undo();
+        }
         else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); this.redo(); }
         else if (mod && e.key.toLowerCase() === 'd' && this.item) { e.preventDefault(); this.duplicate(); }
         else if ((e.key === 'Delete' || e.key === 'Backspace') && this.item) { e.preventDefault(); this.remove(); }
@@ -799,6 +856,9 @@ export class TcPictureBook extends LitElement {
         const pt = this._pointerToMm(e);
         if (!pt) return;
         e.preventDefault();
+        // Release focus from toolbar selects / brush slider so Ctrl+Z / Delete / Esc always work
+        const focused = this.renderRoot?.activeElement;
+        if (focused && !this._isTextInput(focused)) focused.blur?.();
 
         if (this.tool === 'wand') {
             if (pt.rx < 0 || pt.rx > 1 || pt.ry < 0 || pt.ry > 1) return;
@@ -929,6 +989,10 @@ export class TcPictureBook extends LitElement {
     async _finishMarker(pts, op = 'new') {
         if (!this.book || !this.page || !pts?.length) return;
         this.error = '';
+        if (this.markerSmart && !this._hasSam2Consent()) {
+            this._requestSam2Consent(() => this._finishMarker(pts, op));
+            return;
+        }
         const target = (op === 'add' || op === 'sub') ? this._findMarkerTargetZone(pts) : null;
         if (op === 'sub' && !target) {
             this.note = 'Hold Alt over an existing zone (or select one first) to subtract from it.';
@@ -1519,13 +1583,22 @@ export class TcPictureBook extends LitElement {
             return html`<div class="subbar">
                 <b>🖍 Marker</b>
                 <select style="font-size:12px;padding:3px 6px" .value=${this.markerSmart ? 'ai' : 'free'}
-                        @change=${(e) => { this.markerSmart = e.target.value === 'ai'; }}>
-                    <option value="ai" ?selected=${this.markerSmart}>✨ Smart AI (SAM 2.1 · encode once/page)</option>
-                    <option value="free" ?selected=${!this.markerSmart}>🖍 Freehand paint (exact stroke)</option>
+                        @change=${(e) => {
+                            const wantAi = e.target.value === 'ai';
+                            if (wantAi && !this._hasSam2Consent()) {
+                                e.target.value = 'free';
+                                this._requestSam2Consent();
+                            } else {
+                                this.markerSmart = wantAi;
+                            }
+                            e.target.blur();
+                        }}>
+                    <option value="free" ?selected=${!this.markerSmart}>🖍 Freehand paint (offline)</option>
+                    <option value="ai" ?selected=${this.markerSmart}>✨ Smart AI (SAM 2.1 · HF download)</option>
                 </select>
                 ${this.markerSmart ? html`
                     <select style="font-size:12px;padding:3px 6px" title="Choose whether SAM 2.1 snaps to whole figures or small sub-parts" .value=${this.markerGranularity}
-                            @change=${(e) => { this.markerGranularity = e.target.value; }}>
+                            @change=${(e) => { this.markerGranularity = e.target.value; e.target.blur(); }}>
                         <option value="whole" ?selected=${this.markerGranularity === 'whole'}>Whole object</option>
                         <option value="detail" ?selected=${this.markerGranularity === 'detail'}>Fine detail</option>
                     </select>` : nothing}
@@ -1748,6 +1821,27 @@ export class TcPictureBook extends LitElement {
     }
 
     _dialog() {
+        if (this.dlg === 'sam2-consent') {
+            return html`<div class="dlg" @click=${(e) => { if (e.target === e.currentTarget) this._declineSam2Consent(); }}><div>
+                <div class="row" style="margin-bottom:8px">
+                    <b style="flex:1;font-size:15px">✨ Download SAM 2.1 AI Model? (Privacy / DSGVO)</b>
+                    <button class="sm ghost" @click=${() => this._declineSam2Consent()}>✕</button>
+                </div>
+                <p style="margin:0 0 8px;line-height:1.5">
+                    <b>Smart Marker</b> uses <b>SAM 2.1 Hiera-Tiny</b> (Apache-2.0, Meta AI, ~45–100 MB), downloaded once directly from
+                    <b>Hugging Face</b> (<code>huggingface.co</code>, USA) and cached locally in your browser (<code>Cache API</code>).
+                </p>
+                <p class="muted" style="margin:0 0 12px;line-height:1.5">
+                    During download, your browser connects directly to Hugging Face and transmits your IP address
+                    (see <a href="/privacy.html" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">Privacy Policy / DSGVO</a>).
+                    Afterwards segmentation runs <b>100 % locally</b> — your pages and images never leave your device.
+                </p>
+                <div class="row" style="justify-content:flex-end">
+                    <button class="ghost" @click=${() => this._declineSam2Consent()}>🖍 Stay Offline (Freehand)</button>
+                    <button class="primary" @click=${() => this._acceptSam2Consent()}>✓ Download &amp; Enable Smart AI</button>
+                </div>
+            </div></div>`;
+        }
         if (this.dlg !== 'books') return nothing;
         return html`<div class="dlg" @click=${(e) => { if (e.target === e.currentTarget) this.dlg = ''; }}><div>
             <div class="row"><b style="flex:1">My books</b><button class="primary" @click=${this.newBookNow}>＋ New book</button>
