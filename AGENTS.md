@@ -7,6 +7,38 @@ bundler. Static HTML + ES modules + import maps. Everything runs client-side, an
 browser asks for is a file that exists in this repo — including the parts of `node_modules/` that
 pages reference (see *Publishing dependencies* below).
 
+## Strict Legal, Privacy (DSGVO/GDPR) & Non-Liability Rules
+
+This is a non-commercial personal hobby site meant to share useful browser tools safely — **never**
+introduce legal, copyright, privacy, or liability exposure for the owner. Every new feature and
+code review MUST enforce these rules strictly:
+
+- **Zero silent third-party requests (DSGVO / TDDDG)**:
+  - Never load external CDNs, webfonts, analytics, tracking, or remote AI models automatically on
+    page load or without an explicit user confirmation dialog.
+  - Any optional third-party download or connection (e.g., Hugging Face models, external CDNs, BYOK
+    APIs) MUST default to offline/off, show a clear pre-download confirmation naming the remote
+    host, size, and IP-address transmission with a link to `/privacy.html`, and be documented in
+    both the German and English sections of `privacy.html`.
+  - Keep `env.allowRemoteModels = false` wherever a local self-hosted model is used.
+- **No copyright infringement, corporate IP theft, or trademark misuse**:
+  - Never copy proprietary code, decompiled/reverse-engineered proprietary binaries, proprietary
+    assets, or corporate brand names/trademarks into this repo. Build clean-room original
+    implementations using standard published algorithms and permissively licensed dependencies.
+  - Verify the exact license of every bundled library, WASM binary, font, dataset, and AI model
+    (MIT / BSD / Apache-2.0 / CC0 / compatible non-commercial where noted), and always re-run
+    `npm run importmaps` so `licenses.html` and `.gitignore` stay accurate.
+- **No private data or unsafe/illegal capabilities**:
+  - Never commit personal files, voice clips, private photos, secrets, API keys, or references to
+    private/local-only sibling repos.
+  - Never build or publish tools that facilitate illegal activity, DRM/access-control bypass,
+    unauthorized impersonation/voice-cloning misuse, or scraping/abuse of third-party services.
+- **No personal liability / clear AS-IS boundaries**:
+  - Everything runs client-side with zero user data sent to or stored by the site owner.
+  - Avoid medical, legal, financial, or safety-critical claims; keep MIT **AS-IS / no warranty**
+    disclaimers accurate and flag any potential legal, licensing, or DSGVO risk proactively during
+    implementation and review.
+
 ## Conventions
 
 - **Framework**: Lit 2.8 web components (LitElement, css, html tagged templates)
