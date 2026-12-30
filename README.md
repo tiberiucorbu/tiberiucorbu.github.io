@@ -6,50 +6,64 @@ A personal collection of standalone browser-based tools and experiments. Each pa
 
 ```
 tiberiucorbu.github.io/
-├── index.html              # Landing page (tibi.rocks)
+├── index.html              # Landing page
 ├── index.js                # …and its module entry point
 ├── package.json            # Dependencies that pages import; a handful of scripts
+├── privacy.html            # Privacy policy (zero external third-party requests)
+├── impressum.html          # Legal notice
+├── licenses.html           # Auto-generated third-party & model license attributions
 │
-├── components/             # Shared UI components (web components)
-│   ├── ocr-engine/         # PaddleOCR v5 wrapper (shared by expiry-scanner + doc-organizer)
+├── components/             # Shared UI & ML web components
+│   ├── ocr-engine/         # PaddleOCR v5 wrapper (expiry-scanner, doc-organizer, vibecheck)
 │   ├── embedding-search/   # Multilingual embedding search (e5-base via ONNX)
-│   ├── brain/              # Local LLM/ASR pipeline used by be-more-agent
-│   ├── u2net/              # Background removal (used by qrcode-sticker)
-│   ├── copy-button/        # Copy-to-clipboard button
-│   ├── save-button/        # Save/download button
-│   ├── share-button/       # Web Share API button
+│   ├── sam2/               # SAM 2.1 Hiera-Tiny self-hosted segmentation worker (picture-book)
+│   ├── brain/              # Local LLM/ASR pipeline (be-more-agent)
+│   ├── u2net/              # Background removal (qrcode-sticker, picture-book)
+│   ├── code-maker/         # QR & 1D/2D barcode generator (qrcode-sticker, vibecheck)
+│   ├── voice-selector/     # Browser / local speech voice picker
+│   ├── lang-picker/        # Language selector
+│   ├── theme-toggle/       # Light/dark theme switch
 │   ├── toast/              # Toast notification manager
-│   ├── fuzzysearch/        # Fuzzy text search
-│   ├── image-to-base64/    # Image conversion utility
-│   ├── motivation-quote/   # Landing page quote rotator
-│   ├── title-extractor/    # mT5 title extraction
-│   └── text-to-emoji/      # Text to emoji conversion
+│   └── ...                 # copy-button, save-button, share-button, fuzzysearch, etc.
 │
 ├── website-commons/        # Shared styles, media, and page-level utilities
-├── shared-assets/          # Models and wasm binaries shared across tools
-│
-├── expiry-scanner/         # Document expiry scanner + template matching
-├── doc-organizer/          # Document page organizer + PDF builder
-├── base64/                 # File to base64 converter
-├── barcode/                # Barcode scanner (gozxing wasm + camera)
-├── qrcode-sticker/         # QR stickers with local background removal
-├── emoji/                  # Text to emoji converter
-├── be-more-agent/          # Browser-local voice agent
-├── screen-recorder/        # Screen recorder (getUserMedia)
-├── photodeck/              # Local photo, video & 3D (STL / OpenSCAD) studio
-├── activity-tracker/       # Activity tracker with SQLite
-├── habit-tracker/          # Habit tracker
-├── meal-planner/           # Meal planner with semantic search
-├── title-extractor/        # Title extraction from text
-├── vibecheck/              # Entity attribute & metrics tracker
-├── road-bingo/             # Road sign bingo card generator
-├── water-blob/             # 3D lane defender game
-├── lasers-and-atoms/       # Quantum optics puzzle (compiled Go, generated elsewhere)
-├── oripa-web/              # Origami crease pattern editor (Go maths core)
-├── 404/                    # Custom 404 page
-│
+├── shared-assets/          # Self-hosted models and wasm binaries shared across tools
+├── openscad-wasm/          # OpenSCAD WASM runtime (used by photodeck)
 ├── gozxing-wasm-binding/   # Go/WASM barcode bindings
-└── scripts/                # Repo tooling: alignment, checks, wasm and APK builds
+├── scripts/                # Repo tooling: alignment, checks, wasm and APK builds
+│
+├── # Tools
+├── barcode/                # Barcode & QR scanner (gozxing wasm + camera)
+├── base64/                 # File to Base64 converter
+├── be-more-agent/          # Browser-local voice agent with pluggable brain & body HAL
+├── chord-viewer/           # Polyphonic Go WASM CQT spectrum, chord, BPM & progression viewer
+├── doc-organizer/          # Document page organizer + searchable PDF builder
+├── expiry-scanner/         # Document expiry scanner + template matching
+├── guitar-tuner/           # Real-time FFT-YIN guitar & multi-instrument tuner
+├── meal-planner/           # Meal planner with local semantic recipe search
+├── pdf-adjust/             # Lossless PDF CropBox cropping, deskew & rotation
+├── photodeck/              # Local photo, video & 3D (STL / OpenSCAD) studio
+├── picture-book/           # Picture-book builder with PDF/scan import & SAM 2.1 zones
+├── qrcode-sticker/         # QR & Code Studio — halftone photo QR codes & 1D/2D barcodes
+├── screen-recorder/        # Desktop screen recorder (getUserMedia)
+├── text-cleaner/           # Strip markdown, citations & invisible chars from AI text
+├── tts/                    # Browser & offline text-to-speech (WAV export)
+├── vibecheck/              # Hoard — local bin, container & inventory organizer (#ID + QR/OCR)
+│
+├── # Preschool & Educational Kids Games
+├── vorschule/              # Vorschul-Held (dccs, sentence, stroop, story, planner, stickers, timer)
+├── preschool-games/        # Preschool Games (animals, balloons, music, paint, shapes, words, …)
+├── buchstaben-spiel/       # German alphabet typing & bubble pop game
+│
+├── # Arcade & Web Games
+├── board-game/             # Declarative 2D SVG Hex & Square board game engine
+├── robo/                   # Program a two-wheeled robot with a remote
+├── water-blob/             # Endless 3D lane defender game
+├── lasers-and-atoms/       # Quantum optics puzzle (compiled Go/Ebitengine)
+├── dino3d/                 # 3D endless jumping dinosaur game
+├── dino-thief/             # Two-player same-screen reaction game
+├── uni-clicker/            # Unicorn idle clicker game
+└── 404/                    # Custom 404 page
 ```
 
 
@@ -61,7 +75,7 @@ tiberiucorbu.github.io/
 - The `node_modules` files pages reference are committed, so a static host can serve them
 - `components/` holds reusable web components shared across tools
 - `website-commons/` holds shared styles, media, and utilities
-- All tools are fully client-side — no backend, no data leaves the browser
+- All tools are fully client-side and self-hosted on the same origin — no backend, no external CDNs, no data leaves the browser
 
 ## Running locally
 
@@ -82,6 +96,7 @@ the site is served exactly as it sits on disk.
 | `npm run align` | Rewrites the es-module-shims tag and import map in every page into the house style (`align:check` verifies instead) |
 | `npm run importmaps` | Regenerates the `.gitignore` exceptions for referenced `node_modules` files, and `licenses.html` |
 | `npm run build:wasm` | Builds every Go → WebAssembly module, each with a matching `wasm_exec.js` (`test:wasm` runs their Go tests) |
+| `npm run test:board-game` | Runs Node tests for the declarative board-game engines |
 | `npm run apk:prep` / `apk:build` | Wraps the site, or a single tool folder, as an Android APK via Capacitor |
 | `npm run start-model` | Serves a local RamaLama model on :8080 — the endpoint be-more-agent's *RamaLama (Local)* brain talks to |
 | `npm run doc-agent -- <image>` | Posts a document image at that endpoint and prints the extracted JSON |
@@ -92,35 +107,52 @@ the site is served exactly as it sits on disk.
 
 | Tool | Description |
 |------|-------------|
-| [Expiry Scanner](/expiry-scanner) | Scan documents, extract dates/fields via OCR, create calendar reminders. Template-based matching with embedding similarity. Custom fields, multilingual date parsing (EN/DE/FR/RO). |
-| [Doc Organizer](/doc-organizer) | Organize scanned documents: load folder via FSA, view/rotate/crop/OCR pages, reorder across PDFs, export as searchable PDF with invisible text layer. Auto-order presets for flatbed/booklet scanning. |
-| [Base64 Converter](/base64) | Convert files to base64 strings |
-| [Screen Recorder](/screen-recorder) | Record your screen using getUserMedia |
-| [Barcode Scanner](/barcode) | Scan barcodes with your camera |
-| [Text to Emoji](/emoji) | Convert text to emoji art |
-| [Activity Tracker](/activity-tracker) | Track activities with offline SQLite |
-| [Habit Tracker](/habit-tracker) | Track daily habits |
-| [Meal Planner](/meal-planner) | Plan meals with AI-powered semantic recipe search |
-| [PhotoDeck](/photodeck) | Local photo, video & 3D (STL / OpenSCAD) studio |
-| [Guitar Tuner](/guitar-tuner) | Real-time FFT-YIN guitar & multi-instrument tuner with live hints and plucked reference tones |
-| [Chord Viewer](/chord-viewer) | Real-time polyphonic Go WASM Constant-Q spectrum, chord, BPM & key/progression viewer with Stage HUD |
-| [Picture Book](/picture-book) | Standalone browser picture-book builder with PDF/scan import and interactive SAM 2.1 / Magic Wand zones |
-| [Road Bingo](/road-bingo) | Road sign bingo card generator |
-| [QR Sticker](/qrcode-sticker) | Create and edit QR stickers with local AI background removal |
-| [Be More Agent](/be-more-agent) | Browser-local voice agent with a pluggable brain |
-| [Title Extractor](/title-extractor) | Pull a title out of any text with a local multilingual model |
-| [VibeCheck](/vibecheck) | Entity attribute & metrics tracker for items, products and code modules |
-| [Water Blob](/water-blob) | Endless 3D lane defender |
-| [Lasers and Atoms](/lasers-and-atoms) | Quantum optics puzzle compiled from Go |
-| [Oripa Web](/oripa-web) | Origami crease pattern editor with a Go maths core |
+| [Base64 Converter](https://tiberiucorbu.github.io/base64) | Convert files to Base64 strings instantly |
+| [AI Text Cleaner](https://tiberiucorbu.github.io/text-cleaner) | Strip markdown, citations, invisible characters and extra whitespace from AI text |
+| [Picture Book](https://tiberiucorbu.github.io/picture-book) | Standalone browser picture-book builder with PDF/scan import and interactive SAM 2.1 / Magic Wand zones |
+| [Screen Recorder](https://tiberiucorbu.github.io/screen-recorder) | Record your screen with system and mic audio |
+| [Barcode Scanner](https://tiberiucorbu.github.io/barcode) | Scan barcodes and QR codes with your camera (gozxing WASM) |
+| [Meal Planner](https://tiberiucorbu.github.io/meal-planner) | Plan meals with local semantic recipe search |
+| [Expiry Scanner](https://tiberiucorbu.github.io/expiry-scanner) | Scan documents, extract dates/fields via PaddleOCR, create calendar reminders with template matching (EN/DE/FR/RO) |
+| [PhotoDeck](https://tiberiucorbu.github.io/photodeck) | Local photo, video & 3D (STL / OpenSCAD) studio |
+| [Guitar Tuner](https://tiberiucorbu.github.io/guitar-tuner) | Real-time FFT-YIN guitar & multi-instrument tuner with live hints and plucked reference tones |
+| [Chord Viewer](https://tiberiucorbu.github.io/chord-viewer) | Real-time polyphonic Go WASM Constant-Q spectrum, chord, BPM & key/progression viewer with Stage HUD |
+| [Doc Organizer](https://tiberiucorbu.github.io/doc-organizer) | Organize scanned documents via FSA: view/rotate/crop/OCR pages, reorder across PDFs, export searchable PDFs |
+| [PDF Adjust & Crop](https://tiberiucorbu.github.io/pdf-adjust) | Lossless PDF CropBox cropping, perspective deskew & rotation |
+| [Be More Agent](https://tiberiucorbu.github.io/be-more-agent) | Browser-local voice agent with animated face, pluggable brain & hardware body HAL |
+| [QR & Code Studio](https://tiberiucorbu.github.io/qrcode-sticker) | Create halftone photo QR codes, custom AI stickers, and 1D/2D barcodes |
+| [Hoard (VibeCheck)](https://tiberiucorbu.github.io/vibecheck) | Local-first bin, container & inventory organizer with `#ID` short codes, QR labels & OCR |
+| [Text to Speech](https://tiberiucorbu.github.io/tts) | Turn text into speech / WAV files locally in the browser |
+
+## Preschool & Educational Kids Games
+
+| Game | Description |
+|------|-------------|
+| [Vorschul-Held](https://tiberiucorbu.github.io/vorschule) | German preschool & school-readiness training: [DCCS](https://tiberiucorbu.github.io/vorschule/dccs), [Satz-Reise](https://tiberiucorbu.github.io/vorschule/sentence), [Verkehrte Welt](https://tiberiucorbu.github.io/vorschule/stroop), [Bilder-Geschichte](https://tiberiucorbu.github.io/vorschule/story), planner, stickers & timer |
+| [Preschool Games](https://tiberiucorbu.github.io/preschool-games) | Educational playground: [Balloons](https://tiberiucorbu.github.io/preschool-games/balloons), [Animals](https://tiberiucorbu.github.io/preschool-games/animals), [Shapes](https://tiberiucorbu.github.io/preschool-games/shapes), [Music](https://tiberiucorbu.github.io/preschool-games/music), [Paint](https://tiberiucorbu.github.io/preschool-games/paint), [Wort-Entdecker](https://tiberiucorbu.github.io/preschool-games/words), planner & stickers |
+| [Buchstaben Spiel](https://tiberiucorbu.github.io/buchstaben-spiel) | German alphabet typing and bubble pop game with audio speech |
+
+## Arcade & Web Games
+
+| Game | Description |
+|------|-------------|
+| [Board Game Configurator](https://tiberiucorbu.github.io/board-game) | Configurable 2D SVG board game engine for Hex & Square games with dice, tokens, cards & turn effects |
+| [ROBO](https://tiberiucorbu.github.io/robo) | Program a two-wheeled robot with a remote and collect the blocks |
+| [Water Blob](https://tiberiucorbu.github.io/water-blob) | Endless 3D lane defender game |
+| [Lasers and Atoms](https://tiberiucorbu.github.io/lasers-and-atoms) | Quantum optics puzzle compiled from Go/Ebitengine |
+| [3D Dino](https://tiberiucorbu.github.io/dino3d) | Infinite jumping dinosaur clone in 3D perspective |
+| [Dino Thief](https://tiberiucorbu.github.io/dino-thief) | Two-player same-screen reaction game |
+| [Unicorn Clicker](https://tiberiucorbu.github.io/uni-clicker) | Magical idle clicker game |
 
 ## Shared components
 
 | Component | Used by | Purpose |
 |-----------|---------|---------|
-| `components/ocr-engine/` | expiry-scanner, doc-organizer | PaddleOCR v5 via ONNX runtime — word-level text detection + recognition |
+| `components/ocr-engine/` | expiry-scanner, doc-organizer, vibecheck | PaddleOCR v5 via ONNX runtime — word-level text detection + recognition |
 | `components/embedding-search/` | expiry-scanner, meal-planner | Multilingual-e5-base embeddings for semantic similarity search |
-| `components/sam2/` | picture-book | SAM 2.1 Hiera-Tiny (ONNX / WebGPU + WASM) interactive image segmentation worker |
+| `components/sam2/` | picture-book | Self-hosted SAM 2.1 Hiera-Tiny (`q4`, ONNX / WebGPU + WASM) interactive segmentation worker |
+| `components/u2net/` | qrcode-sticker, picture-book | Local U²-Net ONNX background removal |
+| `components/code-maker/` | qrcode-sticker, vibecheck | QR & 1D/2D barcode generator |
 | `components/toast/` | all tools | Toast notification system via BroadcastChannel |
 
 ## Key dependencies
