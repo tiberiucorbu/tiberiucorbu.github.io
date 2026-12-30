@@ -846,11 +846,11 @@ export class TcPictureBook extends LitElement {
         }
 
         if (this.tool === 'poly') {
-            const sn = this._snapPointMm(pt.x, pt.y, {altKey: e.altKey, thr: Math.max(2.5, 6 * pt.k)});
+            const sn = this._snapPointMm(pt.x, pt.y, {altKey: e.altKey, thr: Math.max(0.25, 6 * pt.k)});
             const p = {x: round1(sn.x), y: round1(sn.y)};
             if (this.polyPts.length >= 3) {
                 const first = this.polyPts[0];
-                if (Math.hypot(p.x - first.x, p.y - first.y) <= Math.max(5, 10 * pt.k)) {
+                if (Math.hypot(p.x - first.x, p.y - first.y) <= Math.min(8, Math.max(0.4, 10 * pt.k))) {
                     this._finishPolygon();
                     return;
                 }
@@ -863,8 +863,8 @@ export class TcPictureBook extends LitElement {
 
         if (this.tool === 'box') {
             const {w: W, h: H} = this.ps;
-            const sn = this._snapPointMm(pt.x, pt.y, {altKey: e.altKey, thr: Math.max(2.5, 6 * pt.k)});
-            this._drag = {mode: 'drawBox', x0: sn.x, y0: sn.y, curX: sn.x, curY: sn.y, k: pt.k};
+            const sn = this._snapPointMm(pt.x, pt.y, {altKey: e.altKey, thr: Math.max(0.25, 6 * pt.k)});
+            this._drag = {mode: 'drawBox', sx: e.clientX, sy: e.clientY, movedPx: 0, x0: sn.x, y0: sn.y, curX: sn.x, curY: sn.y, k: pt.k};
             this.draftRect = {x: (sn.x / W) * 100, y: (sn.y / H) * 100, w: 0, h: 0};
             this.snapLines = (sn.sx != null || sn.sy != null) ? {x: sn.sx, y: sn.sy} : null;
         }
@@ -882,7 +882,7 @@ export class TcPictureBook extends LitElement {
         const pts = [...this.polyPts];
         if (pts.length > 3) {
             const a = pts[pts.length - 1], b = pts[pts.length - 2];
-            if (Math.hypot(a.x - b.x, a.y - b.y) < 1.5) pts.pop();
+            if (Math.hypot(a.x - b.x, a.y - b.y) < 0.25) pts.pop();
         }
         this._clearDrawing();
         if (pts.length < 3) return;
@@ -891,8 +891,8 @@ export class TcPictureBook extends LitElement {
         const maxX = Math.max(...pts.map((p) => p.x));
         const minY = Math.min(...pts.map((p) => p.y));
         const maxY = Math.max(...pts.map((p) => p.y));
-        const w = Math.max(10, maxX - minX);
-        const h = Math.max(10, maxY - minY);
+        const w = Math.max(0.5, maxX - minX);
+        const h = Math.max(0.5, maxY - minY);
         const relPts = pts.map((p) => [
             Math.max(0, Math.min(1, (p.x - minX) / w)),
             Math.max(0, Math.min(1, (p.y - minY) / h)),
@@ -1053,7 +1053,7 @@ export class TcPictureBook extends LitElement {
         if (this.mode === 'edit' && this.tool === 'poly' && this.polyPts.length) {
             const pt = this._pointerToMm(e);
             if (pt) {
-                const sn = this._snapPointMm(pt.x, pt.y, {altKey: e.altKey, thr: Math.max(2.5, 6 * pt.k)});
+                const sn = this._snapPointMm(pt.x, pt.y, {altKey: e.altKey, thr: Math.max(0.25, 6 * pt.k)});
                 this.polyCursor = {x: sn.x, y: sn.y};
                 this.snapLines = (sn.sx != null || sn.sy != null) ? {x: sn.sx, y: sn.sy} : null;
             }
@@ -1066,7 +1066,8 @@ export class TcPictureBook extends LitElement {
             const pt = this._pointerToMm(e);
             if (!pt) return;
             const {w: W, h: H} = this.ps;
-            const sn = this._snapPointMm(pt.x, pt.y, {altKey: e.altKey, thr: Math.max(2.5, 6 * pt.k)});
+            d.movedPx = Math.max(d.movedPx || 0, Math.hypot(e.clientX - d.sx, e.clientY - d.sy));
+            const sn = this._snapPointMm(pt.x, pt.y, {altKey: e.altKey, thr: Math.max(0.25, 6 * pt.k)});
             d.curX = sn.x; d.curY = sn.y;
             const x0 = Math.min(d.x0, sn.x), y0 = Math.min(d.y0, sn.y);
             const w = Math.abs(sn.x - d.x0), h = Math.abs(sn.y - d.y0);
@@ -1100,10 +1101,11 @@ export class TcPictureBook extends LitElement {
                 }
                 this.snapLines = {x: sx ? sx.at : null, y: sy ? sy.at : null};
             }
-            const w = Math.max(6, d.w0 + dx);
+            const minDim = it.type === 'hotspot' ? 0.5 : 6;
+            const w = Math.max(minDim, d.w0 + dx);
             it.w = w;
             if (it.type === 'hotspot') {
-                it.h = e.shiftKey ? Math.max(6, w * (d.h0 / d.w0)) : Math.max(6, d.h0 + dy);
+                it.h = e.shiftKey ? Math.max(minDim, w * (d.h0 / d.w0)) : Math.max(minDim, d.h0 + dy);
             } else if (it.type !== 'text') {
                 it.h = w * (d.h0 / d.w0);
             }
@@ -1133,13 +1135,14 @@ export class TcPictureBook extends LitElement {
             const {w: W, h: H} = this.ps;
             let xMm = (draft.x / 100) * W, yMm = (draft.y / 100) * H;
             let wMm = (draft.w / 100) * W, hMm = (draft.h / 100) * H;
-            if (wMm < 6 && hMm < 6) {
-                wMm = 24; hMm = 24;
+            if ((d.movedPx || 0) < 5) {
+                const def = Math.max(4, Math.min(24, round1(24 / Math.max(1, this.zoom))));
+                wMm = def; hMm = def;
                 xMm = xMm - wMm / 2;
                 yMm = yMm - hMm / 2;
             } else {
-                wMm = Math.max(8, wMm);
-                hMm = Math.max(8, hMm);
+                wMm = Math.max(0.5, wMm);
+                hMm = Math.max(0.5, hMm);
             }
             this.addZone({x: xMm, y: yMm, w: wMm, h: hMm});
             return;
@@ -1282,8 +1285,9 @@ export class TcPictureBook extends LitElement {
         for (const it of pg.items) {
             it.x = round1(newRect.x + ((Number(it.x) || 0) - oldRect.x) * k);
             it.y = round1(newRect.y + ((Number(it.y) || 0) - oldRect.y) * k);
-            if (it.w != null) it.w = round1(Math.max(4, Number(it.w) * k));
-            if (it.h != null) it.h = round1(Math.max(4, Number(it.h) * k));
+            const minDim = it.type === 'hotspot' ? 0.5 : 4;
+            if (it.w != null) it.w = round1(Math.max(minDim, Number(it.w) * k));
+            if (it.h != null) it.h = round1(Math.max(minDim, Number(it.h) * k));
             if (it.type === 'text' && it.size != null) {
                 it.size = round1(Math.max(5, Math.min(120, Number(it.size) * k)));
             }
@@ -1501,7 +1505,7 @@ export class TcPictureBook extends LitElement {
         const all = this.polyCursor ? [...this.polyPts, this.polyCursor] : this.polyPts;
         const linePts = all.map((p) => `${(p.x / W) * 100},${(p.y / H) * 100}`).join(' ');
         const first = this.polyPts[0];
-        const closeReady = this.polyPts.length >= 3 && this.polyCursor && Math.hypot(this.polyCursor.x - first.x, this.polyCursor.y - first.y) <= 6;
+        const closeReady = this.polyPts.length >= 3 && this.polyCursor && Math.hypot(this.polyCursor.x - first.x, this.polyCursor.y - first.y) <= (6 / Math.max(1, this.zoom));
         return html`
             <svg class="poly-overlay" viewBox="0 0 100 100" preserveAspectRatio="none">
                 <polyline points=${linePts} fill="rgba(0,201,167,0.16)" stroke="#00C9A7" stroke-width="2" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"></polyline>
