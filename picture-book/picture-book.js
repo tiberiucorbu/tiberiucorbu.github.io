@@ -56,6 +56,7 @@ export class TcPictureBook extends LitElement {
         markerGranularity: {state: true}, // 'whole' | 'detail'
         markerOp: {state: true},        // 'new' | 'add' | 'sub' (Ctrl = add, Alt = subtract)
         markerMod: {state: true},       // live visual modifier ('new' | 'add' | 'sub') from Ctrl/Alt keys
+        sam2Cached: {state: true},      // true once SAM 2.1 ONNX weights are cached in browser Cache API
         markerPts: {state: true},
         markerCursor: {state: true},
         draftRect: {state: true},
@@ -206,6 +207,7 @@ export class TcPictureBook extends LitElement {
         this.tool = 'select'; this.wandKind = 'color'; this.wandTol = 32; this.wandGap = 'normal';
         this.markerRadius = 12; this.markerSmart = localStorage.getItem('picture-book:sam2-consent') === '1'; this.markerGranularity = 'whole';
         this.markerOp = 'new'; this.markerMod = ''; this.markerPts = []; this.markerCursor = null;
+        this.sam2Cached = false;
         this._pendingMarkerAction = null;
         this.draftRect = null; this.polyPts = []; this.polyCursor = null; this.showZones = false; this.zoom = 1;
         this.emojiQ = ''; this.emojiGroup = ''; this.emojis = []; this.libSticker = null;
@@ -236,6 +238,7 @@ export class TcPictureBook extends LitElement {
         window.addEventListener('beforeunload', this._flush);
         document.addEventListener('visibilitychange', this._hide);
         loadEmojis().then((list) => { this.emojis = list; });
+        this._refreshSam2CacheFlag();
 
         if (this.hosted) {
             if (this.source?.pages?.length) {
@@ -453,6 +456,15 @@ export class TcPictureBook extends LitElement {
         if (e?.ctrlKey || e?.metaKey) return 'add';
         if (this.markerMod) return this.markerMod;
         return this.markerOp || 'new';
+    }
+
+    async _refreshSam2CacheFlag() {
+        try {
+            if (typeof caches === 'undefined') return;
+            const cache = await caches.open('transformers-cache');
+            const keys = await cache.keys();
+            this.sam2Cached = keys.some((req) => req.url.includes('sam2.1-hiera-tiny-ONNX') && req.url.includes('.onnx'));
+        } catch { /* ignore */ }
     }
 
     _hasSam2Consent() {
@@ -1013,6 +1025,7 @@ export class TcPictureBook extends LitElement {
                 setTimeout(() => { this.note = ''; }, 3500);
                 return;
             }
+            if (res.usedAi && !this.sam2Cached) this.sam2Cached = true;
             const verb = effectiveOp === 'add' ? 'Added to' : effectiveOp === 'sub' ? 'Subtracted from' : 'Traced';
             const tag = this.markerSmart
                 ? (res.usedAi ? `✨ SAM 2.1 (${res.backend || 'AI'})` : '🖍 Marker')
@@ -1594,7 +1607,7 @@ export class TcPictureBook extends LitElement {
                             e.target.blur();
                         }}>
                     <option value="free" ?selected=${!this.markerSmart}>🖍 Freehand paint (offline)</option>
-                    <option value="ai" ?selected=${this.markerSmart}>✨ Smart AI (SAM 2.1 · HF download)</option>
+                    <option value="ai" ?selected=${this.markerSmart}>${this.sam2Cached ? '✨ Smart AI (SAM 2.1 · cached offline)' : '✨ Smart AI (SAM 2.1 · HF download)'}</option>
                 </select>
                 ${this.markerSmart ? html`
                     <select style="font-size:12px;padding:3px 6px" title="Choose whether SAM 2.1 snaps to whole figures or small sub-parts" .value=${this.markerGranularity}

@@ -58,12 +58,26 @@ function resetModelForWasmFallback() {
     backendLabel = '';
 }
 
+async function isModelCachedLocally() {
+    try {
+        if (typeof caches === 'undefined') return false;
+        const cache = await caches.open('transformers-cache');
+        const keys = await cache.keys();
+        // Check that at least one ONNX weight file for this model is already in Cache API
+        return keys.some((req) => req.url.includes(MODEL_ID) && req.url.includes('.onnx'));
+    } catch {
+        return false;
+    }
+}
+
 async function ensureLoaded(onStatus) {
     if (model && processor) return;
     if (loadPromise) return loadPromise;
 
     loadPromise = (async () => {
         const pref = await detectDeviceAndDtype();
+        const isCached = await isModelCachedLocally();
+        const verb = isCached ? 'Loading' : 'Downloading';
         const fileProgress = new Map();
         const progress_callback = (p) => {
             if (p.status === 'progress' && p.file) {
@@ -71,7 +85,7 @@ async function ensureLoaded(onStatus) {
                 let loaded = 0, total = 0;
                 for (const v of fileProgress.values()) { loaded += v.loaded; total += v.total; }
                 const pct = total > 0 ? Math.min(99, Math.round((loaded / total) * 100)) : 0;
-                onStatus(`Downloading SAM 2.1 (${pct}%)…`);
+                onStatus(`${verb} SAM 2.1 (${pct}%)…`);
             } else if (p.status === 'initiate' && p.file) {
                 onStatus(`Loading SAM 2.1 (${backendLabel || pref.device})…`);
             }
